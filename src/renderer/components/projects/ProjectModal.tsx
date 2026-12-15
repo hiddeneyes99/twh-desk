@@ -160,6 +160,17 @@ export function ProjectModal({
         .map((t) => t.trim())
         .filter(Boolean);
 
+      let effectiveCoverImage = coverImage;
+      if (coverTab === 'url' && coverUrlInput.trim()) {
+        const urlTrimmed = coverUrlInput.trim();
+        if (!/^https?:\/\//i.test(urlTrimmed)) {
+          setError('Banner URL must start with http:// or https://');
+          setSubmitting(false);
+          return;
+        }
+        effectiveCoverImage = urlTrimmed;
+      }
+
       const payload = {
         name: name.trim(),
         description: description.trim(),
@@ -171,7 +182,7 @@ export function ProjectModal({
         targetDate: targetDate || null,
         iconType,
         iconValue,
-        coverImage,
+        coverImage: effectiveCoverImage,
         coverSettings,
       };
       if (editingProject) {

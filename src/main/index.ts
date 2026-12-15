@@ -4,14 +4,12 @@ import {
   dialog,
   ipcMain,
   nativeImage,
-  net,
   protocol,
   shell,
 } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import {
   IPC_CHANNELS,
   type AppInfo,
@@ -429,7 +427,7 @@ if (!gotSingleInstanceLock) {
 
     registerIpcHandlers();
 
-    protocol.handle('twh-media', (request) => {
+    protocol.handle('twh-media', async (request) => {
       if (!activeStorageConfig) {
         return new Response('Storage unavailable', { status: 404 });
       }
@@ -438,12 +436,37 @@ if (!gotSingleInstanceLock) {
         return new Response('Forbidden', { status: 403 });
       }
       const fileName = path.basename(decodeURIComponent(url.pathname));
-      const assetsDir = path.join(path.join(activeStorageConfig.dataRoot, 'Project Files'), 'assets');
+      const assetsDir = path.join(
+        activeStorageConfig.dataRoot,
+        'Project Files',
+        'assets'
+      );
       const resolved = path.resolve(assetsDir, fileName);
       if (!resolved.startsWith(path.resolve(assetsDir))) {
         return new Response('Forbidden', { status: 403 });
       }
-      return net.fetch(pathToFileURL(resolved).toString());
+      try {
+        const bytes = await fs.readFile(resolved);
+        const ext = path.extname(resolved).toLowerCase();
+        const mime =
+          ext === '.jpg' || ext === '.jpeg'
+            ? 'image/jpeg'
+            : ext === '.webp'
+            ? 'image/webp'
+            : ext === '.svg'
+            ? 'image/svg+xml'
+            : 'image/png';
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            'Content-Type': mime,
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public, max-age=31536000',
+          },
+        });
+      } catch {
+        return new Response('Not Found', { status: 404 });
+      }
     });
 
     mainWindow = createMainWindow();
