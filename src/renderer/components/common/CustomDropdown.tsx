@@ -15,6 +15,9 @@ interface CustomDropdownProps<T extends string> {
   fullWidth?: boolean;
   ariaLabel?: string;
   onChange: (value: T) => void;
+  onCreateOption?: (newLabel: string) => void;
+  createLabel?: string;
+  createPlaceholder?: string;
 }
 
 export function CustomDropdown<T extends string>({
@@ -24,11 +27,17 @@ export function CustomDropdown<T extends string>({
   fullWidth = false,
   ariaLabel,
   onChange,
+  onCreateOption,
+  createLabel = 'Create new',
+  createPlaceholder = 'New item...',
 }: CustomDropdownProps<T>) {
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [draftLabel, setDraftLabel] = useState('');
   const [menuPos, setMenuPos] = useState({ left: 0, top: 0, minWidth: 176 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const createInputRef = useRef<HTMLInputElement>(null);
 
   const current = options.find((o) => o.value === value) ?? options[0];
 
@@ -50,7 +59,10 @@ export function CustomDropdown<T extends string>({
       if (e.key === 'Escape') setOpen(false);
     };
 
-    const handleScrollOrResize = () => setOpen(false);
+    const handleScrollOrResize = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
 
     document.addEventListener('mousedown', handleOutside);
     window.addEventListener('keydown', handleKey);
@@ -63,6 +75,28 @@ export function CustomDropdown<T extends string>({
       window.removeEventListener('scroll', handleScrollOrResize, true);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setCreating(false);
+      setDraftLabel('');
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (creating) {
+      window.setTimeout(() => createInputRef.current?.focus(), 0);
+    }
+  }, [creating]);
+
+  const submitCreate = () => {
+    const trimmed = draftLabel.trim();
+    if (!trimmed || !onCreateOption) return;
+    onCreateOption(trimmed);
+    setCreating(false);
+    setDraftLabel('');
+    setOpen(false);
+  };
 
   const toggleOpen = () => {
     if (open) {
@@ -174,6 +208,60 @@ export function CustomDropdown<T extends string>({
                 </button>
               );
             })}
+
+            {onCreateOption && (
+              <div className="mt-1 border-t border-outline-variant pt-1">
+                {creating ? (
+                  <div
+                    className="flex items-center gap-1 px-1 py-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      ref={createInputRef}
+                      type="text"
+                      value={draftLabel}
+                      onChange={(e) => setDraftLabel(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          submitCreate();
+                        } else if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setCreating(false);
+                          setDraftLabel('');
+                        }
+                      }}
+                      placeholder={createPlaceholder}
+                      className="h-7 min-w-0 flex-1 rounded-md border border-outline bg-surface-container-low px-2 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={submitCreate}
+                      disabled={!draftLabel.trim()}
+                      className="twh-btn twh-btn-primary h-7 px-2 text-xs"
+                    >
+                      Add
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCreating(true)}
+                    className="twh-dd-option text-secondary hover:text-on-surface"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="material-symbols-outlined text-sm text-secondary shrink-0"
+                        aria-hidden="true"
+                      >
+                        add
+                      </span>
+                      <span>{createLabel}</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>,
           document.body
         )}

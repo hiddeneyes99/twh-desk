@@ -23,7 +23,7 @@ interface TaskListViewProps {
   onOpenDetails: (taskId: string) => void;
   onComplete: (taskId: string) => void;
   onReopen: (taskId: string) => void;
-  onOpenContextMenu: (task: TaskRecord, anchorEl: HTMLElement) => void;
+  onOpenContextMenuAtPoint: (task: TaskRecord, x: number, y: number) => void;
   onResetFilters: () => void;
   onOpenCreate: () => void;
 }
@@ -37,7 +37,7 @@ export function TaskListView({
   onOpenDetails,
   onComplete,
   onReopen,
-  onOpenContextMenu,
+  onOpenContextMenuAtPoint,
   onResetFilters,
   onOpenCreate,
 }: TaskListViewProps) {
@@ -75,6 +75,8 @@ export function TaskListView({
     }
   }
 
+  const selectionMode = selectedIds.size > 0;
+
   const renderRow = (t: TaskRecord) => {
     const isCompleted = t.status === 'completed';
     const overdue = isTaskOverdue(t);
@@ -89,10 +91,21 @@ export function TaskListView({
     return (
       <li
         key={t.id}
-        onClick={() => onOpenDetails(t.id)}
+        onClick={() => {
+          if (selectionMode) {
+            onToggleSelect(t.id);
+          } else {
+            onOpenDetails(t.id);
+          }
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onOpenContextMenuAtPoint(t, e.clientX, e.clientY);
+        }}
         className={`task-list-item flex items-center justify-between gap-gutter-md px-gutter-xl py-3.5 cursor-pointer transition-colors duration-state-change hover:bg-surface-container-high/50 ${
           isCompleted ? 'py-3 hover:bg-surface-container-high/40' : ''
-        }`}
+        } ${isCheckedBulk ? 'bg-primary/10 ring-1 ring-inset ring-primary/35' : ''}`}
       >
         <div className="flex items-center gap-gutter-md min-w-0 flex-1">
           <span
@@ -103,14 +116,16 @@ export function TaskListView({
             drag_indicator
           </span>
 
-          <input
-            type="checkbox"
-            checked={isCheckedBulk}
-            onClick={(e) => e.stopPropagation()}
-            onChange={() => onToggleSelect(t.id)}
-            aria-label={`Select ${t.title}`}
-            className="h-3.5 w-3.5 shrink-0 rounded border-outline bg-surface-container-low accent-primary focus:ring-0 cursor-pointer"
-          />
+          {selectionMode && (
+            <input
+              type="checkbox"
+              checked={isCheckedBulk}
+              onClick={(e) => e.stopPropagation()}
+              onChange={() => onToggleSelect(t.id)}
+              aria-label={`Select ${t.title}`}
+              className="h-3.5 w-3.5 shrink-0 rounded border-outline bg-surface-container-low accent-primary focus:ring-0 cursor-pointer"
+            />
+          )}
 
           <button
             type="button"
@@ -220,20 +235,6 @@ export function TaskListView({
               <span>Reopen</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenContextMenu(t, e.currentTarget);
-            }}
-            aria-label="Task actions"
-            className="inline-flex h-7 w-7 items-center justify-center rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
-          >
-            <span className="material-symbols-outlined text-base" aria-hidden="true">
-              more_vert
-            </span>
-          </button>
         </div>
       </li>
     );
@@ -265,7 +266,7 @@ export function TaskListView({
               </span>
             </div>
 
-            <div className="hidden lg:flex items-center gap-gutter-md pr-9 font-label text-label-sm text-on-surface-variant">
+            <div className="hidden lg:flex items-center gap-gutter-md font-label text-label-sm text-on-surface-variant">
               <span className="w-28 text-left">Category</span>
               <span className="w-14 text-center">Subtasks</span>
               <span className="w-14 text-center">Est.</span>

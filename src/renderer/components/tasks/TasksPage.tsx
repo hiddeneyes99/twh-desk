@@ -19,13 +19,16 @@ import {
   CATEGORY_OPTIONS,
   PRIORITY_OPTIONS,
   STATUS_OPTIONS,
+  applyManualOrder,
   filterAndSortTasks,
+  getSavedManualOrder,
   getTaskCode,
   getTodayIso,
   isTaskMyDay,
   isTaskOverdue,
   isTaskSomeday,
   isTaskUpcoming,
+  saveManualOrder,
   type TaskCategoryTab,
   type TaskGroupBy,
   type TaskSortField,
@@ -89,6 +92,9 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
   } | null>(null);
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [manualOrder, setManualOrder] = useState<string[]>(() =>
+    getSavedManualOrder()
+  );
   const filterWrapRef = useRef<HTMLDivElement>(null);
   const ctxMenuRef = useRef<HTMLDivElement>(null);
 
@@ -295,9 +301,15 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
 
   const combinedSearch = [searchQuery, localSearch].filter(Boolean).join(' ');
 
+  const orderedTasks = useMemo(
+    () =>
+      sortBy === 'manual' ? applyManualOrder(tasks, manualOrder) : tasks,
+    [tasks, sortBy, manualOrder]
+  );
+
   const visibleTasks = useMemo(
     () =>
-      filterAndSortTasks(tasks, {
+      filterAndSortTasks(orderedTasks, {
         categoryTab,
         statusFilter,
         priorityFilter,
@@ -305,7 +317,7 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
         searchQuery: combinedSearch,
         sortBy,
       }),
-    [tasks, categoryTab, statusFilter, priorityFilter, categoryFilter, combinedSearch, sortBy]
+    [orderedTasks, categoryTab, statusFilter, priorityFilter, categoryFilter, combinedSearch, sortBy]
   );
 
   const todayIso = getTodayIso();
@@ -346,6 +358,59 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
 
   const allVisibleSelected =
     visibleTasks.length > 0 && visibleTasks.every((t) => selectedIds.has(t.id));
+
+  const openContextMenuAt = useCallback(
+    (task: TaskRecord, clientX: number, clientY: number) => {
+      const menuW = 208;
+      const menuH = 310;
+      setContextMenu({
+        task,
+        left: Math.max(8, Math.min(clientX, window.innerWidth - menuW - 8)),
+        top: Math.max(8, Math.min(clientY, window.innerHeight - menuH - 8)),
+      });
+    },
+    []
+  );
+
+  const handleMoveTask = useCallback(
+    (taskId: string, direction: 'up' | 'down') => {
+      const target = visibleTasks.find((t) => t.id === taskId);
+      if (!target) return;
+
+      const isCompletedGroup = target.status === 'completed';
+      const siblings = visibleTasks.filter(
+        (t) => (t.status === 'completed') === isCompletedGroup
+      );
+      const idx = siblings.findIndex((t) => t.id === taskId);
+      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (idx === -1 || swapIdx < 0 || swapIdx >= siblings.length) return;
+
+      const nextSiblings = [...siblings];
+      const [moved] = nextSiblings.splice(idx, 1);
+      nextSiblings.splice(swapIdx, 0, moved);
+
+      // Rebuild full order preserving relative positions of non-sibling tasks
+      const siblingIds = new Set(siblings.map((t) => t.id));
+      let siblingCursor = 0;
+      const baseSequence = visibleTasks.map((t) =>
+        siblingIds.has(t.id) ? nextSiblings[siblingCursor++].id : t.id
+      );
+      const seen = new Set(baseSequence);
+      for (const t of orderedTasks) {
+        if (!seen.has(t.id)) {
+          baseSequence.push(t.id);
+          seen.add(t.id);
+        }
+      }
+
+      setManualOrder(baseSequence);
+      saveManualOrder(baseSequence);
+      if (sortBy !== 'manual') {
+        setSortBy('manual');
+      }
+    },
+    [orderedTasks, sortBy, visibleTasks]
+  );
 
   const toggleSelectAllVisible = () => {
     if (allVisibleSelected) {
@@ -761,14 +826,7 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
           onOpenDetails={(id) => setSelectedTaskId(id)}
           onComplete={(id) => void handleComplete(id)}
           onReopen={(id) => void handleReopen(id)}
-          onOpenContextMenu={(task, anchor) => {
-            const r = anchor.getBoundingClientRect();
-            setContextMenu({
-              task,
-              left: Math.min(r.left - 150, window.innerWidth - 208),
-              top: r.bottom + 4,
-            });
-          }}
+          onOpenContextMenuAtPoint={openContextMenuAt}
           onResetFilters={resetAllFilters}
           onOpenCreate={() =>
             setCreateModalState({
@@ -813,108 +871,175 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
         />
       )}
 
-      {/* Floating Three-Dot Row Context Menu */}
-      {contextMenu && (
-        <div
-          ref={ctxMenuRef}
-          className="animate-modal-enter fixed z-50 w-48 rounded-lg border border-outline bg-surface-container p-1 shadow-xl shadow-primary/20"
-          style={{ left: `${contextMenu.left}px`, top: `${contextMenu.top}px` }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedTaskId(contextMenu.task.id);
-              setContextMenu(null);
-            }}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
-          >
-            <span
-              className="material-symbols-outlined text-base text-tertiary"
-              aria-hidden="true"
-            >
-              open_in_full
-            </span>
-            <span>Open Full Details</span>
-          </button>
+      {/* Floating Right-Click Task Context Menu */}
+      {contextMenu && (() => {
+        const ctxTask = contextMenu.task;
+        const isSelected = selectedIds.has(ctxTask.id);
+        const siblings = visibleTasks.filter(
+          (t) => (t.status === 'completed') === (ctxTask.status === 'completed')
+        );
+        const siblingIdx = siblings.findIndex((t) => t.id === ctxTask.id);
+        const canMoveUp = siblingIdx > 0;
+        const canMoveDown = siblingIdx >= 0 && siblingIdx < siblings.length - 1;
 
-          <button
-            type="button"
-            onClick={() => {
-              const target = contextMenu.task;
-              setContextMenu(null);
-              if (target.status === 'completed') void handleReopen(target.id);
-              else void handleComplete(target.id);
-            }}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
+        return (
+          <div
+            ref={ctxMenuRef}
+            className="animate-modal-enter fixed z-50 w-52 rounded-lg border border-outline bg-surface-container p-1 shadow-xl shadow-primary/20"
+            style={{ left: `${contextMenu.left}px`, top: `${contextMenu.top}px` }}
           >
-            <span
-              className="material-symbols-outlined text-base text-success"
-              aria-hidden="true"
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTaskId(ctxTask.id);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
             >
-              check_circle
-            </span>
-            <span>
-              {contextMenu.task.status === 'completed'
-                ? 'Reopen Task'
-                : 'Complete Task'}
-            </span>
-          </button>
+              <span
+                className="material-symbols-outlined text-base text-tertiary"
+                aria-hidden="true"
+              >
+                open_in_full
+              </span>
+              <span>Open Full Details</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              const t = contextMenu.task;
-              setContextMenu(null);
-              void handleDuplicate({
-                title: `${t.title} (Copy)`,
-                description: t.description,
-                status: 'todo',
-                priority: t.priority,
-                category: t.category,
-                startDate: t.startDate,
-                scheduledDate: t.scheduledDate,
-                dueDate: t.dueDate,
-                estimatedMinutes: t.estimatedMinutes,
-                recurrenceRule: t.recurrenceRule,
-                tags: t.tags,
-              });
-            }}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
-          >
-            <span
-              className="material-symbols-outlined text-base text-secondary"
-              aria-hidden="true"
+            <button
+              type="button"
+              onClick={() => {
+                toggleSelectTask(ctxTask.id);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
             >
-              content_copy
-            </span>
-            <span>Duplicate Task</span>
-          </button>
+              <span
+                className="material-symbols-outlined text-base text-primary"
+                aria-hidden="true"
+              >
+                {isSelected ? 'check_box' : 'check_box_outline_blank'}
+              </span>
+              <span>{isSelected ? 'Deselect Task' : 'Select Task'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              const target = contextMenu.task;
-              setContextMenu(null);
-              setConfirmState({
-                title: 'Confirm Deletion',
-                message: `Are you sure you want to delete "${target.title}"? This action cannot be undone.`,
-                onConfirm: () => handleDelete(target.id),
-              });
-            }}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-error hover:bg-error/15"
-          >
-            <span className="material-symbols-outlined text-base" aria-hidden="true">
-              delete
-            </span>
-            <span>Delete Task</span>
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => {
+                setContextMenu(null);
+                if (ctxTask.status === 'completed') void handleReopen(ctxTask.id);
+                else void handleComplete(ctxTask.id);
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
+            >
+              <span
+                className="material-symbols-outlined text-base text-success"
+                aria-hidden="true"
+              >
+                check_circle
+              </span>
+              <span>
+                {ctxTask.status === 'completed' ? 'Reopen Task' : 'Complete Task'}
+              </span>
+            </button>
+
+            {viewMode === 'list' && (
+              <>
+                <div className="my-1 border-t border-outline-variant" />
+                <button
+                  type="button"
+                  disabled={!canMoveUp}
+                  onClick={() => {
+                    handleMoveTask(ctxTask.id, 'up');
+                    setContextMenu(null);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <span
+                    className="material-symbols-outlined text-base text-secondary"
+                    aria-hidden="true"
+                  >
+                    arrow_upward
+                  </span>
+                  <span>Move Up</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!canMoveDown}
+                  onClick={() => {
+                    handleMoveTask(ctxTask.id, 'down');
+                    setContextMenu(null);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high disabled:opacity-40 disabled:pointer-events-none"
+                >
+                  <span
+                    className="material-symbols-outlined text-base text-secondary"
+                    aria-hidden="true"
+                  >
+                    arrow_downward
+                  </span>
+                  <span>Move Down</span>
+                </button>
+                <div className="my-1 border-t border-outline-variant" />
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setContextMenu(null);
+                void handleDuplicate({
+                  title: `${ctxTask.title} (Copy)`,
+                  description: ctxTask.description,
+                  status: 'todo',
+                  priority: ctxTask.priority,
+                  category: ctxTask.category,
+                  startDate: ctxTask.startDate,
+                  scheduledDate: ctxTask.scheduledDate,
+                  dueDate: ctxTask.dueDate,
+                  estimatedMinutes: ctxTask.estimatedMinutes,
+                  recurrenceRule: ctxTask.recurrenceRule,
+                  tags: ctxTask.tags,
+                });
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
+            >
+              <span
+                className="material-symbols-outlined text-base text-secondary"
+                aria-hidden="true"
+              >
+                content_copy
+              </span>
+              <span>Duplicate Task</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setContextMenu(null);
+                setConfirmState({
+                  title: 'Confirm Deletion',
+                  message: `Are you sure you want to delete "${ctxTask.title}"? This action cannot be undone.`,
+                  onConfirm: () => handleDelete(ctxTask.id),
+                });
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-error hover:bg-error/15"
+            >
+              <span className="material-symbols-outlined text-base" aria-hidden="true">
+                delete
+              </span>
+              <span>Delete Task</span>
+            </button>
+          </div>
+        );
+      })()}
 
       <TaskCreateModal
         open={createModalState.open}
         defaultStatus={createModalState.status}
         defaultScheduledDate={createModalState.scheduledDate}
+        availableCategories={Array.from(
+          new Set(tasks.map((t) => t.category).filter(Boolean))
+        )}
         onClose={() =>
           setCreateModalState({ open: false, status: 'todo', scheduledDate: null })
         }

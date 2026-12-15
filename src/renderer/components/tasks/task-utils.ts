@@ -49,6 +49,97 @@ export const CATEGORY_OPTIONS: readonly DropdownOption<string>[] = [
   { value: 'Operations', label: 'Operations', icon: 'build' },
 ];
 
+const CUSTOM_CATEGORIES_KEY = 'twh-custom-categories';
+const MANUAL_ORDER_KEY = 'twh-task-manual-order';
+
+export function getCustomCategories(): string[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomCategory(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return '';
+  const existingBuiltIn = CATEGORY_OPTIONS.find(
+    (c) => c.value.toLowerCase() === trimmed.toLowerCase()
+  );
+  if (existingBuiltIn) return existingBuiltIn.value;
+
+  const current = getCustomCategories();
+  const existingCustom = current.find(
+    (c) => c.toLowerCase() === trimmed.toLowerCase()
+  );
+  if (existingCustom) return existingCustom;
+
+  const next = [...current, trimmed];
+  try {
+    window.localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+  return trimmed;
+}
+
+export function buildCategoryOptions(
+  extraCategories: readonly string[] = []
+): DropdownOption<string>[] {
+  const seen = new Set(CATEGORY_OPTIONS.map((c) => c.value.toLowerCase()));
+  const merged: DropdownOption<string>[] = [...CATEGORY_OPTIONS];
+  for (const raw of [...getCustomCategories(), ...extraCategories]) {
+    const trimmed = raw.trim();
+    if (!trimmed || seen.has(trimmed.toLowerCase())) continue;
+    seen.add(trimmed.toLowerCase());
+    merged.push({ value: trimmed, label: trimmed, icon: 'label' });
+  }
+  return merged;
+}
+
+export function getSavedManualOrder(): string[] {
+  try {
+    const raw = window.localStorage.getItem(MANUAL_ORDER_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveManualOrder(ids: readonly string[]): void {
+  try {
+    window.localStorage.setItem(MANUAL_ORDER_KEY, JSON.stringify(ids));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function applyManualOrder(
+  tasks: readonly TaskRecord[],
+  orderIds: readonly string[]
+): TaskRecord[] {
+  if (orderIds.length === 0) return [...tasks];
+  const rank = new Map<string, number>();
+  orderIds.forEach((id, idx) => rank.set(id, idx));
+  return [...tasks].sort((a, b) => {
+    const ra = rank.get(a.id);
+    const rb = rank.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
 export const RECURRENCE_OPTIONS: readonly DropdownOption<RecurrenceRule>[] = [
   { value: 'none', label: 'None' },
   { value: 'daily', label: 'Daily' },

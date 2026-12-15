@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   CreateTaskInput,
   RecurrenceRule,
@@ -6,20 +6,23 @@ import type {
   TaskStatus,
 } from '../../../shared/tasks';
 import { CustomDropdown } from '../common/CustomDropdown';
+import { DatePicker } from '../common/DatePicker';
 import {
-  CATEGORY_OPTIONS,
   PRIORITY_OPTIONS,
   RECURRENCE_OPTIONS,
   STATUS_OPTIONS,
+  buildCategoryOptions,
   formatCompactDate,
   getTodayIso,
   parseDurationInput,
+  saveCustomCategory,
 } from './task-utils';
 
 interface TaskCreateModalProps {
   open: boolean;
   defaultStatus?: TaskStatus;
   defaultScheduledDate?: string | null;
+  availableCategories?: readonly string[];
   onClose: () => void;
   onCreate: (input: CreateTaskInput) => Promise<void>;
 }
@@ -28,6 +31,7 @@ export function TaskCreateModal({
   open,
   defaultStatus = 'todo',
   defaultScheduledDate = null,
+  availableCategories = [],
   onClose,
   onCreate,
 }: TaskCreateModalProps) {
@@ -43,6 +47,12 @@ export function TaskCreateModal({
   const [dueDate, setDueDate] = useState('');
   const [estDurationText, setEstDurationText] = useState('1h 00m');
   const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule>('none');
+  const [categoryTick, setCategoryTick] = useState(0);
+
+  const categoryOptions = useMemo(() => {
+    void categoryTick;
+    return buildCategoryOptions(availableCategories);
+  }, [availableCategories, categoryTick]);
   const [tagsText, setTagsText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -233,10 +243,19 @@ export function TaskCreateModal({
               </span>
               <CustomDropdown
                 value={category}
-                options={CATEGORY_OPTIONS}
+                options={categoryOptions}
                 fullWidth
                 ariaLabel="Category"
                 onChange={setCategory}
+                createLabel="Create category"
+                createPlaceholder="New category..."
+                onCreateOption={(label) => {
+                  const saved = saveCustomCategory(label);
+                  if (saved) {
+                    setCategoryTick((n) => n + 1);
+                    setCategory(saved);
+                  }
+                }}
               />
             </div>
 
@@ -253,41 +272,38 @@ export function TaskCreateModal({
               />
             </div>
 
-            <label className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Start Date
               </span>
-              <input
-                type="date"
+              <DatePicker
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                onChange={setStartDate}
+                ariaLabel="Start Date"
               />
-            </label>
+            </div>
 
-            <label className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Scheduled Date
               </span>
-              <input
-                type="date"
+              <DatePicker
                 value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                onChange={setScheduledDate}
+                ariaLabel="Scheduled Date"
               />
-            </label>
+            </div>
 
-            <label className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Due Date
               </span>
-              <input
-                type="date"
+              <DatePicker
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                onChange={setDueDate}
+                ariaLabel="Due Date"
               />
-            </label>
+            </div>
 
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">

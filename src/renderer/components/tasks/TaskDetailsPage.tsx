@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CreateTaskInput,
   RecurrenceRule,
@@ -10,11 +10,12 @@ import type {
 } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CustomDropdown } from '../common/CustomDropdown';
+import { DatePicker } from '../common/DatePicker';
 import {
-  CATEGORY_OPTIONS,
   PRIORITY_OPTIONS,
   RECURRENCE_OPTIONS,
   STATUS_OPTIONS,
+  buildCategoryOptions,
   formatCompactDate,
   formatCompletedTimestamp,
   formatDurationMinutes,
@@ -22,6 +23,7 @@ import {
   getStatusLabel,
   getTaskCode,
   parseDurationInput,
+  saveCustomCategory,
 } from './task-utils';
 
 interface TaskDetailsPageProps {
@@ -133,6 +135,7 @@ export function TaskDetailsPage({
   const [error, setError] = useState<string | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [categoryTick, setCategoryTick] = useState(0);
   const [activity, setActivity] = useState<ActivityEntry[]>(() =>
     buildInitialActivity(task)
   );
@@ -349,14 +352,10 @@ export function TaskDetailsPage({
       : 0;
   const shortCode = getTaskCode(task);
 
-  const categoryOptions = CATEGORY_OPTIONS.some(
-    (c) => c.value === (task.category || 'My Day')
-  )
-    ? CATEGORY_OPTIONS
-    : [
-        ...CATEGORY_OPTIONS,
-        { value: task.category, label: task.category, icon: 'label' },
-      ];
+  const categoryOptions = useMemo(() => {
+    void categoryTick;
+    return buildCategoryOptions(task.category ? [task.category] : []);
+  }, [task.category, categoryTick]);
 
   return (
     <div
@@ -761,13 +760,14 @@ export function TaskDetailsPage({
                 placeholder="Add a new subtask..."
                 className="h-9 flex-1 min-w-[200px] rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
               />
-              <input
-                type="date"
-                value={newSubtaskDue}
-                onChange={(e) => setNewSubtaskDue(e.target.value)}
-                aria-label="Subtask due date"
-                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-2.5 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
-              />
+              <div className="w-44 shrink-0">
+                <DatePicker
+                  value={newSubtaskDue}
+                  onChange={setNewSubtaskDue}
+                  placeholder="Due date"
+                  ariaLabel="Subtask due date"
+                />
+              </div>
               <button type="submit" className="twh-btn twh-btn-primary">
                 <span className="material-symbols-outlined text-base" aria-hidden="true">
                   add
@@ -869,62 +869,59 @@ export function TaskDetailsPage({
                 />
               </div>
 
-              <label className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-on-surface-variant">
                   Start Date
                 </span>
-                <input
-                  type="date"
+                <DatePicker
                   value={task.startDate ?? ''}
-                  onChange={(e) =>
+                  onChange={(nextIso) =>
                     void commitUpdate(
-                      { startDate: e.target.value || null },
-                      `Updated start date to ${e.target.value || 'none'}`,
+                      { startDate: nextIso || null },
+                      `Updated start date to ${nextIso || 'none'}`,
                       'calendar_today',
                       'text-secondary'
                     )
                   }
-                  className="h-9 rounded-lg border border-outline bg-surface-container-low px-2 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                  ariaLabel="Start Date"
                 />
-              </label>
+              </div>
 
-              <label className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-on-surface-variant">
                   Due Date
                 </span>
-                <input
-                  type="date"
+                <DatePicker
                   value={task.dueDate ?? ''}
-                  onChange={(e) =>
+                  onChange={(nextIso) =>
                     void commitUpdate(
-                      { dueDate: e.target.value || null },
-                      `Updated due date to ${e.target.value || 'none'}`,
+                      { dueDate: nextIso || null },
+                      `Updated due date to ${nextIso || 'none'}`,
                       'event',
                       'text-tertiary'
                     )
                   }
-                  className="h-9 rounded-lg border border-outline bg-surface-container-low px-2 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                  ariaLabel="Due Date"
                 />
-              </label>
+              </div>
 
-              <label className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-on-surface-variant">
                   Scheduled Date
                 </span>
-                <input
-                  type="date"
+                <DatePicker
                   value={task.scheduledDate ?? ''}
-                  onChange={(e) =>
+                  onChange={(nextIso) =>
                     void commitUpdate(
-                      { scheduledDate: e.target.value || null },
-                      `Rescheduled to ${e.target.value || 'none'}`,
+                      { scheduledDate: nextIso || null },
+                      `Rescheduled to ${nextIso || 'none'}`,
                       'schedule',
                       'text-secondary'
                     )
                   }
-                  className="h-9 rounded-lg border border-outline bg-surface-container-low px-2 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                  ariaLabel="Scheduled Date"
                 />
-              </label>
+              </div>
 
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-on-surface-variant">
@@ -988,6 +985,20 @@ export function TaskDetailsPage({
                   options={categoryOptions}
                   fullWidth
                   ariaLabel="Category"
+                  createLabel="Create category"
+                  createPlaceholder="New category..."
+                  onCreateOption={(label) => {
+                    const saved = saveCustomCategory(label);
+                    if (saved) {
+                      setCategoryTick((n) => n + 1);
+                      void commitUpdate(
+                        { category: saved },
+                        `Category set to ${saved}`,
+                        'label',
+                        'text-secondary'
+                      );
+                    }
+                  }}
                   onChange={(v) =>
                     void commitUpdate(
                       { category: v },
