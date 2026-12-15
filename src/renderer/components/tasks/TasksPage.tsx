@@ -112,16 +112,19 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
     setSelectedTaskId(null);
   }, []);
 
-  const handleAddSubtask = useCallback(async (taskId: string, title: string) => {
-    const api = window.twhDesk;
-    if (!api) return;
-    const sub = await api.createSubtask({ taskId, title });
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId ? { ...t, subtasks: [...t.subtasks, sub] } : t
-      )
-    );
-  }, []);
+  const handleAddSubtask = useCallback(
+    async (taskId: string, title: string, dueDate?: string | null) => {
+      const api = window.twhDesk;
+      if (!api) return;
+      const sub = await api.createSubtask({ taskId, title, dueDate });
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === taskId ? { ...t, subtasks: [...t.subtasks, sub] } : t
+        )
+      );
+    },
+    []
+  );
 
   const handleToggleSubtask = useCallback(async (subtaskId: string) => {
     const api = window.twhDesk;
@@ -191,6 +194,14 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
     [tasks, todayIso]
   );
 
+  const handleDuplicate = useCallback(async (input: CreateTaskInput) => {
+    const api = window.twhDesk;
+    if (!api) return;
+    const created = await api.createTask(input);
+    setTasks((prev) => [created, ...prev]);
+    setSelectedTaskId(created.id);
+  }, []);
+
   if (selectedTask) {
     return (
       <TaskDetailsPage
@@ -200,6 +211,7 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
         onComplete={handleComplete}
         onReopen={handleReopen}
         onDelete={handleDelete}
+        onDuplicate={handleDuplicate}
         onAddSubtask={handleAddSubtask}
         onToggleSubtask={handleToggleSubtask}
         onDeleteSubtask={handleDeleteSubtask}

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage } from 'electron';
 import path from 'node:path';
 import {
   IPC_CHANNELS,
@@ -38,7 +38,18 @@ function isAllowedNavigation(targetUrl: string): boolean {
   return targetUrl.startsWith('file://');
 }
 
+function resolveWindowIcon() {
+  const icoPath = path.join(app.getAppPath(), 'assets', 'icon.ico');
+  const pngPath = path.join(app.getAppPath(), 'assets', 'icon-256.png');
+  const fallbackPath = path.join(app.getAppPath(), 'Logo.png');
+  const target = process.platform === 'win32' ? icoPath : pngPath;
+  const img = nativeImage.createFromPath(target);
+  if (!img.isEmpty()) return img;
+  return nativeImage.createFromPath(fallbackPath);
+}
+
 function createMainWindow(): BrowserWindow {
+  const appIcon = resolveWindowIcon();
   const win = new BrowserWindow({
     width: 1600,
     height: 900,
@@ -49,7 +60,7 @@ function createMainWindow(): BrowserWindow {
     frame: false,
     show: false,
     autoHideMenuBar: true,
-    icon: path.join(app.getAppPath(), 'Logo.png'),
+    icon: appIcon,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'index.js'),
       contextIsolation: true,
@@ -61,6 +72,9 @@ function createMainWindow(): BrowserWindow {
   });
 
   win.once('ready-to-show', () => {
+    if (!appIcon.isEmpty() && process.platform === 'win32') {
+      win.setIcon(appIcon);
+    }
     win.show();
   });
 
@@ -213,6 +227,9 @@ if (!gotSingleInstanceLock) {
   });
 
   void app.whenReady().then(async () => {
+    if (process.platform === 'win32') {
+      app.setAppUserModelId('com.twhdesk.app');
+    }
     try {
       await initializeDatabaseFoundation();
     } catch (err) {
