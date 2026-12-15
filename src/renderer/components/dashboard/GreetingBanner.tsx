@@ -1,11 +1,8 @@
-import { DEFAULT_SETTINGS } from '../../../shared/settings';
 import bannerDarkUrl from '../../assets/banner_mountain_ref.jpg';
 import bannerLightUrl from '../../assets/banner_light_bloom.jpg';
 
 interface GreetingBannerProps {
   now: Date;
-  userName?: string;
-  timeFormat?: '12h' | '24h';
 }
 
 function getGreetingLabel(hour: number): string {
@@ -14,13 +11,8 @@ function getGreetingLabel(hour: number): string {
   return 'Good Evening';
 }
 
-export function GreetingBanner({
-  now,
-  userName = DEFAULT_SETTINGS.general.userName,
-  timeFormat = DEFAULT_SETTINGS.calendar.timeFormat,
-}: GreetingBannerProps) {
+export function GreetingBanner({ now }: GreetingBannerProps) {
   const greeting = getGreetingLabel(now.getHours());
-  const displayName = userName.trim() || DEFAULT_SETTINGS.general.userName;
   const fullDate = now.toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
@@ -30,7 +22,7 @@ export function GreetingBanner({
   const shortTime = now.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: timeFormat === '12h',
+    hour12: true,
   });
 
   return (
@@ -58,7 +50,7 @@ export function GreetingBanner({
             data-design-text-token="display-md"
             className="font-headline text-display-md text-on-surface"
           >
-            {greeting}, <span className="text-secondary">{displayName}!</span>{' '}
+            {greeting}, <span className="text-secondary">Afsar!</span>{' '}
             <span
               className="material-symbols-outlined text-warning align-middle"
               aria-hidden="true"

@@ -9,12 +9,6 @@ export default defineConfig({
   build: {
     outDir: path.resolve(__dirname, 'dist'),
     emptyOutDir: true,
-    rollupOptions: {
-      input: {
-        main: path.resolve(__dirname, 'src/renderer/index.html'),
-        widget: path.resolve(__dirname, 'src/renderer/widget.html'),
-      },
-    },
   },
   server: {
     port: 5173,

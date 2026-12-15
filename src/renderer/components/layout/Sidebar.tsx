@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import type { AppRouteTarget } from '../../../shared/workspace';
 import logoUrl from '../../../../Logo.png';
 import cyberShieldUrl from '../../../../Neon Hooded TWH Cyber Shield.png';
 import {
@@ -16,7 +15,6 @@ interface SidebarProps {
   dbReady: boolean;
   appVersion: string;
   onSelectRoute: (route: AppRouteId) => void;
-  onNavigateTarget?: (target: AppRouteTarget) => void;
   onToggleCollapse: () => void;
   onToggleTheme: (triggerEl: HTMLElement | null) => void;
   onCloseMobile: () => void;
@@ -30,7 +28,6 @@ export function Sidebar({
   dbReady,
   appVersion,
   onSelectRoute,
-  onNavigateTarget,
   onToggleCollapse,
   onToggleTheme,
   onCloseMobile,
@@ -60,11 +57,7 @@ export function Sidebar({
         aria-current={isActive ? 'page' : undefined}
         title={collapsed ? `${route.label} (${route.shortcut})` : undefined}
         onClick={() => {
-          if (onNavigateTarget) {
-            onNavigateTarget({ route: route.id });
-          } else {
-            onSelectRoute(route.id);
-          }
+          onSelectRoute(route.id);
           onCloseMobile();
         }}
         className={`nav-item flex items-center gap-gutter-md rounded-lg px-4 py-3 text-left transition-colors duration-state-change ${

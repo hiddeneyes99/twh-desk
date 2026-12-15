@@ -1,7 +1,4 @@
-import type { TaskPriority } from '../../../shared/tasks';
-import type { AppRouteTarget } from '../../../shared/workspace';
-
-export type PriorityLevel = 'Urgent' | 'High' | 'Medium' | 'Low' | 'None';
+export type PriorityLevel = 'High' | 'Medium' | 'Low';
 
 export type CaptureTab = 'Task' | 'Note' | 'Project';
 
@@ -9,15 +6,7 @@ export interface DashboardTask {
   id: string;
   title: string;
   priority: PriorityLevel;
-  rawPriority: TaskPriority;
   completed: boolean;
-}
-
-export interface DashboardFocusTask {
-  id: string;
-  title: string;
-  priority: PriorityLevel;
-  subtitle: string;
 }
 
 export interface DashboardProject {
@@ -32,51 +21,38 @@ export interface UpcomingItem {
   day: string;
   month: string;
   title: string;
-  subtitle: string;
   priority: PriorityLevel;
-  target: AppRouteTarget;
 }
 
 export interface QuickNoteItem {
   id: string;
-  title: string;
   text: string;
   timeAgo: string;
 }
 
-export function getLocalIsoDate(date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+export const INITIAL_TASKS: DashboardTask[] = [
+  { id: 't1', title: 'Review OSINT updates', priority: 'High', completed: true },
+  { id: 't2', title: 'Edit release walkthrough', priority: 'High', completed: true },
+  { id: 't3', title: 'Sync local SQLite schema', priority: 'Medium', completed: true },
+  { id: 't4', title: 'Work on TWH 4.0', priority: 'Medium', completed: false },
+  { id: 't5', title: 'Update GitHub repository', priority: 'Low', completed: false },
+  { id: 't6', title: "Plan next week's sprint", priority: 'Low', completed: false },
+];
 
-export function mapTaskPriorityToLevel(priority?: TaskPriority): PriorityLevel {
-  switch (priority) {
-    case 'urgent':
-      return 'Urgent';
-    case 'high':
-      return 'High';
-    case 'medium':
-      return 'Medium';
-    case 'low':
-      return 'Low';
-    default:
-      return 'None';
-  }
-}
+export const INITIAL_PROJECTS: DashboardProject[] = [
+  { id: 'p1', name: 'TWH 4.0', progress: 70, barVariant: 'purple' },
+  { id: 'p2', name: 'Open Source Tools', progress: 45, barVariant: 'cyan' },
+  { id: 'p3', name: 'TWH OSINT Kit', progress: 85, barVariant: 'emerald' },
+];
 
-export function formatRelativeTime(isoTimestamp: string): string {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) return 'Recently';
-  const diffSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSeconds < 60) return 'Just now';
-  const diffMins = Math.floor(diffSeconds / 60);
-  if (diffMins < 60) return `${diffMins}m ago`;
-  const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
+export const INITIAL_UPCOMING: UpcomingItem[] = [
+  { id: 'u1', day: '16', month: 'Dec', title: 'TWH 4.0 Draft Review', priority: 'High' },
+  { id: 'u2', day: '17', month: 'Dec', title: 'Release Walkthrough', priority: 'Medium' },
+  { id: 'u3', day: '20', month: 'Dec', title: 'System Backup', priority: 'Low' },
+];
+
+export const INITIAL_QUICK_NOTE: QuickNoteItem = {
+  id: 'n1',
+  text: 'Build something awesome — Local-First Sync Spec',
+  timeAgo: '14m ago',
+};

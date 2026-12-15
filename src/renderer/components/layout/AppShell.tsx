@@ -1,5 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import type { AppRouteTarget } from '../../../shared/workspace';
+import { useState, type ReactNode } from 'react';
 import { getRouteById, type AppRouteId } from '../../navigation/routes';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -11,11 +10,7 @@ interface AppShellProps {
   appVersion: string;
   searchQuery: string;
   isMaximized: boolean;
-  sidebarCollapsed?: boolean;
-  userName?: string;
-  onToggleSidebarCollapse?: () => void;
   onSelectRoute: (route: AppRouteId) => void;
-  onNavigateTarget?: (target: AppRouteTarget) => void;
   onSearchChange: (value: string) => void;
   onToggleTheme: (triggerEl: HTMLElement | null) => void;
   onMinimizeWindow: () => void;
@@ -31,11 +26,7 @@ export function AppShell({
   appVersion,
   searchQuery,
   isMaximized,
-  sidebarCollapsed,
-  userName,
-  onToggleSidebarCollapse,
   onSelectRoute,
-  onNavigateTarget,
   onSearchChange,
   onToggleTheme,
   onMinimizeWindow,
@@ -43,17 +34,8 @@ export function AppShell({
   onCloseWindow,
   children,
 }: AppShellProps) {
-  const [internalCollapsed, setInternalCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const isCollapsed = sidebarCollapsed ?? internalCollapsed;
-  const handleToggleCollapse = useCallback(() => {
-    if (onToggleSidebarCollapse) {
-      onToggleSidebarCollapse();
-    } else {
-      setInternalCollapsed((prev) => !prev);
-    }
-  }, [onToggleSidebarCollapse]);
 
   const currentRoute = getRouteById(activeRoute);
 
@@ -61,14 +43,13 @@ export function AppShell({
     <div className="min-h-screen flex bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
       <Sidebar
         activeRoute={activeRoute}
-        collapsed={isCollapsed}
+        collapsed={sidebarCollapsed}
         mobileOpen={mobileOpen}
         isLight={isLight}
         dbReady={dbReady}
         appVersion={appVersion}
         onSelectRoute={onSelectRoute}
-        onNavigateTarget={onNavigateTarget}
-        onToggleCollapse={handleToggleCollapse}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         onToggleTheme={onToggleTheme}
         onCloseMobile={() => setMobileOpen(false)}
       />
@@ -78,10 +59,8 @@ export function AppShell({
           currentRoute={currentRoute}
           searchQuery={searchQuery}
           isMaximized={isMaximized}
-          userName={userName}
           onSearchChange={onSearchChange}
           onSelectRoute={onSelectRoute}
-          onNavigateTarget={onNavigateTarget}
           onToggleTheme={onToggleTheme}
           onOpenMobileMenu={() => setMobileOpen(true)}
           onMinimizeWindow={onMinimizeWindow}

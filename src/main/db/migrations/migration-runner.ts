@@ -3,21 +3,11 @@ import type { Migration } from './types';
 import { migration001Foundation } from './001_foundation';
 import { migration002Tasks } from './002_tasks';
 import { migration003TasksStartDate } from './003_tasks_start_date';
-import { migration004ProjectsAndLinks } from './004_projects_and_links';
-import { migration005FoldersNotesFiles } from './005_folders_notes_files';
-import { migration006Calendar } from './006_calendar';
-import { migration007SettingsAndWidgets } from './007_settings_and_widgets';
-import { migration008WorkspaceTools } from './008_workspace_tools';
 
 export const CORE_MIGRATIONS: readonly Migration[] = [
   migration001Foundation,
   migration002Tasks,
   migration003TasksStartDate,
-  migration004ProjectsAndLinks,
-  migration005FoldersNotesFiles,
-  migration006Calendar,
-  migration007SettingsAndWidgets,
-  migration008WorkspaceTools,
 ];
 
 export class MigrationRunner {

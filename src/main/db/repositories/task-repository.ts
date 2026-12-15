@@ -2,12 +2,10 @@ import crypto from 'node:crypto';
 import type { SqlOperation } from '../adapter';
 import { BaseRepository } from './base-repository';
 import type {
-  BulkUpdateTasksPatch,
   CompleteTaskResult,
   CreateSubtaskInput,
   CreateTaskInput,
   RecurrenceRule,
-  SubtaskDetailsRecord,
   SubtaskRecord,
   TaskPriority,
   TaskRecord,
@@ -31,8 +29,6 @@ interface RawTaskRow extends Record<string, unknown> {
   estimated_minutes: number | null;
   actual_minutes: number;
   recurrence_rule: string;
-  sort_order: number | null;
-  reminder: string | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -118,8 +114,6 @@ function mapTask(
       row.estimated_minutes === null ? null : Number(row.estimated_minutes),
     actualMinutes: Number(row.actual_minutes ?? 0),
     recurrenceRule: (row.recurrence_rule || 'none') as RecurrenceRule,
-    sortOrder: Number(row.sort_order ?? 0),
-    reminder: row.reminder ?? 'none',
     completedAt: row.completed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -148,7 +142,7 @@ export class TaskRepository extends BaseRepository {
   public async list(): Promise<TaskRecord[]> {
     const [taskRows, subtaskRows, tagRows] = await Promise.all([
       this.db.query<RawTaskRow>(
-        'SELECT * FROM tasks ORDER BY sort_order ASC, created_at DESC;'
+        'SELECT * FROM tasks ORDER BY created_at DESC;'
       ),
       this.db.query<RawSubtaskRow>(
         'SELECT * FROM subtasks ORDER BY sort_order ASC, created_at ASC;'
@@ -242,13 +236,12 @@ export class TaskRepository extends BaseRepository {
           INSERT INTO tasks (
             id, project_id, milestone_id, title, description, status, priority,
             category, due_date, start_date, scheduled_date, estimated_minutes, actual_minutes,
-            recurrence_rule, sort_order, reminder, completed_at, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            recurrence_rule, completed_at, created_at, updated_at
+          ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         `,
         params: [
           id,
           input.projectId ?? null,
-          input.milestoneId ?? null,
           title,
           input.description ?? '',
           status,
@@ -260,8 +253,6 @@ export class TaskRepository extends BaseRepository {
           input.estimatedMinutes ?? null,
           input.actualMinutes ?? 0,
           input.recurrenceRule ?? 'none',
-          input.sortOrder ?? 0,
-          input.reminder ?? 'none',
           completedAt,
           now,
           now,
@@ -312,7 +303,6 @@ export class TaskRepository extends BaseRepository {
         sql: `
           UPDATE tasks SET
             project_id = ?,
-            milestone_id = ?,
             title = ?,
             description = ?,
             status = ?,
@@ -324,17 +314,12 @@ export class TaskRepository extends BaseRepository {
             estimated_minutes = ?,
             actual_minutes = ?,
             recurrence_rule = ?,
-            sort_order = ?,
-            reminder = ?,
             completed_at = ?,
             updated_at = ?
           WHERE id = ?;
         `,
         params: [
           input.projectId !== undefined ? input.projectId : existing.projectId,
-          input.milestoneId !== undefined
-            ? input.milestoneId
-            : existing.milestoneId,
           nextTitle,
           input.description !== undefined ? input.description : existing.description,
           nextStatus,
@@ -352,8 +337,6 @@ export class TaskRepository extends BaseRepository {
             : existing.estimatedMinutes,
           input.actualMinutes ?? existing.actualMinutes,
           input.recurrenceRule ?? existing.recurrenceRule,
-          input.sortOrder ?? existing.sortOrder,
-          input.reminder ?? existing.reminder,
           nextCompletedAt,
           now,
           id,
@@ -409,8 +392,8 @@ export class TaskRepository extends BaseRepository {
           INSERT INTO tasks (
             id, project_id, milestone_id, title, description, status, priority,
             category, due_date, start_date, scheduled_date, estimated_minutes, actual_minutes,
-            recurrence_rule, sort_order, reminder, completed_at, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL, ?, ?);
+            recurrence_rule, completed_at, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?);
         `,
         params: [
           nextId,
@@ -425,8 +408,6 @@ export class TaskRepository extends BaseRepository {
           nextScheduled,
           existing.estimatedMinutes,
           existing.recurrenceRule,
-          existing.sortOrder,
-          existing.reminder,
           now,
           now,
         ],
@@ -446,141 +427,13 @@ export class TaskRepository extends BaseRepository {
     return this.update(id, { status: 'todo' });
   }
 
-  public async reorderTasks(orderedIds: readonly string[]): Promise<void> {
-    if (orderedIds.length === 0) return;
-    const now = new Date().toISOString();
-    const ops: SqlOperation[] = orderedIds.map((taskId, index) => ({
-      sql: 'UPDATE tasks SET sort_order = ?, updated_at = ? WHERE id = ?;',
-      params: [index, now, taskId],
-    }));
-    await this.db.runInTransaction(ops);
-  }
-
-  public async bulkUpdate(
-    ids: readonly string[],
-    patch: BulkUpdateTasksPatch
-  ): Promise<TaskRecord[]> {
-    const uniqueIds = Array.from(new Set(ids)).filter(Boolean);
-    if (uniqueIds.length === 0) return [];
-
-    const now = new Date().toISOString();
-    const placeholders = uniqueIds.map(() => '?').join(', ');
-    const existingRows = await this.db.query<RawTaskRow>(
-      `SELECT * FROM tasks WHERE id IN (${placeholders});`,
-      uniqueIds
-    );
-    if (existingRows.length === 0) return [];
-
-    const ops: SqlOperation[] = [];
-    for (const row of existingRows) {
-      const nextStatus = patch.status ?? (row.status as TaskStatus);
-      let nextCompletedAt = row.completed_at;
-      if (nextStatus === 'completed' && !row.completed_at) {
-        nextCompletedAt = now;
-      } else if (nextStatus !== 'completed') {
-        nextCompletedAt = null;
-      }
-
-      ops.push({
-        sql: `
-          UPDATE tasks
-          SET status = ?,
-              priority = ?,
-              project_id = ?,
-              category = ?,
-              completed_at = ?,
-              updated_at = ?
-          WHERE id = ?;
-        `,
-        params: [
-          nextStatus,
-          patch.priority ?? row.priority,
-          patch.projectId !== undefined ? patch.projectId : row.project_id,
-          patch.category !== undefined ? patch.category.trim() : row.category,
-          nextCompletedAt,
-          now,
-          row.id,
-        ],
-      });
-    }
-
-    await this.db.runInTransaction(ops);
-    const updatedTasks = await Promise.all(
-      existingRows.map((row) => this.getById(row.id))
-    );
-    return updatedTasks.filter((t): t is TaskRecord => t !== null);
-  }
-
-  public async bulkDelete(ids: readonly string[]): Promise<number> {
-    const uniqueIds = Array.from(new Set(ids)).filter(Boolean);
-    if (uniqueIds.length === 0) return 0;
-
-    const placeholders = uniqueIds.map(() => '?').join(', ');
-    const subtaskRows = await this.db.query<{ id: string }>(
-      `SELECT id FROM subtasks WHERE task_id IN (${placeholders});`,
-      uniqueIds
-    );
-    const subtaskIds = subtaskRows.map((s) => s.id);
-
-    const ops: SqlOperation[] = [];
-    for (const taskId of uniqueIds) {
-      ops.push(...this.buildEntityCleanupOperations('task', taskId));
-    }
-    for (const subtaskId of subtaskIds) {
-      ops.push(...this.buildEntityCleanupOperations('subtask', subtaskId));
-    }
-    ops.push({
-      sql: `DELETE FROM tasks WHERE id IN (${placeholders});`,
-      params: uniqueIds,
-    });
-
-    const results = await this.db.runInTransaction(ops);
-    return results[results.length - 1]?.changes ?? 0;
-  }
-
   public async delete(id: string): Promise<boolean> {
-    const subtaskRows = await this.db.query<{ id: string }>(
-      'SELECT id FROM subtasks WHERE task_id = ?;',
+    const res = await this.db.execute('DELETE FROM tasks WHERE id = ?;', [id]);
+    await this.db.execute(
+      "DELETE FROM entity_tags WHERE entity_type = 'task' AND entity_id = ?;",
       [id]
     );
-
-    const ops: SqlOperation[] = [...this.buildEntityCleanupOperations('task', id)];
-    for (const sub of subtaskRows) {
-      ops.push(...this.buildEntityCleanupOperations('subtask', sub.id));
-    }
-    ops.push({
-      sql: 'DELETE FROM tasks WHERE id = ?;',
-      params: [id],
-    });
-
-    const results = await this.db.runInTransaction(ops);
-    return (results[results.length - 1]?.changes ?? 0) > 0;
-  }
-
-  public async getSubtask(id: string): Promise<SubtaskDetailsRecord | null> {
-    const subRow = await this.db.queryOne<RawSubtaskRow>(
-      'SELECT * FROM subtasks WHERE id = ?;',
-      [id]
-    );
-    if (!subRow) return null;
-
-    const taskRow = await this.db.queryOne<
-      Pick<RawTaskRow, 'id' | 'title' | 'project_id' | 'status' | 'priority'>
-    >('SELECT id, title, project_id, status, priority FROM tasks WHERE id = ?;', [
-      subRow.task_id,
-    ]);
-    if (!taskRow) return null;
-
-    return {
-      subtask: mapSubtask(subRow),
-      parentTask: {
-        id: taskRow.id,
-        title: taskRow.title,
-        projectId: taskRow.project_id,
-        status: taskRow.status as TaskStatus,
-        priority: taskRow.priority as TaskPriority,
-      },
-    };
+    return res.changes > 0;
   }
 
   public async addSubtask(input: CreateSubtaskInput): Promise<SubtaskRecord> {
@@ -708,35 +561,8 @@ export class TaskRepository extends BaseRepository {
   }
 
   public async deleteSubtask(id: string): Promise<boolean> {
-    const ops: SqlOperation[] = [
-      ...this.buildEntityCleanupOperations('subtask', id),
-      {
-        sql: 'DELETE FROM subtasks WHERE id = ?;',
-        params: [id],
-      },
-    ];
-    const results = await this.db.runInTransaction(ops);
-    return (results[results.length - 1]?.changes ?? 0) > 0;
-  }
-
-  private buildEntityCleanupOperations(
-    entityType: 'task' | 'subtask',
-    entityId: string
-  ): SqlOperation[] {
-    return [
-      {
-        sql: 'DELETE FROM entity_tags WHERE entity_type = ? AND entity_id = ?;',
-        params: [entityType, entityId],
-      },
-      {
-        sql: `
-          DELETE FROM entity_links
-          WHERE (source_type = ? AND source_id = ?)
-             OR (target_type = ? AND target_id = ?);
-        `,
-        params: [entityType, entityId, entityType, entityId],
-      },
-    ];
+    const res = await this.db.execute('DELETE FROM subtasks WHERE id = ?;', [id]);
+    return res.changes > 0;
   }
 
   private buildTagSyncOperations(

@@ -54,25 +54,6 @@ export function resolveStorageConfig(options: {
   return buildConfig(defaultRoot, false);
 }
 
-export function writeStorageConfig(
-  userDataDir: string,
-  dataRoot: string
-): StorageConfig {
-  const resolvedRoot = path.resolve(dataRoot);
-  fs.mkdirSync(userDataDir, { recursive: true });
-  const pointerPath = path.join(userDataDir, 'storage-config.json');
-  const tempPath = path.join(userDataDir, 'storage-config.json.tmp');
-
-  fs.writeFileSync(
-    tempPath,
-    JSON.stringify({ dataRoot: resolvedRoot }, null, 2),
-    'utf8'
-  );
-  fs.renameSync(tempPath, pointerPath);
-
-  return buildConfig(resolvedRoot, true);
-}
-
 function buildConfig(dataRoot: string, isCustomLocation: boolean): StorageConfig {
   const databaseDir = path.join(dataRoot, 'Database');
   const databaseFile = path.join(databaseDir, 'twh-desk.db');

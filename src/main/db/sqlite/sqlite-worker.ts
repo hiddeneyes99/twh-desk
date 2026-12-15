@@ -2,13 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { DatabaseSync } from 'node:sqlite';
-import type {
-  DatabaseHealth,
-  DatabaseIntegrityResult,
-  ExecuteResult,
-  SqlOperation,
-  SqlValue,
-} from '../adapter';
+import type { DatabaseHealth, ExecuteResult, SqlOperation, SqlValue } from '../adapter';
 
 type WorkerRequest =
   | { id: number; type: 'init' }
@@ -18,9 +12,7 @@ type WorkerRequest =
   | { id: number; type: 'execute'; sql: string; params?: readonly SqlValue[] }
   | { id: number; type: 'exec'; sql: string }
   | { id: number; type: 'transaction'; operations: readonly SqlOperation[] }
-  | { id: number; type: 'healthCheck' }
-  | { id: number; type: 'integrityCheck' }
-  | { id: number; type: 'checkpointAndBackup'; destFilePath: string };
+  | { id: number; type: 'healthCheck' };
 
 interface WorkerSuccess {
   id: number;
@@ -96,53 +88,6 @@ function getHealthCheck(): DatabaseHealth {
   };
 }
 
-function runIntegrityCheck(): DatabaseIntegrityResult {
-  const conn = requireDb();
-  const rows = conn.prepare('PRAGMA integrity_check;').all() as {
-    integrity_check?: string;
-  }[];
-  const messages = rows
-    .map((r) => String(r.integrity_check ?? '').trim())
-    .filter(Boolean);
-  const ok = messages.length === 1 && messages[0].toLowerCase() === 'ok';
-  return { ok, messages };
-}
-
-function runCheckpointAndBackup(destFilePath: string): void {
-  const conn = requireDb();
-  const resolvedDest = path.resolve(destFilePath);
-  const destDir = path.dirname(resolvedDest);
-  fs.mkdirSync(destDir, { recursive: true });
-
-  conn.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-
-  const tempPath = path.join(
-    destDir,
-    `${path.basename(resolvedDest)}.${process.pid}.${Date.now()}.tmp`
-  );
-  if (fs.existsSync(tempPath)) {
-    fs.unlinkSync(tempPath);
-  }
-
-  try {
-    const escapedTemp = tempPath.replace(/'/g, "''");
-    conn.exec(`VACUUM INTO '${escapedTemp}';`);
-    if (fs.existsSync(resolvedDest)) {
-      fs.unlinkSync(resolvedDest);
-    }
-    fs.renameSync(tempPath, resolvedDest);
-  } catch (err) {
-    if (fs.existsSync(tempPath)) {
-      try {
-        fs.unlinkSync(tempPath);
-      } catch {
-        // ignore cleanup error
-      }
-    }
-    throw err;
-  }
-}
-
 function runExecute(sql: string, params: readonly SqlValue[] = []): ExecuteResult {
   const res = requireDb().prepare(sql).run(...params);
   return {
@@ -185,11 +130,6 @@ function handleMessage(msg: WorkerRequest): unknown {
     }
     case 'healthCheck':
       return getHealthCheck();
-    case 'integrityCheck':
-      return runIntegrityCheck();
-    case 'checkpointAndBackup':
-      runCheckpointAndBackup(msg.destFilePath);
-      return true;
   }
 }
 

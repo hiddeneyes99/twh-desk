@@ -7,12 +7,7 @@ import type {
 
 export type TaskScopeTab = 'today' | 'upcoming' | 'active' | 'completed';
 export type TaskViewMode = 'list' | 'board' | 'calendar';
-export type TaskSortField =
-  | 'manual'
-  | 'priority'
-  | 'dueDate'
-  | 'scheduledDate'
-  | 'updatedAt';
+export type TaskSortField = 'priority' | 'dueDate' | 'scheduledDate' | 'updatedAt';
 
 export function getTodayIso(): string {
   const now = new Date();
@@ -42,23 +37,19 @@ export function formatCompletedTimestamp(isoTimestamp: string | null): string {
 
 export function getPriorityBadgeClasses(priority: TaskPriority): string {
   switch (priority) {
-    case 'urgent':
-      return 'prio-urgent';
     case 'high':
-      return 'prio-high';
+      return 'border-error/30 bg-error/15 text-error';
     case 'medium':
-      return 'prio-medium';
+      return 'border-warning/30 bg-warning/15 text-warning';
     case 'low':
-      return 'prio-low';
+      return 'border-success/30 bg-success/15 text-success';
     case 'none':
-      return 'prio-none';
+      return 'border-outline bg-surface-container-high text-on-surface-variant';
   }
 }
 
 export function getPriorityLabel(priority: TaskPriority): string {
   switch (priority) {
-    case 'urgent':
-      return 'Urgent';
     case 'high':
       return 'High';
     case 'medium':
@@ -70,29 +61,12 @@ export function getPriorityLabel(priority: TaskPriority): string {
   }
 }
 
-export function getStatusBadgeClasses(status: TaskStatus): string {
-  switch (status) {
-    case 'todo':
-      return 'status-todo';
-    case 'in_progress':
-      return 'status-progress';
-    case 'in_review':
-      return 'status-review';
-    case 'blocked':
-      return 'status-blocked';
-    case 'completed':
-      return 'status-done';
-  }
-}
-
 export function getStatusLabel(status: TaskStatus): string {
   switch (status) {
     case 'todo':
       return 'To Do';
     case 'in_progress':
       return 'In Progress';
-    case 'in_review':
-      return 'In Review';
     case 'blocked':
       return 'Blocked';
     case 'completed':
@@ -116,11 +90,10 @@ export function getRecurrenceLabel(rule: RecurrenceRule): string {
 }
 
 const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
-  urgent: 0,
-  high: 1,
-  medium: 2,
-  low: 3,
-  none: 4,
+  high: 0,
+  medium: 1,
+  low: 2,
+  none: 3,
 };
 
 export function filterAndSortTasks(
@@ -190,8 +163,6 @@ export function filterAndSortTasks(
     }
 
     switch (options.sortBy) {
-      case 'manual':
-        return a.sortOrder - b.sortOrder || b.createdAt.localeCompare(a.createdAt);
       case 'priority':
         return PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority];
       case 'dueDate':

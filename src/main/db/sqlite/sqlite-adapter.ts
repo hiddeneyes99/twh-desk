@@ -3,7 +3,6 @@ import { Worker } from 'node:worker_threads';
 import type {
   DatabaseAdapter,
   DatabaseHealth,
-  DatabaseIntegrityResult,
   ExecuteResult,
   SqlOperation,
   SqlValue,
@@ -110,14 +109,6 @@ export class SqliteAdapter implements DatabaseAdapter {
 
   public healthCheck(): Promise<DatabaseHealth> {
     return this.send({ type: 'healthCheck' }) as Promise<DatabaseHealth>;
-  }
-
-  public integrityCheck(): Promise<DatabaseIntegrityResult> {
-    return this.send({ type: 'integrityCheck' }) as Promise<DatabaseIntegrityResult>;
-  }
-
-  public async checkpointAndBackup(destFilePath: string): Promise<void> {
-    await this.send({ type: 'checkpointAndBackup', destFilePath });
   }
 
   private send(payload: Record<string, unknown>): Promise<unknown> {

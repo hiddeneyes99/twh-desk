@@ -1,75 +1,32 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { ProjectRecord } from '../../../shared/projects';
+import { useState } from 'react';
 import type {
   CreateTaskInput,
   RecurrenceRule,
   TaskPriority,
   TaskStatus,
 } from '../../../shared/tasks';
-import { CustomDropdown } from '../common/CustomDropdown';
-import { DatePickerPopover } from '../common/DatePickerPopover';
 import { getTodayIso } from './task-utils';
-import {
-  ACTIVE_STATUS_OPTIONS,
-  buildProjectDropdownOptions,
-  CATEGORY_OPTIONS,
-  PRIORITY_DROPDOWN_OPTIONS,
-  RECURRENCE_OPTIONS,
-} from './task-view-helpers';
 
 interface TaskCreateModalProps {
   open: boolean;
-  projects?: readonly ProjectRecord[];
-  defaultStatus?: TaskStatus;
-  defaultProjectId?: string | null;
   onClose: () => void;
   onCreate: (input: CreateTaskInput) => Promise<void>;
 }
 
-export function TaskCreateModal({
-  open,
-  projects = [],
-  defaultStatus = 'todo',
-  defaultProjectId = null,
-  onClose,
-  onCreate,
-}: TaskCreateModalProps) {
+export function TaskCreateModal({ open, onClose, onCreate }: TaskCreateModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
-  const [status, setStatus] = useState<TaskStatus>(defaultStatus);
-  const [projectId, setProjectId] = useState<string>(defaultProjectId ?? '');
-  const [startDate, setStartDate] = useState<string | null>(getTodayIso());
-  const [scheduledDate, setScheduledDate] = useState<string | null>(getTodayIso());
-  const [dueDate, setDueDate] = useState<string | null>(null);
+  const [status, setStatus] = useState<TaskStatus>('todo');
+  const [startDate, setStartDate] = useState(getTodayIso());
+  const [scheduledDate, setScheduledDate] = useState(getTodayIso());
+  const [dueDate, setDueDate] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState('');
   const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule>('none');
-  const [category, setCategory] = useState('My Day');
+  const [category, setCategory] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setStatus(defaultStatus === 'completed' ? 'todo' : defaultStatus);
-    setProjectId(defaultProjectId ?? '');
-  }, [defaultProjectId, defaultStatus, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, open, submitting]);
-
-  const projectOptions = useMemo(
-    () => buildProjectDropdownOptions(projects, false),
-    [projects]
-  );
 
   if (!open) return null;
 
@@ -96,7 +53,7 @@ export function TaskCreateModal({
     try {
       const tags = tagsText
         .split(',')
-        .map((t) => t.trim().replace(/^#/, ''))
+        .map((t) => t.trim())
         .filter(Boolean);
 
       await onCreate({
@@ -104,10 +61,9 @@ export function TaskCreateModal({
         description,
         priority,
         status,
-        projectId: projectId || null,
-        startDate,
-        scheduledDate,
-        dueDate,
+        startDate: startDate || null,
+        scheduledDate: scheduledDate || null,
+        dueDate: dueDate || null,
         estimatedMinutes: parsedEstimate,
         recurrenceRule,
         category,
@@ -118,13 +74,12 @@ export function TaskCreateModal({
       setDescription('');
       setPriority('medium');
       setStatus('todo');
-      setProjectId('');
       setStartDate(getTodayIso());
       setScheduledDate(getTodayIso());
-      setDueDate(null);
+      setDueDate('');
       setEstimatedMinutes('');
       setRecurrenceRule('none');
-      setCategory('My Day');
+      setCategory('');
       setTagsText('');
       onClose();
     } catch (err) {
@@ -140,15 +95,12 @@ export function TaskCreateModal({
       aria-modal="true"
       aria-labelledby="create-task-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
-      }}
     >
-      <div className="animate-modal-enter w-full max-w-xl rounded-lg border border-outline bg-surface-container p-gutter-xl shadow-2xl shadow-primary/20">
-        <header className="flex items-center justify-between gap-3 border-b border-outline-variant pb-gutter-md mb-4">
-          <div className="flex items-center gap-2.5">
+      <div className="w-full max-w-xl rounded-lg border border-outline bg-surface-container p-gutter-xl shadow-xl">
+        <header className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2">
             <span
-              className="material-symbols-outlined text-xl text-primary"
+              className="material-symbols-outlined text-xl text-secondary"
               aria-hidden="true"
             >
               add_task
@@ -157,14 +109,14 @@ export function TaskCreateModal({
               id="create-task-title"
               className="font-headline text-headline-md text-on-surface"
             >
-              Create New Task
+              New Task
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="twh-btn-icon h-8 w-8"
+            className="inline-flex h-8 w-8 items-center justify-center rounded border border-outline-variant bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
           >
             <span className="material-symbols-outlined text-base" aria-hidden="true">
               close
@@ -180,7 +132,7 @@ export function TaskCreateModal({
           )}
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-lg text-on-surface">
               Task Title *
             </span>
             <input
@@ -188,144 +140,139 @@ export function TaskCreateModal({
               autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Finalize TWH Desk release notes"
-              className="h-9 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              placeholder="What needs to get done?"
+              className="w-full rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-lg text-on-surface">
               Description
             </span>
             <textarea
-              rows={2}
+              rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Add context, Markdown notes, or acceptance criteria..."
-              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              placeholder="Notes, acceptance criteria, or markdown context..."
+              className="w-full rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>
 
           <div className="grid grid-cols-2 gap-gutter-md">
-            <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Priority
               </span>
-              <CustomDropdown
+              <select
                 value={priority}
-                options={PRIORITY_DROPDOWN_OPTIONS}
-                onChange={setPriority}
-                fullWidth
-                ariaLabel="Task priority"
-              />
-            </div>
+                onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+                <option value="none">None</option>
+              </select>
+            </label>
 
-            <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Status
               </span>
-              <CustomDropdown
+              <select
                 value={status}
-                options={ACTIVE_STATUS_OPTIONS}
-                onChange={setStatus}
-                fullWidth
-                ariaLabel="Task status"
-              />
-            </div>
+                onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </label>
 
-            <div className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Project
-              </span>
-              <CustomDropdown
-                value={projectId}
-                options={projectOptions}
-                onChange={setProjectId}
-                fullWidth
-                ariaLabel="Task project"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Category
-              </span>
-              <CustomDropdown
-                value={category}
-                options={CATEGORY_OPTIONS}
-                onChange={setCategory}
-                fullWidth
-                ariaLabel="Task category"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Scheduled Date (Work On)
-              </span>
-              <DatePickerPopover
-                value={scheduledDate}
-                onChange={setScheduledDate}
-                fullWidth
-                placeholder="Unscheduled"
-                icon="schedule"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Due Date (Deadline)
-              </span>
-              <DatePickerPopover
-                value={dueDate}
-                onChange={setDueDate}
-                fullWidth
-                placeholder="No due date"
-                icon="event"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Start Date
               </span>
-              <DatePickerPopover
+              <input
+                type="date"
                 value={startDate}
-                onChange={setStartDate}
-                fullWidth
-                placeholder="Not set"
-                icon="play_circle"
+                onChange={(e) => setStartDate(e.target.value)}
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               />
-            </div>
+            </label>
 
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-sm text-on-surface-variant">
-                Est. Duration (min)
+                Scheduled Date (Work On)
+              </span>
+              <input
+                type="date"
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Due Date (Deadline)
+              </span>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Estimated Minutes
               </span>
               <input
                 type="number"
                 min={0}
                 value={estimatedMinutes}
                 onChange={(e) => setEstimatedMinutes(e.target.value)}
-                placeholder="e.g. 60"
-                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                placeholder="e.g. 45"
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
 
-            <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Recurrence
               </span>
-              <CustomDropdown
+              <select
                 value={recurrenceRule}
-                options={RECURRENCE_OPTIONS}
-                onChange={setRecurrenceRule}
-                fullWidth
-                ariaLabel="Task recurrence"
-              />
-            </div>
+                onChange={(e) => setRecurrenceRule(e.target.value as RecurrenceRule)}
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              >
+                <option value="none">No Repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekdays">Weekdays (Mon–Fri)</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </label>
+          </div>
 
-            <label className="flex flex-col gap-1">
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Category
+              </span>
+              <input
+                type="text"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="e.g. Engineering, Ops"
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Tags (comma separated)
               </span>
@@ -333,24 +280,24 @@ export function TaskCreateModal({
                 type="text"
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
-                placeholder="e.g. desktop, release"
-                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                placeholder="e.g. twh, sqlite, urgent"
+                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
           </div>
 
-          <footer className="mt-2 flex items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+          <footer className="mt-2 flex items-center justify-end gap-gutter-sm">
             <button
               type="button"
               onClick={onClose}
-              className="twh-btn twh-btn-secondary"
+              className="inline-flex h-9 items-center justify-center rounded border border-outline bg-surface-container px-4 font-label text-label-lg text-on-surface hover:bg-surface-container-high"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="twh-btn twh-btn-primary"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded bg-primary px-4 font-label text-label-lg text-on-primary hover:bg-primary/90 disabled:opacity-40"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 add

@@ -40,11 +40,6 @@ export interface DatabaseHealth {
   schemaVersion: number;
 }
 
-export interface DatabaseIntegrityResult {
-  ok: boolean;
-  messages: string[];
-}
-
 export interface DatabaseAdapter {
   readonly dialect: DatabaseDialect;
   initialize(): Promise<void>;
@@ -61,6 +56,4 @@ export interface DatabaseAdapter {
   exec(sql: string): Promise<void>;
   runInTransaction(operations: readonly SqlOperation[]): Promise<ExecuteResult[]>;
   healthCheck(): Promise<DatabaseHealth>;
-  integrityCheck(): Promise<DatabaseIntegrityResult>;
-  checkpointAndBackup(destFilePath: string): Promise<void>;
 }

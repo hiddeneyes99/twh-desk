@@ -11,13 +11,7 @@ import {
 import {
   resolveStorageConfig,
   StorageDriveUnavailableError,
-  writeStorageConfig,
 } from '../../src/main/storage/storage-config';
-import {
-  CANONICAL_STORAGE_SUBDIRS,
-  ensureStorageDirectories,
-  inspectStorageDirectories,
-} from '../../src/main/storage/storage-paths';
 
 const WORKER_SCRIPT = path.resolve(
   __dirname,
@@ -52,30 +46,6 @@ describe('Database Foundation (SQLite Off-Thread Adapter & Migrations)', () => {
     expect(storage.databaseFile).toBe(
       path.join(customRoot, 'Database', 'twh-desk.db')
     );
-  });
-
-  it('atomically writes storage-config.json and ensures all 8 canonical storage directories', () => {
-    const userDataDir = path.join(tempDir, 'userData');
-    const customRoot = path.join(tempDir, 'TWHWorkspace');
-    const written = writeStorageConfig(userDataDir, customRoot);
-
-    expect(written.dataRoot).toBe(path.resolve(customRoot));
-    expect(fs.existsSync(path.join(userDataDir, 'storage-config.json'))).toBe(true);
-    expect(fs.existsSync(path.join(userDataDir, 'storage-config.json.tmp'))).toBe(false);
-
-    const resolved = resolveStorageConfig({ userDataDir });
-    expect(resolved.dataRoot).toBe(path.resolve(customRoot));
-
-    const dirs = ensureStorageDirectories(customRoot);
-    for (const name of CANONICAL_STORAGE_SUBDIRS) {
-      expect(fs.existsSync(dirs[name])).toBe(true);
-    }
-
-    fs.writeFileSync(path.join(dirs['Attachments'], 'sample.txt'), 'hello', 'utf8');
-    const usage = inspectStorageDirectories(customRoot, true);
-    expect(usage.directories).toHaveLength(8);
-    expect(usage.totalFiles).toBe(1);
-    expect(usage.totalSizeBytes).toBe(5);
   });
 
   it('throws StorageDriveUnavailableError instead of creating an empty DB when configured drive is missing', () => {
@@ -113,7 +83,7 @@ describe('Database Foundation (SQLite Off-Thread Adapter & Migrations)', () => {
     expect(fs.existsSync(storage.databaseFile)).toBe(true);
   });
 
-  it('runs migrations 1..8 idempotently and verifies notes_fts FTS5 table', async () => {
+  it('runs foundation migrations idempotently', async () => {
     const dbPath = path.join(tempDir, 'Database', 'twh-desk.db');
     adapter = createDatabaseAdapter(
       { dialect: 'sqlite', filePath: dbPath },
@@ -125,66 +95,11 @@ describe('Database Foundation (SQLite Off-Thread Adapter & Migrations)', () => {
     const firstRun = await runner.run();
     const secondRun = await runner.run();
 
-    expect(firstRun).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(firstRun).toEqual([1, 2, 3]);
     expect(secondRun).toEqual([]);
 
     const health = await adapter.healthCheck();
-    expect(health.schemaVersion).toBe(8);
-
-    const ftsRow = await adapter.queryOne<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name='notes_fts';"
-    );
-    expect(ftsRow?.name).toBe('notes_fts');
-
-    await adapter.execute(
-      'INSERT INTO notes_fts (note_id, title, content_markdown) VALUES (?, ?, ?);',
-      ['note-1', 'SQLite Architecture', 'Off-thread worker with WAL and FTS5 search']
-    );
-    const matches = await adapter.query<{ note_id: string }>(
-      'SELECT note_id FROM notes_fts WHERE notes_fts MATCH ?;',
-      ['architecture']
-    );
-    expect(matches.map((m) => m.note_id)).toEqual(['note-1']);
-  });
-
-  it('supports integrityCheck() and checkpointAndBackup() safely even when overwriting existing backup', async () => {
-    const dbPath = path.join(tempDir, 'Database', 'twh-desk.db');
-    adapter = createDatabaseAdapter(
-      { dialect: 'sqlite', filePath: dbPath },
-      { sqliteWorkerPath: WORKER_SCRIPT }
-    );
-    await adapter.initialize();
-    await new MigrationRunner(adapter).run();
-
-    const repo = new MetadataRepository(adapter);
-    await repo.set('backup.verify', 'v1');
-
-    const integrity = await adapter.integrityCheck();
-    expect(integrity.ok).toBe(true);
-    expect(integrity.messages).toEqual(['ok']);
-
-    const backupDir = path.join(tempDir, "Backups'Special");
-    const backupFile = path.join(backupDir, "twh'backup.db");
-    await adapter.checkpointAndBackup(backupFile);
-    expect(fs.existsSync(backupFile)).toBe(true);
-
-    await repo.set('backup.verify', 'v2');
-    await adapter.checkpointAndBackup(backupFile);
-    expect(fs.existsSync(backupFile)).toBe(true);
-
-    const backupAdapter = createDatabaseAdapter(
-      { dialect: 'sqlite', filePath: backupFile },
-      { sqliteWorkerPath: WORKER_SCRIPT }
-    );
-    try {
-      await backupAdapter.initialize();
-      const backupIntegrity = await backupAdapter.integrityCheck();
-      expect(backupIntegrity.ok).toBe(true);
-      const row = await new MetadataRepository(backupAdapter).get('backup.verify');
-      expect(row?.value).toBe('v2');
-    } finally {
-      await backupAdapter.close();
-    }
+    expect(health.schemaVersion).toBe(3);
   });
 
   it('supports basic CRUD via MetadataRepository', async () => {
