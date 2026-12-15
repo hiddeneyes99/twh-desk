@@ -1,0 +1,26 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import path from 'node:path';
+
+export default defineConfig({
+  plugins: [react()],
+  root: path.resolve(__dirname, 'src/renderer'),
+  base: './',
+  build: {
+    outDir: path.resolve(__dirname, 'dist'),
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'src/renderer/index.html'),
+        widget: path.resolve(__dirname, 'src/renderer/widget.html'),
+      },
+    },
+  },
+  server: {
+    port: 5173,
+    strictPort: true,
+    fs: {
+      allow: [path.resolve(__dirname)],
+    },
+  },
+});

@@ -1,0 +1,22 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-electron/
+release/
+
+# Logs & OS
+*.log
+npm-debug.log*
+pnpm-debug.log*
+Thumbs.db
+.DS_Store
+
+# Environment & Secrets
+.env
+.env.*
+*.local
+
+# Local Workspace / DB (never commit user data)
+*.db
+*.db-wal
+*.db-shm

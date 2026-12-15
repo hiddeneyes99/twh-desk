@@ -1,0 +1,210 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import type { AppInfo, DatabaseHealthSummary } from '../shared/ipc';
+import { AppShell } from './components/layout/AppShell';
+import { Dashboard } from './components/dashboard/Dashboard';
+import { ModulePlaceholder } from './components/layout/ModulePlaceholder';
+import { APP_ROUTES, getRouteById, type AppRouteId } from './navigation/routes';
+
+const TasksPage = lazy(() =>
+  import('./components/tasks/TasksPage').then((m) => ({ default: m.TasksPage }))
+);
+
+function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
+  const wave = document.createElement('div');
+  wave.className = 'theme-ripple-wave';
+  const maxR = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+  const size = maxR * 2;
+  wave.style.left = `${x}px`;
+  wave.style.top = `${y}px`;
+  wave.style.width = `${size}px`;
+  wave.style.height = `${size}px`;
+  wave.style.background = nextLight
+    ? 'radial-gradient(circle, rgba(255,255,255,0) 58%, rgba(167,139,250,0.28) 78%, rgba(54,197,240,0.18) 92%, rgba(255,255,255,0) 100%)'
+    : 'radial-gradient(circle, rgba(8,13,27,0) 58%, rgba(117,69,245,0.32) 78%, rgba(54,197,240,0.20) 92%, rgba(8,13,27,0) 100%)';
+  document.body.appendChild(wave);
+  requestAnimationFrame(() => {
+    wave.style.transform = 'translate(-50%, -50%) scale(1)';
+    wave.style.opacity = '0';
+  });
+  setTimeout(() => {
+    wave.remove();
+  }, 750);
+
+  const cards = document.querySelectorAll('main section, main article');
+  cards.forEach((card, idx) => {
+    const el = card as HTMLElement;
+    el.classList.remove('animate-theme-settle');
+    void el.offsetWidth;
+    el.style.animationDelay = `${idx * 25}ms`;
+    el.classList.add('animate-theme-settle');
+  });
+}
+
+export function App() {
+  const [activeRoute, setActiveRoute] = useState<AppRouteId>('dashboard');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isLight, setIsLight] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [dbHealth, setDbHealth] = useState<DatabaseHealthSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.body.classList.toggle('theme-light', isLight);
+  }, [isLight]);
+
+  useEffect(() => {
+    let active = true;
+    const api = window.twhDesk;
+
+    if (!api) {
+      setError('Preload bridge (window.twhDesk) is unavailable.');
+      return;
+    }
+
+    Promise.all([
+      api.getAppInfo(),
+      api.getDatabaseHealth(),
+      api.isWindowMaximized(),
+    ])
+      .then(([info, health, maximized]) => {
+        if (active) {
+          setAppInfo(info);
+          setDbHealth(health);
+          setIsMaximized(maximized);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : 'Failed to load runtime status.'
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) {
+        return;
+      }
+      const num = Number(event.key);
+      if (num >= 1 && num <= APP_ROUTES.length) {
+        event.preventDefault();
+        setActiveRoute(APP_ROUTES[num - 1].id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleToggleTheme = useCallback(
+    (triggerEl: HTMLElement | null) => {
+      const nextLight = !isLight;
+      const rect = triggerEl?.getBoundingClientRect();
+      const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      const docWithTransition = document as Document & {
+        startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+      };
+
+      if (typeof docWithTransition.startViewTransition === 'function') {
+        const transition = docWithTransition.startViewTransition(() => {
+          document.body.classList.toggle('theme-light', nextLight);
+          setIsLight(nextLight);
+        });
+        transition.ready
+          .then(() => {
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                ],
+              },
+              {
+                duration: 650,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                pseudoElement: '::view-transition-new(root)',
+              }
+            );
+            triggerThemeChoreography(x, y, nextLight);
+          })
+          .catch(() => {
+            triggerThemeChoreography(x, y, nextLight);
+          });
+      } else {
+        setIsLight(nextLight);
+        triggerThemeChoreography(x, y, nextLight);
+      }
+    },
+    [isLight]
+  );
+
+  const handleMinimizeWindow = useCallback(() => {
+    void window.twhDesk?.minimizeWindow();
+  }, []);
+
+  const handleToggleMaximizeWindow = useCallback(() => {
+    void window.twhDesk?.toggleMaximizeWindow().then((maximized) => {
+      setIsMaximized(maximized);
+    });
+  }, []);
+
+  const handleCloseWindow = useCallback(() => {
+    void window.twhDesk?.closeWindow();
+  }, []);
+
+  const currentRoute = getRouteById(activeRoute);
+
+  return (
+    <AppShell
+      activeRoute={activeRoute}
+      isLight={isLight}
+      dbReady={Boolean(dbHealth?.ok)}
+      appVersion={appInfo?.version ?? '0.1.0'}
+      searchQuery={searchQuery}
+      isMaximized={isMaximized}
+      onSelectRoute={setActiveRoute}
+      onSearchChange={setSearchQuery}
+      onToggleTheme={handleToggleTheme}
+      onMinimizeWindow={handleMinimizeWindow}
+      onToggleMaximizeWindow={handleToggleMaximizeWindow}
+      onCloseWindow={handleCloseWindow}
+    >
+      {activeRoute === 'dashboard' ? (
+        <Dashboard searchQuery={searchQuery} onNavigate={setActiveRoute} />
+      ) : activeRoute === 'tasks' ? (
+        <Suspense
+          fallback={
+            <div className="col-span-12 rounded-lg border border-outline-variant bg-surface-container p-gutter-xl font-body text-body-md text-on-surface-variant">
+              Loading My Tasks...
+            </div>
+          }
+        >
+          <TasksPage searchQuery={searchQuery} />
+        </Suspense>
+      ) : (
+        <ModulePlaceholder
+          route={currentRoute}
+          searchQuery={searchQuery}
+          appInfo={appInfo}
+          dbHealth={dbHealth}
+          error={error}
+        />
+      )}
+    </AppShell>
+  );
+}

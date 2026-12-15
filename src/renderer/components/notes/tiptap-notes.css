@@ -1,0 +1,485 @@
+/* Scoped TipTap / ProseMirror & Lowlight Styles for TWH Desk (Dark + Light Modes) */
+
+.twh-tiptap-editor .tiptap,
+.twh-tiptap-editor .ProseMirror {
+  outline: none;
+  min-height: 360px;
+  color: #f1f3fa;
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.twh-tiptap-editor .ProseMirror > * + * {
+  margin-top: 0.65em;
+}
+
+/* Placeholder */
+.twh-tiptap-editor .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #6b7690;
+  pointer-events: none;
+  height: 0;
+}
+
+/* Headings (Override Tailwind Preflight resets) */
+.twh-tiptap-editor .tiptap h1 {
+  font-family: 'Mulish', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  margin-top: 1.25em;
+  margin-bottom: 0.45em;
+}
+
+.twh-tiptap-editor .tiptap h2 {
+  font-family: 'Mulish', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: #f1f3fa;
+  margin-top: 1.1em;
+  margin-bottom: 0.4em;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #1b253d;
+}
+
+.twh-tiptap-editor .tiptap h3 {
+  font-family: 'Mulish', sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #e8deff;
+  margin-top: 1em;
+  margin-bottom: 0.35em;
+}
+
+.twh-tiptap-editor .tiptap h4 {
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #cbd5e1;
+  margin-top: 0.9em;
+  margin-bottom: 0.3em;
+}
+
+.twh-tiptap-editor .tiptap p {
+  margin: 0.45em 0;
+}
+
+/* Lists (Override Tailwind Preflight list-style: none) */
+.twh-tiptap-editor .tiptap ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.55em 0;
+}
+
+.twh-tiptap-editor .tiptap ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.55em 0;
+}
+
+.twh-tiptap-editor .tiptap li {
+  margin: 0.25em 0;
+}
+
+.twh-tiptap-editor .tiptap li > p {
+  margin: 0.15em 0;
+}
+
+/* Task Lists & Checkboxes */
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.2rem;
+  margin: 0.6em 0;
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.35em 0;
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > label {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.25rem;
+  user-select: none;
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > label input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid #4c5b7d;
+  background-color: #0c1224;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > label input[type='checkbox']:hover {
+  border-color: #a78bfa;
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > label input[type='checkbox']:checked {
+  background-color: #7545f5;
+  border-color: #7545f5;
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > label input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4.5px;
+  height: 8.5px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'][data-checked='true'] > div > p {
+  text-decoration: line-through;
+  color: #929bb0;
+}
+
+/* Blockquotes */
+.twh-tiptap-editor .tiptap blockquote {
+  margin: 0.85em 0;
+  padding: 0.55rem 1rem;
+  border-left: 3px solid #7545f5;
+  background-color: rgba(117, 69, 245, 0.08);
+  border-radius: 0 8px 8px 0;
+  color: #cbd5e1;
+}
+
+/* Horizontal Rule */
+.twh-tiptap-editor .tiptap hr {
+  border: none;
+  border-top: 1px solid #2c3957;
+  margin: 1.25em 0;
+}
+
+/* Inline Code & Code Blocks */
+.twh-tiptap-editor .tiptap code {
+  font-family: 'Spline Sans Mono', monospace;
+  font-size: 0.86em;
+  background-color: #17223b;
+  color: #e8deff;
+  border: 1px solid #2c3957;
+  padding: 0.1rem 0.35rem;
+  border-radius: 5px;
+}
+
+.twh-tiptap-editor .tiptap pre {
+  font-family: 'Spline Sans Mono', monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  background-color: #080d1b;
+  color: #e2e8f0;
+  border: 1px solid #1b253d;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin: 0.85em 0;
+  overflow-x: auto;
+}
+
+.twh-tiptap-editor .tiptap pre code {
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Links */
+.twh-tiptap-editor .tiptap a {
+  color: #36c5f0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.twh-tiptap-editor .tiptap a:hover {
+  color: #a78bfa;
+}
+
+/* Images */
+.twh-tiptap-editor .tiptap img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid #2c3957;
+  margin: 0.75em 0;
+  display: block;
+}
+
+.twh-tiptap-editor .tiptap img.ProseMirror-selectednode {
+  outline: 2px solid #7545f5;
+  outline-offset: 2px;
+}
+
+/* Tables (Override Tailwind Preflight border-collapse/padding) */
+.twh-tiptap-editor .tiptap .tableWrapper {
+  overflow-x: auto;
+  margin: 0.9em 0;
+}
+
+.twh-tiptap-editor .tiptap table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.twh-tiptap-editor .tiptap table td,
+.twh-tiptap-editor .tiptap table th {
+  min-width: 80px;
+  border: 1px solid #2c3957;
+  padding: 0.5rem 0.7rem;
+  vertical-align: top;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.twh-tiptap-editor .tiptap table th {
+  font-weight: 600;
+  text-align: left;
+  background-color: #17223b;
+  color: #f1f3fa;
+}
+
+.twh-tiptap-editor .tiptap table td {
+  background-color: #0c1224;
+}
+
+.twh-tiptap-editor .tiptap table .selectedCell::after {
+  z-index: 2;
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: rgba(117, 69, 245, 0.18);
+  pointer-events: none;
+}
+
+.twh-tiptap-editor .tiptap table .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background-color: #7545f5;
+  pointer-events: none;
+}
+
+/* Lowlight / highlight.js Syntax Tokens — Dark Mode */
+.twh-tiptap-editor .hljs-comment,
+.twh-tiptap-editor .hljs-quote {
+  color: #6b7b9a;
+  font-style: italic;
+}
+.twh-tiptap-editor .hljs-keyword,
+.twh-tiptap-editor .hljs-selector-tag,
+.twh-tiptap-editor .hljs-addition {
+  color: #c084fc;
+}
+.twh-tiptap-editor .hljs-number,
+.twh-tiptap-editor .hljs-string,
+.twh-tiptap-editor .hljs-meta .hljs-meta-string,
+.twh-tiptap-editor .hljs-literal,
+.twh-tiptap-editor .hljs-doctag,
+.twh-tiptap-editor .hljs-regexp {
+  color: #34d399;
+}
+.twh-tiptap-editor .hljs-title,
+.twh-tiptap-editor .hljs-section,
+.twh-tiptap-editor .hljs-name,
+.twh-tiptap-editor .hljs-selector-id,
+.twh-tiptap-editor .hljs-selector-class {
+  color: #36c5f0;
+}
+.twh-tiptap-editor .hljs-attribute,
+.twh-tiptap-editor .hljs-attr,
+.twh-tiptap-editor .hljs-variable,
+.twh-tiptap-editor .hljs-template-variable,
+.twh-tiptap-editor .hljs-class .hljs-title,
+.twh-tiptap-editor .hljs-type {
+  color: #fbbf24;
+}
+.twh-tiptap-editor .hljs-symbol,
+.twh-tiptap-editor .hljs-bullet,
+.twh-tiptap-editor .hljs-subst,
+.twh-tiptap-editor .hljs-meta,
+.twh-tiptap-editor .hljs-meta .hljs-keyword,
+.twh-tiptap-editor .hljs-selector-attr,
+.twh-tiptap-editor .hljs-selector-pseudo,
+.twh-tiptap-editor .hljs-link {
+  color: #f472b6;
+}
+.twh-tiptap-editor .hljs-built_in,
+.twh-tiptap-editor .hljs-deletion {
+  color: #f87171;
+}
+
+/* ================================================================ */
+/* Light Mode Overrides                                             */
+/* ================================================================ */
+body.theme-light .twh-tiptap-editor .tiptap,
+body.theme-light .twh-tiptap-editor .ProseMirror {
+  color: #0f172a;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap p.is-editor-empty:first-child::before {
+  color: #94a3b8;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap h1 {
+  color: #0f172a;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap h2 {
+  color: #0f172a;
+  border-bottom-color: #e2e8f0;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap h3 {
+  color: #4c1d95;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap h4 {
+  color: #334155;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > label input[type='checkbox'] {
+  border-color: #94a3b8;
+  background-color: #ffffff;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'] > label input[type='checkbox']:checked {
+  background-color: #7545f5;
+  border-color: #7545f5;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap ul[data-type='taskList'] li[data-type='taskItem'][data-checked='true'] > div > p {
+  color: #64748b;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap blockquote {
+  background-color: #f5f3ff;
+  color: #334155;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap hr {
+  border-top-color: #cbd5e1;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap code {
+  background-color: #f1f5f9;
+  color: #5b21b6;
+  border-color: #e2e8f0;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap pre {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap pre code {
+  background: transparent;
+  border: none;
+  color: inherit;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap a {
+  color: #0284c7;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap a:hover {
+  color: #6d28d9;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap img {
+  border-color: #cbd5e1;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap table td,
+body.theme-light .twh-tiptap-editor .tiptap table th {
+  border-color: #cbd5e1;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap table th {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+body.theme-light .twh-tiptap-editor .tiptap table td {
+  background-color: #ffffff;
+}
+
+/* Lowlight Syntax Tokens — Light Mode */
+body.theme-light .twh-tiptap-editor .hljs-comment,
+body.theme-light .twh-tiptap-editor .hljs-quote {
+  color: #64748b;
+}
+body.theme-light .twh-tiptap-editor .hljs-keyword,
+body.theme-light .twh-tiptap-editor .hljs-selector-tag,
+body.theme-light .twh-tiptap-editor .hljs-addition {
+  color: #7c3aed;
+}
+body.theme-light .twh-tiptap-editor .hljs-number,
+body.theme-light .twh-tiptap-editor .hljs-string,
+body.theme-light .twh-tiptap-editor .hljs-meta .hljs-meta-string,
+body.theme-light .twh-tiptap-editor .hljs-literal,
+body.theme-light .twh-tiptap-editor .hljs-doctag,
+body.theme-light .twh-tiptap-editor .hljs-regexp {
+  color: #059669;
+}
+body.theme-light .twh-tiptap-editor .hljs-title,
+body.theme-light .twh-tiptap-editor .hljs-section,
+body.theme-light .twh-tiptap-editor .hljs-name,
+body.theme-light .twh-tiptap-editor .hljs-selector-id,
+body.theme-light .twh-tiptap-editor .hljs-selector-class {
+  color: #0284c7;
+}
+body.theme-light .twh-tiptap-editor .hljs-attribute,
+body.theme-light .twh-tiptap-editor .hljs-attr,
+body.theme-light .twh-tiptap-editor .hljs-variable,
+body.theme-light .twh-tiptap-editor .hljs-template-variable,
+body.theme-light .twh-tiptap-editor .hljs-class .hljs-title,
+body.theme-light .twh-tiptap-editor .hljs-type {
+  color: #b45309;
+}
+body.theme-light .twh-tiptap-editor .hljs-symbol,
+body.theme-light .twh-tiptap-editor .hljs-bullet,
+body.theme-light .twh-tiptap-editor .hljs-subst,
+body.theme-light .twh-tiptap-editor .hljs-meta,
+body.theme-light .twh-tiptap-editor .hljs-meta .hljs-keyword,
+body.theme-light .twh-tiptap-editor .hljs-selector-attr,
+body.theme-light .twh-tiptap-editor .hljs-selector-pseudo,
+body.theme-light .twh-tiptap-editor .hljs-link {
+  color: #db2777;
+}
+body.theme-light .twh-tiptap-editor .hljs-built_in,
+body.theme-light .twh-tiptap-editor .hljs-deletion {
+  color: #dc2626;
+}
