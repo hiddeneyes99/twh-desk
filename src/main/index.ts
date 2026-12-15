@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   nativeImage,
+  net,
   protocol,
   shell,
 } from 'electron';
@@ -61,6 +62,7 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       secure: true,
       supportFetchAPI: true,
+      corsEnabled: true,
     },
   },
 ]);
@@ -311,6 +313,57 @@ function registerIpcHandlers(): void {
       const filename = `${crypto.randomUUID()}${ext}`;
       await fs.writeFile(path.join(assetsDir, filename), buffer);
       return `twh-media://assets/${filename}`;
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.PROJECTS_LOAD_IMAGE_DATA,
+    async (_e, imageSrc: string) => {
+      const src = imageSrc.trim();
+      if (src.startsWith('data:')) return src;
+
+      if (src.startsWith('twh-media://assets/')) {
+        if (!activeStorageConfig) {
+          throw new Error('Storage is not initialized.');
+        }
+        const fileName = path.basename(decodeURIComponent(new URL(src).pathname));
+        const assetsDir = path.join(
+          activeStorageConfig.dataRoot,
+          'Project Files',
+          'assets'
+        );
+        const resolved = path.resolve(assetsDir, fileName);
+        if (!resolved.startsWith(path.resolve(assetsDir))) {
+          throw new Error('Invalid asset path.');
+        }
+        const bytes = await fs.readFile(resolved);
+        const ext = path.extname(resolved).toLowerCase();
+        const mime =
+          ext === '.jpg' || ext === '.jpeg'
+            ? 'image/jpeg'
+            : ext === '.webp'
+            ? 'image/webp'
+            : ext === '.svg'
+            ? 'image/svg+xml'
+            : 'image/png';
+        return `data:${mime};base64,${bytes.toString('base64')}`;
+      }
+
+      if (/^https?:\/\//i.test(src)) {
+        const res = await net.fetch(src);
+        if (!res.ok) {
+          throw new Error(`Failed to fetch image (${res.status}).`);
+        }
+        const contentType = res.headers.get('content-type') || 'image/png';
+        const arrayBuf = await res.arrayBuffer();
+        if (arrayBuf.byteLength > 10 * 1024 * 1024) {
+          throw new Error('Image exceeds 10 MB limit.');
+        }
+        const b64 = Buffer.from(arrayBuf).toString('base64');
+        return `data:${contentType.split(';')[0]};base64,${b64}`;
+      }
+
+      throw new Error('Unsupported image source.');
     }
   );
 

@@ -83,6 +83,8 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('projects:pick-image'),
   saveCroppedProjectImage: (dataUrl: string): Promise<string> =>
     ipcRenderer.invoke('projects:save-cropped-image', dataUrl),
+  loadImageForCrop: (imageSrc: string): Promise<string> =>
+    ipcRenderer.invoke('projects:load-image-data', imageSrc),
   createMilestone: (
     input: CreateMilestoneInput
   ): Promise<ProjectMilestoneRecord> =>

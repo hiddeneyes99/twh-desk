@@ -318,6 +318,19 @@ export function ProjectModal({
         </div>
       )}
 
+      {!bannerFirst && (
+        <div className="relative rounded-md border border-outline-variant overflow-hidden">
+          <ProjectCoverBanner
+            coverImage={coverImage}
+            coverSettings={coverSettings}
+            className="h-20"
+          />
+          <span className="absolute bottom-1.5 left-2.5 rounded bg-black/55 px-1.5 py-0.5 font-mono text-[10px] text-white backdrop-blur-sm">
+            Live Banner Preview
+          </span>
+        </div>
+      )}
+
       {/* Crop / Framing & Scrim Controls */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-outline-variant pt-2.5">
         {isCustomCoverImage(coverImage) && (
@@ -710,6 +723,7 @@ export function ProjectModal({
             ? 'Crop Project Icon (1:1 Square)'
             : 'Crop Project Banner (1600 × 400)'
         }
+        previewLabel={name.trim() || 'Untitled Project'}
         onCancel={() => setCropTarget(null)}
         onApply={(croppedUrl) => {
           if (cropTarget === 'icon') {

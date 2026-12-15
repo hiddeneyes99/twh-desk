@@ -7,6 +7,7 @@ interface ImageCropModalProps {
   outputWidth: number;
   outputHeight: number;
   title?: string;
+  previewLabel?: string;
   onCancel: () => void;
   onApply: (croppedUrl: string) => void;
 }
@@ -18,9 +19,12 @@ export function ImageCropModal({
   outputWidth,
   outputHeight,
   title = 'Crop & Frame Image',
+  previewLabel = 'Project Preview',
   onCancel,
   onApply,
 }: ImageCropModalProps) {
+  const [resolvedSrc, setResolvedSrc] = useState('');
+  const [loadingImg, setLoadingImg] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [naturalSize, setNaturalSize] = useState({ w: 0, h: 0 });
@@ -33,14 +37,43 @@ export function ImageCropModal({
     origX: number;
     origY: number;
   } | null>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !imageSrc) return;
+    let cancelled = false;
     setZoom(1);
     setOffset({ x: 0, y: 0 });
+    setNaturalSize({ w: 0, h: 0 });
     setError(null);
+
+    if (imageSrc.startsWith('data:') || imageSrc.startsWith('blob:')) {
+      setResolvedSrc(imageSrc);
+      setLoadingImg(false);
+      return;
+    }
+
+    setLoadingImg(true);
+    setResolvedSrc('');
+    void (window.twhDesk?.loadImageForCrop(imageSrc) ?? Promise.resolve(imageSrc))
+      .then((dataUrl) => {
+        if (!cancelled) {
+          setResolvedSrc(dataUrl);
+          setLoadingImg(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : 'Failed to load image for cropping.'
+          );
+          setLoadingImg(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [open, imageSrc]);
 
   useEffect(() => {
@@ -54,10 +87,9 @@ export function ImageCropModal({
 
   if (!open || !imageSrc) return null;
 
-  const frameWidth = aspectRatio >= 2 ? 520 : 260;
+  const frameWidth = aspectRatio >= 2 ? 520 : 240;
   const frameHeight = Math.round(frameWidth / aspectRatio);
 
-  // Base scale so image covers the crop frame at zoom === 1
   const coverScale =
     naturalSize.w > 0 && naturalSize.h > 0
       ? Math.max(frameWidth / naturalSize.w, frameHeight / naturalSize.h)
@@ -65,6 +97,9 @@ export function ImageCropModal({
   const effectiveScale = coverScale * zoom;
   const dispW = naturalSize.w * effectiveScale;
   const dispH = naturalSize.h * effectiveScale;
+
+  const imgX = (frameWidth - dispW) / 2 + offset.x;
+  const imgY = (frameHeight - dispH) / 2 + offset.y;
 
   const clampOffset = (x: number, y: number, scale = effectiveScale) => {
     const w = naturalSize.w * scale;
@@ -90,12 +125,8 @@ export function ImageCropModal({
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas context unavailable.');
 
-      // Map crop frame center/bounds back into natural image coordinates
-      const imgLeftInFrame = (frameWidth - dispW) / 2 + offset.x;
-      const imgTopInFrame = (frameHeight - dispH) / 2 + offset.y;
-
-      const sx = Math.max(0, -imgLeftInFrame / effectiveScale);
-      const sy = Math.max(0, -imgTopInFrame / effectiveScale);
+      const sx = Math.max(0, -imgX / effectiveScale);
+      const sy = Math.max(0, -imgY / effectiveScale);
       const sWidth = Math.min(naturalSize.w - sx, frameWidth / effectiveScale);
       const sHeight = Math.min(naturalSize.h - sy, frameHeight / effectiveScale);
 
@@ -118,12 +149,17 @@ export function ImageCropModal({
       setError(
         err instanceof Error
           ? err.message
-          : 'Could not export cropped image (external CORS restriction).'
+          : 'Could not export cropped image.'
       );
     } finally {
       setSaving(false);
     }
   };
+
+  // Live preview scale factor
+  const previewBannerW = 360;
+  const previewBannerH = Math.round(previewBannerW / aspectRatio);
+  const bannerRatio = previewBannerW / frameWidth;
 
   return (
     <div
@@ -135,7 +171,7 @@ export function ImageCropModal({
         if (e.target === e.currentTarget) onCancel();
       }}
     >
-      <div className="animate-modal-enter w-full max-w-xl rounded-xl border border-outline bg-surface-container p-gutter-xl shadow-2xl flex flex-col gap-gutter-md">
+      <div className="animate-modal-enter w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-xl border border-outline bg-surface-container p-gutter-xl shadow-2xl flex flex-col gap-gutter-md">
         <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
           <div className="flex items-center gap-2">
             <span
@@ -149,7 +185,7 @@ export function ImageCropModal({
                 {title}
               </h3>
               <p className="font-mono text-[11px] text-on-surface-variant">
-                Drag image to reposition · Output {outputWidth} × {outputHeight} px
+                Drag image to reposition · Scroll or slide to zoom · Output {outputWidth} × {outputHeight} px
               </p>
             </div>
           </div>
@@ -174,8 +210,8 @@ export function ImageCropModal({
         {/* Interactive Crop Viewport */}
         <div className="flex flex-col items-center gap-3 rounded-lg border border-outline-variant bg-surface-container-low p-4">
           <div
-            ref={frameRef}
             onPointerDown={(e) => {
+              if (!resolvedSrc || naturalSize.w === 0) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               draggingRef.current = {
                 startX: e.clientX,
@@ -199,6 +235,7 @@ export function ImageCropModal({
               draggingRef.current = null;
             }}
             onWheel={(e) => {
+              if (!resolvedSrc || naturalSize.w === 0) return;
               e.preventDefault();
               const nextZoom = Math.max(
                 1,
@@ -209,37 +246,46 @@ export function ImageCropModal({
                 clampOffset(prev.x, prev.y, coverScale * nextZoom)
               );
             }}
-            className="relative overflow-hidden rounded-lg border-2 border-secondary shadow-lg cursor-grab active:cursor-grabbing select-none bg-black/40"
+            className="relative overflow-hidden rounded-lg border-2 border-secondary shadow-lg cursor-grab active:cursor-grabbing select-none bg-black/50 flex items-center justify-center"
             style={{
               width: `${frameWidth}px`,
               maxWidth: '100%',
               height: `${frameHeight}px`,
             }}
           >
-            <img
-              ref={imgRef}
-              src={imageSrc}
-              alt="Crop preview"
-              crossOrigin="anonymous"
-              draggable={false}
-              onLoad={(e) => {
-                setNaturalSize({
-                  w: e.currentTarget.naturalWidth,
-                  h: e.currentTarget.naturalHeight,
-                });
-                setOffset({ x: 0, y: 0 });
-              }}
-              className="pointer-events-none max-w-none select-none"
-              style={{
-                width: dispW > 0 ? `${dispW}px` : '100%',
-                height: dispH > 0 ? `${dispH}px` : '100%',
-                transform: `translate(${(frameWidth - dispW) / 2 + offset.x}px, ${
-                  (frameHeight - dispH) / 2 + offset.y
-                }px)`,
-              }}
-            />
+            {loadingImg ? (
+              <span className="font-mono text-mono-sm text-on-surface-variant">
+                Loading image...
+              </span>
+            ) : resolvedSrc ? (
+              <img
+                ref={imgRef}
+                src={resolvedSrc}
+                alt="Crop workspace"
+                draggable={false}
+                onLoad={(e) => {
+                  setNaturalSize({
+                    w: e.currentTarget.naturalWidth,
+                    h: e.currentTarget.naturalHeight,
+                  });
+                  setOffset({ x: 0, y: 0 });
+                }}
+                onError={() => {
+                  setError('Unable to display this image.');
+                }}
+                className="pointer-events-none absolute top-0 left-0 max-w-none select-none"
+                style={{
+                  width: dispW > 0 ? `${dispW}px` : '100%',
+                  height: dispH > 0 ? `${dispH}px` : '100%',
+                  transform:
+                    naturalSize.w > 0
+                      ? `translate(${imgX}px, ${imgY}px)`
+                      : undefined,
+                }}
+              />
+            ) : null}
 
-            {/* Subtle Rule-of-Thirds Grid */}
+            {/* Rule-of-Thirds Grid */}
             <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
               {Array.from({ length: 9 }).map((_, idx) => (
                 <div key={idx} className="border border-white/15" />
@@ -285,6 +331,77 @@ export function ImageCropModal({
             </button>
           </div>
         </div>
+
+        {/* Live Result Preview */}
+        {resolvedSrc && naturalSize.w > 0 && (
+          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-2">
+            <span className="font-label text-label-sm text-secondary">
+              Live Preview (How it will look after saving)
+            </span>
+
+            {aspectRatio >= 2 ? (
+              <div
+                className="relative mx-auto overflow-hidden rounded-lg border border-outline"
+                style={{
+                  width: `${previewBannerW}px`,
+                  maxWidth: '100%',
+                  height: `${previewBannerH}px`,
+                }}
+              >
+                <img
+                  src={resolvedSrc}
+                  alt="Live banner preview"
+                  className="pointer-events-none absolute top-0 left-0 max-w-none"
+                  style={{
+                    width: `${dispW * bannerRatio}px`,
+                    height: `${dispH * bannerRatio}px`,
+                    transform: `translate(${imgX * bannerRatio}px, ${
+                      imgY * bannerRatio
+                    }px)`,
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                <div className="absolute bottom-2 left-3 flex items-center gap-2">
+                  <div className="h-7 w-7 rounded-lg border border-white/30 bg-primary/60 flex items-center justify-center text-white">
+                    <span className="material-symbols-outlined text-sm">
+                      folder_special
+                    </span>
+                  </div>
+                  <span className="font-headline text-title-sm text-white drop-shadow">
+                    {previewLabel}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-4">
+                {[64, 44, 32].map((sz) => {
+                  const r = sz / frameWidth;
+                  return (
+                    <div
+                      key={sz}
+                      className="relative overflow-hidden rounded-xl border border-outline bg-black/30"
+                      style={{ width: `${sz}px`, height: `${sz}px` }}
+                    >
+                      <img
+                        src={resolvedSrc}
+                        alt="Live icon preview"
+                        className="pointer-events-none absolute top-0 left-0 max-w-none"
+                        style={{
+                          width: `${dispW * r}px`,
+                          height: `${dispH * r}px`,
+                          transform: `translate(${imgX * r}px, ${imgY * r}px)`,
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Large, Card & List Icon Sizes
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         <footer className="flex items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-sm">
           <button
