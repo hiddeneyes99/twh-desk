@@ -10,6 +10,7 @@ import {
   type DatabaseAdapter,
 } from '../../src/main/db';
 import { seedStarterProjectsIfNeeded } from '../../src/main/db/seed/seed-projects';
+import { ensureProjectsSchema } from '../../src/main/db/migrations/ensure-projects-schema';
 
 const WORKER_SCRIPT = path.resolve(
   __dirname,
@@ -127,5 +128,24 @@ describe('ProjectRepository & 004_projects Migration', () => {
 
     const list = await projectRepo.list();
     expect(list.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('repairs legacy projects table missing cover_image and icon columns', async () => {
+    await adapter!.exec('DROP TABLE project_resources;');
+    await adapter!.exec('DROP TABLE project_milestones;');
+    await adapter!.exec('DROP TABLE projects;');
+    await adapter!.exec(`
+      CREATE TABLE projects (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      );
+    `);
+
+    await ensureProjectsSchema(adapter!);
+    const created = await projectRepo.create({
+      name: 'Legacy Upgraded',
+      coverImage: 'preset:ocean-pulse',
+    });
+    expect(created.coverImage).toBe('preset:ocean-pulse');
   });
 });

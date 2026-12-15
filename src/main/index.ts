@@ -26,6 +26,7 @@ import {
 } from './db';
 import { seedStarterTasksIfNeeded } from './db/seed/seed-tasks';
 import { seedStarterProjectsIfNeeded } from './db/seed/seed-projects';
+import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
@@ -349,6 +350,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
 
   const runner = new MigrationRunner(adapter);
   await runner.run();
+  await ensureProjectsSchema(adapter);
   await seedStarterTasksIfNeeded(adapter);
   await seedStarterProjectsIfNeeded(adapter);
 
