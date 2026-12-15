@@ -1,9 +1,19 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo, DatabaseHealthSummary } from '../shared/ipc';
 import { AppShell } from './components/layout/AppShell';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { ModulePlaceholder } from './components/layout/ModulePlaceholder';
 import { APP_ROUTES, getRouteById, type AppRouteId } from './navigation/routes';
+
+interface NavEntry {
+  route: AppRouteId;
+  taskId: string | null;
+}
+
+interface NavHistoryState {
+  stack: NavEntry[];
+  index: number;
+}
 
 const TasksPage = lazy(() =>
   import('./components/tasks/TasksPage').then((m) => ({ default: m.TasksPage }))
@@ -44,7 +54,61 @@ function triggerThemeChoreography(x: number, y: number, nextLight: boolean): voi
 }
 
 export function App() {
-  const [activeRoute, setActiveRoute] = useState<AppRouteId>('dashboard');
+  const [navHistory, setNavHistory] = useState<NavHistoryState>({
+    stack: [{ route: 'dashboard', taskId: null }],
+    index: 0,
+  });
+  const lastNavCommandAtRef = useRef(0);
+  const currentNav = navHistory.stack[navHistory.index] ?? {
+    route: 'dashboard' as AppRouteId,
+    taskId: null,
+  };
+  const activeRoute = currentNav.route;
+
+  const navigateTo = useCallback(
+    (route: AppRouteId, taskId: string | null = null) => {
+      setNavHistory((prev) => {
+        const curr = prev.stack[prev.index];
+        if (curr && curr.route === route && curr.taskId === taskId) {
+          return prev;
+        }
+        const nextStack = [...prev.stack.slice(0, prev.index + 1), { route, taskId }];
+        return { stack: nextStack, index: nextStack.length - 1 };
+      });
+    },
+    []
+  );
+
+  const handleSelectRoute = useCallback(
+    (route: AppRouteId) => {
+      navigateTo(route, null);
+    },
+    [navigateTo]
+  );
+
+  const handleSelectTaskId = useCallback(
+    (taskId: string | null) => {
+      navigateTo('tasks', taskId);
+    },
+    [navigateTo]
+  );
+
+  const handleNavDirection = useCallback((direction: 'back' | 'forward') => {
+    const now = performance.now();
+    if (now - lastNavCommandAtRef.current < 120) {
+      return;
+    }
+    lastNavCommandAtRef.current = now;
+    setNavHistory((prev) => {
+      if (direction === 'back') {
+        if (prev.index <= 0) return prev;
+        return { ...prev, index: prev.index - 1 };
+      }
+      if (prev.index >= prev.stack.length - 1) return prev;
+      return { ...prev, index: prev.index + 1 };
+    });
+  }, []);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [isLight, setIsLight] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
@@ -92,18 +156,51 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          handleNavDirection('back');
+          return;
+        }
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          handleNavDirection('forward');
+          return;
+        }
+      }
+
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) {
         return;
       }
       const num = Number(event.key);
       if (num >= 1 && num <= APP_ROUTES.length) {
         event.preventDefault();
-        setActiveRoute(APP_ROUTES[num - 1].id);
+        handleSelectRoute(APP_ROUTES[num - 1].id);
       }
     };
+
+    const onMouseUp = (event: MouseEvent) => {
+      if (event.button === 3) {
+        event.preventDefault();
+        handleNavDirection('back');
+      } else if (event.button === 4) {
+        event.preventDefault();
+        handleNavDirection('forward');
+      }
+    };
+
+    const unsubscribeNav = window.twhDesk?.onNavCommand((dir) => {
+      handleNavDirection(dir);
+    });
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      unsubscribeNav?.();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [handleNavDirection, handleSelectRoute]);
 
   const handleToggleTheme = useCallback(
     (triggerEl: HTMLElement | null) => {
@@ -177,7 +274,7 @@ export function App() {
       appVersion={appInfo?.version ?? '0.1.0'}
       searchQuery={searchQuery}
       isMaximized={isMaximized}
-      onSelectRoute={setActiveRoute}
+      onSelectRoute={handleSelectRoute}
       onSearchChange={setSearchQuery}
       onToggleTheme={handleToggleTheme}
       onMinimizeWindow={handleMinimizeWindow}
@@ -185,7 +282,7 @@ export function App() {
       onCloseWindow={handleCloseWindow}
     >
       {activeRoute === 'dashboard' ? (
-        <Dashboard searchQuery={searchQuery} onNavigate={setActiveRoute} />
+        <Dashboard searchQuery={searchQuery} onNavigate={handleSelectRoute} />
       ) : activeRoute === 'tasks' ? (
         <Suspense
           fallback={
@@ -194,7 +291,11 @@ export function App() {
             </div>
           }
         >
-          <TasksPage searchQuery={searchQuery} />
+          <TasksPage
+            searchQuery={searchQuery}
+            selectedTaskId={currentNav.taskId}
+            onSelectTaskId={handleSelectTaskId}
+          />
         </Suspense>
       ) : (
         <ModulePlaceholder

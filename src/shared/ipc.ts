@@ -10,6 +10,7 @@ import type {
 
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
+  APP_NAV_COMMAND: 'app:nav-command',
   DB_GET_HEALTH: 'db:get-health',
   WINDOW_MINIMIZE: 'window:minimize',
   WINDOW_TOGGLE_MAXIMIZE: 'window:toggle-maximize',
@@ -50,6 +51,7 @@ export interface DatabaseHealthSummary {
 
 export interface TwhDeskApi {
   getAppInfo: () => Promise<AppInfo>;
+  onNavCommand: (callback: (direction: 'back' | 'forward') => void) => () => void;
   getDatabaseHealth: () => Promise<DatabaseHealthSummary>;
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<boolean>;

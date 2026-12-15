@@ -13,6 +13,18 @@ import type {
 // Keep channel literals inline because sandboxed preloads cannot require local modules.
 const api: TwhDeskApi = {
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:get-info'),
+  onNavCommand: (callback: (direction: 'back' | 'forward') => void): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      direction: 'back' | 'forward'
+    ) => {
+      callback(direction);
+    };
+    ipcRenderer.on('app:nav-command', listener);
+    return () => {
+      ipcRenderer.removeListener('app:nav-command', listener);
+    };
+  },
   getDatabaseHealth: (): Promise<DatabaseHealthSummary> =>
     ipcRenderer.invoke('db:get-health'),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke('window:minimize'),

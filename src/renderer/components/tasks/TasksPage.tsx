@@ -37,6 +37,8 @@ import {
 
 interface TasksPageProps {
   searchQuery: string;
+  selectedTaskId?: string | null;
+  onSelectTaskId?: (taskId: string | null) => void;
 }
 
 const GROUP_OPTIONS: readonly DropdownOption<TaskGroupBy>[] = [
@@ -55,7 +57,11 @@ const SORT_OPTIONS: readonly DropdownOption<TaskSortField>[] = [
   { value: 'manual', label: 'Manual Order' },
 ];
 
-export function TasksPage({ searchQuery }: TasksPageProps) {
+export function TasksPage({
+  searchQuery,
+  selectedTaskId: controlledTaskId,
+  onSelectTaskId,
+}: TasksPageProps) {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +77,19 @@ export function TasksPage({ searchQuery }: TasksPageProps) {
 
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [internalTaskId, setInternalTaskId] = useState<string | null>(null);
+  const selectedTaskId =
+    controlledTaskId !== undefined ? controlledTaskId : internalTaskId;
+  const setSelectedTaskId = useCallback(
+    (taskId: string | null) => {
+      if (onSelectTaskId) {
+        onSelectTaskId(taskId);
+      } else {
+        setInternalTaskId(taskId);
+      }
+    },
+    [onSelectTaskId]
+  );
 
   const [createModalState, setCreateModalState] = useState<{
     open: boolean;

@@ -88,6 +88,17 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
+  // Route Windows mouse back/forward and media nav commands to renderer history
+  win.on('app-command', (event, cmd) => {
+    if (cmd === 'browser-backward') {
+      event.preventDefault();
+      win.webContents.send(IPC_CHANNELS.APP_NAV_COMMAND, 'back');
+    } else if (cmd === 'browser-forward') {
+      event.preventDefault();
+      win.webContents.send(IPC_CHANNELS.APP_NAV_COMMAND, 'forward');
+    }
+  });
+
   if (DEV_SERVER_URL) {
     void win.loadURL(DEV_SERVER_URL);
   } else {
