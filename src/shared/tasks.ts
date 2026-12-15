@@ -1,5 +1,10 @@
-export type TaskStatus = 'todo' | 'in_progress' | 'blocked' | 'completed';
-export type TaskPriority = 'high' | 'medium' | 'low' | 'none';
+export type TaskStatus =
+  | 'todo'
+  | 'in_progress'
+  | 'in_review'
+  | 'blocked'
+  | 'completed';
+export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
 export type RecurrenceRule = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
 
 export interface SubtaskRecord {

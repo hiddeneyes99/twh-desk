@@ -1,34 +1,76 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   CreateTaskInput,
   RecurrenceRule,
   TaskPriority,
   TaskStatus,
 } from '../../../shared/tasks';
-import { getTodayIso } from './task-utils';
+import { CustomDropdown } from '../common/CustomDropdown';
+import {
+  CATEGORY_OPTIONS,
+  PRIORITY_OPTIONS,
+  RECURRENCE_OPTIONS,
+  STATUS_OPTIONS,
+  formatCompactDate,
+  getTodayIso,
+  parseDurationInput,
+} from './task-utils';
 
 interface TaskCreateModalProps {
   open: boolean;
+  defaultStatus?: TaskStatus;
+  defaultScheduledDate?: string | null;
   onClose: () => void;
   onCreate: (input: CreateTaskInput) => Promise<void>;
 }
 
-export function TaskCreateModal({ open, onClose, onCreate }: TaskCreateModalProps) {
+export function TaskCreateModal({
+  open,
+  defaultStatus = 'todo',
+  defaultScheduledDate = null,
+  onClose,
+  onCreate,
+}: TaskCreateModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
-  const [status, setStatus] = useState<TaskStatus>('todo');
+  const [status, setStatus] = useState<TaskStatus>(defaultStatus);
+  const [category, setCategory] = useState('My Day');
   const [startDate, setStartDate] = useState(getTodayIso());
-  const [scheduledDate, setScheduledDate] = useState(getTodayIso());
+  const [scheduledDate, setScheduledDate] = useState(
+    defaultScheduledDate ?? getTodayIso()
+  );
   const [dueDate, setDueDate] = useState('');
-  const [estimatedMinutes, setEstimatedMinutes] = useState('');
+  const [estDurationText, setEstDurationText] = useState('1h 00m');
   const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule>('none');
-  const [category, setCategory] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    setStatus(defaultStatus);
+    setScheduledDate(defaultScheduledDate ?? getTodayIso());
+    if (defaultScheduledDate && !dueDate) {
+      setDueDate(defaultScheduledDate);
+    }
+    setError(null);
+  }, [open, defaultStatus, defaultScheduledDate]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
+
+  const activeStatusOptions = STATUS_OPTIONS.filter(
+    (o) => o.value !== 'completed'
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,13 +80,9 @@ export function TaskCreateModal({ open, onClose, onCreate }: TaskCreateModalProp
       return;
     }
 
-    const parsedEstimate =
-      estimatedMinutes.trim() === '' ? null : Number(estimatedMinutes);
-    if (
-      parsedEstimate !== null &&
-      (!Number.isFinite(parsedEstimate) || parsedEstimate < 0)
-    ) {
-      setError('Estimated duration must be 0 or greater.');
+    const parsedEstimate = parseDurationInput(estDurationText);
+    if (estDurationText.trim() !== '' && parsedEstimate === null) {
+      setError('Enter duration like "1h 30m" or "45".');
       return;
     }
 
@@ -61,25 +99,22 @@ export function TaskCreateModal({ open, onClose, onCreate }: TaskCreateModalProp
         description,
         priority,
         status,
+        category,
         startDate: startDate || null,
         scheduledDate: scheduledDate || null,
         dueDate: dueDate || null,
         estimatedMinutes: parsedEstimate,
         recurrenceRule,
-        category,
         tags,
       });
 
       setTitle('');
       setDescription('');
       setPriority('medium');
-      setStatus('todo');
-      setStartDate(getTodayIso());
-      setScheduledDate(getTodayIso());
+      setCategory('My Day');
       setDueDate('');
-      setEstimatedMinutes('');
+      setEstDurationText('1h 00m');
       setRecurrenceRule('none');
-      setCategory('');
       setTagsText('');
       onClose();
     } catch (err) {
@@ -93,32 +128,38 @@ export function TaskCreateModal({ open, onClose, onCreate }: TaskCreateModalProp
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="create-task-title"
+      aria-labelledby="task-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
     >
-      <div className="w-full max-w-xl rounded-lg border border-outline bg-surface-container p-gutter-xl shadow-xl">
-        <header className="flex items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2">
+      <div className="animate-modal-enter w-full max-w-lg rounded-lg border border-outline bg-surface-container p-gutter-xl shadow-2xl shadow-primary/20 flex flex-col gap-gutter-lg">
+        <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
+          <div className="flex items-center gap-2.5">
             <span
-              className="material-symbols-outlined text-xl text-secondary"
+              className="material-symbols-outlined text-xl text-primary"
               aria-hidden="true"
             >
               add_task
             </span>
             <h2
-              id="create-task-title"
+              id="task-modal-title"
+              data-design-text-token="headline-md"
               className="font-headline text-headline-md text-on-surface"
             >
-              New Task
+              Create New Task
             </h2>
+            {defaultScheduledDate && (
+              <span className="rounded-full border border-secondary/30 bg-primary/15 px-2.5 py-0.5 font-mono text-mono-sm text-secondary">
+                {formatCompactDate(defaultScheduledDate)}
+              </span>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="inline-flex h-8 w-8 items-center justify-center rounded border border-outline-variant bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+            className="twh-btn-icon h-8 w-8"
           >
-            <span className="material-symbols-outlined text-base" aria-hidden="true">
+            <span className="material-symbols-outlined text-lg" aria-hidden="true">
               close
             </span>
           </button>
@@ -126,71 +167,93 @@ export function TaskCreateModal({ open, onClose, onCreate }: TaskCreateModalProp
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
           {error && (
-            <div className="rounded border border-error/40 bg-error/15 px-3 py-2 font-body text-body-sm text-error">
+            <div className="rounded-md border border-error/40 bg-error/15 px-3 py-2 font-body text-body-sm text-error">
               {error}
             </div>
           )}
 
-          <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-lg text-on-surface">
-              Task Title *
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Task Title
             </span>
             <input
               type="text"
               autoFocus
+              required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="What needs to get done?"
-              className="w-full rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              placeholder="e.g. Finalize TWH Desk release notes"
+              className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="font-label text-label-lg text-on-surface">
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
               Description
             </span>
             <textarea
-              rows={3}
+              rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Notes, acceptance criteria, or markdown context..."
-              className="w-full rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              placeholder="Add context or acceptance criteria..."
+              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>
 
           <div className="grid grid-cols-2 gap-gutter-md">
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Priority
               </span>
-              <select
+              <CustomDropdown
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              >
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-                <option value="none">None</option>
-              </select>
-            </label>
+                options={PRIORITY_OPTIONS}
+                fullWidth
+                ariaLabel="Priority"
+                onChange={setPriority}
+              />
+            </div>
 
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Status
               </span>
-              <select
+              <CustomDropdown
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              >
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option value="blocked">Blocked</option>
-              </select>
-            </label>
+                options={activeStatusOptions}
+                fullWidth
+                ariaLabel="Status"
+                onChange={setStatus}
+              />
+            </div>
 
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Category
+              </span>
+              <CustomDropdown
+                value={category}
+                options={CATEGORY_OPTIONS}
+                fullWidth
+                ariaLabel="Category"
+                onChange={setCategory}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Recurrence
+              </span>
+              <CustomDropdown
+                value={recurrenceRule}
+                options={RECURRENCE_OPTIONS}
+                fullWidth
+                ariaLabel="Recurrence"
+                onChange={setRecurrenceRule}
+              />
+            </div>
+
+            <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Start Date
               </span>
@@ -198,111 +261,75 @@ export function TaskCreateModal({ open, onClose, onCreate }: TaskCreateModalProp
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
-                Scheduled Date (Work On)
+                Scheduled Date
               </span>
               <input
                 type="date"
                 value={scheduledDate}
                 onChange={(e) => setScheduledDate(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
-                Due Date (Deadline)
+                Due Date
               </span>
               <input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
-                Estimated Minutes
-              </span>
-              <input
-                type="number"
-                min={0}
-                value={estimatedMinutes}
-                onChange={(e) => setEstimatedMinutes(e.target.value)}
-                placeholder="e.g. 45"
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Recurrence
-              </span>
-              <select
-                value={recurrenceRule}
-                onChange={(e) => setRecurrenceRule(e.target.value as RecurrenceRule)}
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              >
-                <option value="none">No Repeat</option>
-                <option value="daily">Daily</option>
-                <option value="weekdays">Weekdays (Mon–Fri)</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-gutter-md">
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Category
+                Est. Duration
               </span>
               <input
                 type="text"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="e.g. Engineering, Ops"
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Tags (comma separated)
-              </span>
-              <input
-                type="text"
-                value={tagsText}
-                onChange={(e) => setTagsText(e.target.value)}
-                placeholder="e.g. twh, sqlite, urgent"
-                className="rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                value={estDurationText}
+                onChange={(e) => setEstDurationText(e.target.value)}
+                placeholder="1h 30m"
+                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
           </div>
 
-          <footer className="mt-2 flex items-center justify-end gap-gutter-sm">
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Tags (comma separated)
+            </span>
+            <input
+              type="text"
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
+              placeholder="desktop, release"
+              className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <footer className="flex items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 items-center justify-center rounded border border-outline bg-surface-container px-4 font-label text-label-lg text-on-surface hover:bg-surface-container-high"
+              className="twh-btn twh-btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded bg-primary px-4 font-label text-label-lg text-on-primary hover:bg-primary/90 disabled:opacity-40"
+              className="twh-btn twh-btn-primary"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                add
-              </span>
-              <span>{submitting ? 'Creating...' : 'Create Task'}</span>
+              {submitting ? 'Creating...' : 'Create Task'}
             </button>
           </footer>
         </form>

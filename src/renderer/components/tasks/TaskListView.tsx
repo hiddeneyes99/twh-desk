@@ -1,191 +1,389 @@
+import { useState } from 'react';
 import type { TaskRecord } from '../../../shared/tasks';
 import {
   formatCompactDate,
   formatCompletedTimestamp,
+  formatDurationMinutes,
   getPriorityBadgeClasses,
   getPriorityLabel,
-  getRecurrenceLabel,
+  getStatusBadgeClasses,
   getStatusLabel,
+  getTaskCode,
+  isTaskOverdue,
+  type TaskCategoryTab,
+  type TaskGroupBy,
 } from './task-utils';
 
 interface TaskListViewProps {
   tasks: readonly TaskRecord[];
-  isCompletedView: boolean;
+  categoryTab: TaskCategoryTab;
+  groupBy: TaskGroupBy;
+  selectedIds: ReadonlySet<string>;
+  onToggleSelect: (taskId: string) => void;
   onOpenDetails: (taskId: string) => void;
   onComplete: (taskId: string) => void;
   onReopen: (taskId: string) => void;
+  onOpenContextMenu: (task: TaskRecord, anchorEl: HTMLElement) => void;
+  onResetFilters: () => void;
+  onOpenCreate: () => void;
 }
 
 export function TaskListView({
   tasks,
-  isCompletedView,
+  categoryTab,
+  groupBy,
+  selectedIds,
+  onToggleSelect,
   onOpenDetails,
   onComplete,
   onReopen,
+  onOpenContextMenu,
+  onResetFilters,
+  onOpenCreate,
 }: TaskListViewProps) {
-  return (
-    <div className="rounded-lg border border-outline-variant bg-surface-container overflow-hidden">
-      <ul className="divide-y divide-outline-variant">
-        {tasks.map((task) => {
-          const completedSubtasks = task.subtasks.filter((s) => s.isCompleted).length;
-          const isCompleted = task.status === 'completed';
+  const [completedCollapsed, setCompletedCollapsed] = useState(false);
 
-          return (
-            <li
-              key={task.id}
-              className="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-xl py-3.5 hover:bg-surface-container-high/60 transition-colors duration-state-change"
+  const activeList = tasks.filter((t) => t.status !== 'completed');
+  const completedList = tasks.filter((t) => t.status === 'completed');
+
+  const showActiveCard = categoryTab !== 'Completed';
+  const showCompletedCard =
+    (categoryTab === 'all' || categoryTab === 'Completed') &&
+    completedList.length > 0;
+
+  // Group active tasks if groupBy !== 'none'
+  const groups: { key: string; items: TaskRecord[] }[] = [];
+  if (showActiveCard && activeList.length > 0) {
+    if (groupBy === 'none') {
+      groups.push({ key: '__all__', items: activeList });
+    } else {
+      const map = new Map<string, TaskRecord[]>();
+      for (const t of activeList) {
+        const key =
+          groupBy === 'status'
+            ? getStatusLabel(t.status)
+            : groupBy === 'priority'
+            ? getPriorityLabel(t.priority)
+            : t.category || 'Workspace';
+        const list = map.get(key) ?? [];
+        list.push(t);
+        map.set(key, list);
+      }
+      for (const [key, items] of map.entries()) {
+        groups.push({ key, items });
+      }
+    }
+  }
+
+  const renderRow = (t: TaskRecord) => {
+    const isCompleted = t.status === 'completed';
+    const overdue = isTaskOverdue(t);
+    const doneSub = t.subtasks.filter((s) => s.isCompleted).length;
+    const isCheckedBulk = selectedIds.has(t.id);
+    const code = getTaskCode(t);
+    const dueText =
+      isCompleted && t.completedAt
+        ? `Done ${formatCompletedTimestamp(t.completedAt)}`
+        : `${formatCompactDate(t.dueDate)}${overdue ? ' !' : ''}`;
+
+    return (
+      <li
+        key={t.id}
+        onClick={() => onOpenDetails(t.id)}
+        className={`task-list-item flex items-center justify-between gap-gutter-md px-gutter-xl py-3.5 cursor-pointer transition-colors duration-state-change hover:bg-surface-container-high/50 ${
+          isCompleted ? 'py-3 hover:bg-surface-container-high/40' : ''
+        }`}
+      >
+        <div className="flex items-center gap-gutter-md min-w-0 flex-1">
+          <span
+            onClick={(e) => e.stopPropagation()}
+            className="material-symbols-outlined text-base text-on-surface-variant/60 shrink-0"
+            aria-hidden="true"
+          >
+            drag_indicator
+          </span>
+
+          <input
+            type="checkbox"
+            checked={isCheckedBulk}
+            onClick={(e) => e.stopPropagation()}
+            onChange={() => onToggleSelect(t.id)}
+            aria-label={`Select ${t.title}`}
+            className="h-3.5 w-3.5 shrink-0 rounded border-outline bg-surface-container-low accent-primary focus:ring-0 cursor-pointer"
+          />
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isCompleted) onReopen(t.id);
+              else onComplete(t.id);
+            }}
+            aria-label={`${isCompleted ? 'Reopen' : 'Complete'} ${t.title}`}
+            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all duration-state-change ${
+              isCompleted
+                ? 'border-success bg-success text-on-success animate-check-pop'
+                : 'border-outline bg-surface-container-low text-transparent hover:border-primary'
+            }`}
+          >
+            <span className="material-symbols-outlined text-xs" aria-hidden="true">
+              check
+            </span>
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-mono-sm text-secondary shrink-0">
+                {code}
+              </span>
+              <span
+                data-design-text-token="title-md"
+                className={`font-title text-title-md truncate ${
+                  isCompleted
+                    ? 'line-through text-on-surface-variant'
+                    : 'text-on-surface'
+                }`}
+              >
+                {t.title}
+              </span>
+            </div>
+            {t.description && (
+              <p
+                data-design-text-token="body-sm"
+                className="mt-0.5 font-body text-body-sm text-on-surface-variant truncate"
+              >
+                {t.description}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-gutter-md shrink-0">
+          <span className="hidden lg:inline-flex w-28 truncate rounded border border-outline-variant bg-surface-container-low px-2 py-0.5 font-label text-label-sm text-on-surface-variant">
+            {t.category || 'Workspace'}
+          </span>
+
+          <span className="hidden md:inline-flex w-14 items-center justify-center gap-1 font-mono text-mono-sm text-on-surface-variant tabular-nums">
+            <span
+              className="material-symbols-outlined text-sm text-tertiary"
+              aria-hidden="true"
             >
-              <div className="flex items-center gap-gutter-md min-w-0 flex-1">
-                {isCompleted ? (
-                  <span
-                    className="material-symbols-outlined text-xl text-success shrink-0"
-                    style={{ fontVariationSettings: "'FILL' 1" }}
-                    aria-label="Completed"
-                  >
-                    check_circle
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onComplete(task.id)}
-                    aria-label={`Mark "${task.title}" completed`}
-                    title="Mark as Completed"
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-outline bg-surface-container-low text-transparent hover:border-success hover:text-success transition-colors duration-state-change"
-                  >
-                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                      check
-                    </span>
-                  </button>
-                )}
+              checklist
+            </span>
+            {doneSub}/{t.subtasks.length}
+          </span>
 
+          <span className="hidden lg:inline-block w-14 text-center font-mono text-mono-sm text-on-surface-variant tabular-nums">
+            {formatDurationMinutes(t.estimatedMinutes)}
+          </span>
+
+          <span
+            className={`w-20 font-mono text-mono-sm tabular-nums ${
+              isCompleted
+                ? 'text-success'
+                : overdue
+                ? 'text-error font-medium'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            {dueText}
+          </span>
+
+          <span
+            className={`hidden sm:inline-flex w-24 justify-center rounded-full border px-2 py-0.5 font-label text-label-sm ${getStatusBadgeClasses(
+              t.status
+            )}`}
+          >
+            {isCompleted ? 'COMPLETED' : getStatusLabel(t.status)}
+          </span>
+
+          <span
+            className={`inline-flex w-20 justify-center rounded-full border px-2.5 py-0.5 font-label text-label-sm ${getPriorityBadgeClasses(
+              t.priority
+            )}`}
+          >
+            {getPriorityLabel(t.priority)}
+          </span>
+
+          {isCompleted && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onReopen(t.id);
+              }}
+              className="twh-btn twh-btn-secondary h-7 px-2.5 text-tertiary"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                restart_alt
+              </span>
+              <span>Reopen</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenContextMenu(t, e.currentTarget);
+            }}
+            aria-label="Task actions"
+            className="inline-flex h-7 w-7 items-center justify-center rounded text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+          >
+            <span className="material-symbols-outlined text-base" aria-hidden="true">
+              more_vert
+            </span>
+          </button>
+        </div>
+      </li>
+    );
+  };
+
+  return (
+    <div id="view-list" className="flex-1 flex flex-col gap-gutter-lg">
+      {showActiveCard && (
+        <div className="rounded-lg border border-outline-variant bg-surface-container overflow-hidden flex flex-col">
+          <div className="flex items-center justify-between border-b border-outline-variant bg-surface-container-low px-gutter-xl py-2.5">
+            <div className="flex items-center gap-gutter-sm">
+              <span
+                className="material-symbols-outlined text-base text-secondary"
+                aria-hidden="true"
+              >
+                checklist
+              </span>
+              <span
+                data-design-text-token="title-md"
+                className="font-title text-title-md text-on-surface"
+              >
+                Active Tasks
+              </span>
+              <span
+                data-design-text-token="mono-sm"
+                className="ml-1 rounded-full bg-surface-container-high px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant tabular-nums"
+              >
+                {activeList.length} {activeList.length === 1 ? 'task' : 'tasks'}
+              </span>
+            </div>
+
+            <div className="hidden lg:flex items-center gap-gutter-md pr-9 font-label text-label-sm text-on-surface-variant">
+              <span className="w-28 text-left">Category</span>
+              <span className="w-14 text-center">Subtasks</span>
+              <span className="w-14 text-center">Est.</span>
+              <span className="w-20 text-left">Due</span>
+              <span className="w-24 text-center">Status</span>
+              <span className="w-20 text-center">Priority</span>
+            </div>
+          </div>
+
+          {activeList.length === 0 ? (
+            <div className="flex flex-col items-center justify-center p-12 text-center gap-3">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-outline-variant bg-surface-container-low text-on-surface-variant">
+                <span className="material-symbols-outlined text-2xl" aria-hidden="true">
+                  inbox
+                </span>
+              </div>
+              <p className="font-headline text-title-lg text-on-surface">
+                No tasks match this view
+              </p>
+              <p className="font-body text-body-sm text-on-surface-variant max-w-md">
+                Try clearing your search or filters, or create a new task to get started.
+              </p>
+              <div className="mt-1 flex items-center gap-gutter-sm">
                 <button
                   type="button"
-                  onClick={() => onOpenDetails(task.id)}
-                  className="min-w-0 flex-1 text-left group"
+                  onClick={onResetFilters}
+                  className="twh-btn twh-btn-secondary"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`font-title text-title-md truncate group-hover:text-secondary transition-colors ${
-                        isCompleted
-                          ? 'text-on-surface-variant line-through'
-                          : 'text-on-surface'
-                      }`}
-                    >
-                      {task.title}
-                    </span>
-
-                    {isCompleted && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/15 px-2 py-0.5 font-label text-label-sm text-success shrink-0">
-                        Completed
-                      </span>
-                    )}
-
-                    {task.recurrenceRule !== 'none' && (
-                      <span
-                        title={`Repeats: ${getRecurrenceLabel(task.recurrenceRule)}`}
-                        className="inline-flex items-center gap-1 rounded border border-outline-variant bg-surface-container-low px-1.5 py-0.5 font-label text-label-sm text-tertiary shrink-0"
-                      >
-                        <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                          repeat
-                        </span>
-                        {getRecurrenceLabel(task.recurrenceRule)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-1 flex flex-wrap items-center gap-2 font-body text-body-sm text-on-surface-variant">
-                    {!isCompleted && (
-                      <span className="rounded bg-surface-container-low px-1.5 py-0.5 font-label text-label-sm">
-                        {getStatusLabel(task.status)}
-                      </span>
-                    )}
-                    {task.category && <span>#{task.category}</span>}
-                    {task.subtasks.length > 0 && (
-                      <span className="inline-flex items-center gap-1 font-mono text-mono-sm tabular-nums">
-                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                          checklist
-                        </span>
-                        {completedSubtasks}/{task.subtasks.length}
-                      </span>
-                    )}
-                    {task.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-full bg-primary-container/70 px-2 py-0.5 font-label text-label-sm text-on-primary-container"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
+                  Reset Filters
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenCreate}
+                  className="twh-btn twh-btn-primary"
+                >
+                  + Add Task
                 </button>
               </div>
+            </div>
+          ) : (
+            <div className="divide-y divide-outline-variant">
+              {groups.map((grp) => (
+                <div key={grp.key}>
+                  {grp.key !== '__all__' && (
+                    <div className="flex items-center justify-between bg-surface-container-low/70 px-gutter-xl py-2">
+                      <span className="font-label text-label-sm uppercase tracking-wider text-secondary">
+                        {grp.key}
+                      </span>
+                      <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        {grp.items.length}
+                      </span>
+                    </div>
+                  )}
+                  <ul className="divide-y divide-outline-variant">
+                    {grp.items.map(renderRow)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-              <div className="flex items-center gap-gutter-sm shrink-0">
-                {isCompletedView ? (
-                  <>
-                    <span className="font-mono text-mono-sm text-success tabular-nums">
-                      Completed {formatCompletedTimestamp(task.completedAt)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onReopen(task.id)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded border border-outline bg-surface-container-low px-3 font-label text-label-sm text-on-surface hover:border-secondary/50 hover:bg-surface-container-high"
-                    >
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                        replay
-                      </span>
-                      Reopen
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {task.startDate && (
-                      <span
-                        title="Start Date"
-                        className="inline-flex items-center gap-1 rounded border border-outline-variant bg-surface-container-low px-2 py-1 font-mono text-mono-sm text-on-surface-variant tabular-nums"
-                      >
-                        <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                          play_circle
-                        </span>
-                        {formatCompactDate(task.startDate)}
-                      </span>
-                    )}
-                    {task.scheduledDate && (
-                      <span
-                        title="Scheduled Date"
-                        className="inline-flex items-center gap-1 rounded border border-outline-variant bg-surface-container-low px-2 py-1 font-mono text-mono-sm text-secondary tabular-nums"
-                      >
-                        <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                          schedule
-                        </span>
-                        {formatCompactDate(task.scheduledDate)}
-                      </span>
-                    )}
-                    {task.dueDate && (
-                      <span
-                        title="Due Date (Deadline)"
-                        className="inline-flex items-center gap-1 rounded border border-outline-variant bg-surface-container-low px-2 py-1 font-mono text-mono-sm text-tertiary tabular-nums"
-                      >
-                        <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                          flag
-                        </span>
-                        {formatCompactDate(task.dueDate)}
-                      </span>
-                    )}
-                    <span
-                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-label text-label-sm ${getPriorityBadgeClasses(
-                        task.priority
-                      )}`}
-                    >
-                      {getPriorityLabel(task.priority)}
-                    </span>
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {showCompletedCard && (
+        <div className="rounded-lg border border-success/25 bg-surface-container overflow-hidden flex flex-col">
+          <button
+            type="button"
+            aria-expanded={!completedCollapsed}
+            onClick={() => setCompletedCollapsed((p) => !p)}
+            className="flex w-full items-center justify-between border-b border-outline-variant bg-surface-container-low px-gutter-xl py-2.5 text-left hover:bg-surface-container-high/50 transition-colors"
+          >
+            <div className="flex items-center gap-gutter-sm">
+              <span
+                className="material-symbols-outlined text-base text-success transition-transform duration-200"
+                aria-hidden="true"
+              >
+                {completedCollapsed && categoryTab !== 'Completed'
+                  ? 'chevron_right'
+                  : 'expand_more'}
+              </span>
+              <span className="inline-flex h-2 w-2 rounded-full bg-success" />
+              <span className="font-title text-title-md text-on-surface">
+                Completed
+              </span>
+              <span className="ml-1 rounded-full bg-success/15 px-2 py-0.5 font-mono text-mono-sm text-success tabular-nums">
+                {completedList.length}{' '}
+                {completedList.length === 1 ? 'task' : 'tasks'}
+              </span>
+            </div>
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Click Reopen to return a task to Active
+            </span>
+          </button>
+
+          {(!completedCollapsed || categoryTab === 'Completed') && (
+            <ul className="divide-y divide-outline-variant">
+              {completedList.map(renderRow)}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {categoryTab === 'Completed' && completedList.length === 0 && (
+        <div className="rounded-lg border border-outline-variant bg-surface-container flex flex-col items-center justify-center p-12 text-center gap-3">
+          <span
+            className="material-symbols-outlined text-4xl text-success"
+            aria-hidden="true"
+          >
+            task_alt
+          </span>
+          <p className="font-headline text-title-lg text-on-surface">
+            No completed tasks yet
+          </p>
+          <p className="font-body text-body-sm text-on-surface-variant max-w-md">
+            Completed tasks appear here with their completion date and can be reopened anytime.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
