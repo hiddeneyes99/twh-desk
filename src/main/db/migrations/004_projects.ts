@@ -10,6 +10,8 @@ export const migration004Projects: Migration = {
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL,
           description TEXT NOT NULL DEFAULT '',
+          brief TEXT NOT NULL DEFAULT '',
+          tags TEXT NOT NULL DEFAULT '[]',
           status TEXT NOT NULL DEFAULT 'active',
           priority TEXT NOT NULL DEFAULT 'medium',
           start_date TEXT NULL,
@@ -17,6 +19,8 @@ export const migration004Projects: Migration = {
           icon_type TEXT NOT NULL DEFAULT 'icon',
           icon_value TEXT NOT NULL DEFAULT 'folder_special',
           cover_image TEXT NOT NULL DEFAULT 'preset:cyber-indigo',
+          cover_settings TEXT NOT NULL DEFAULT '{"posY":50,"zoom":100,"overlay":35}',
+          is_pinned INTEGER NOT NULL DEFAULT 0,
           accent_color TEXT NOT NULL DEFAULT '#7545F5',
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL

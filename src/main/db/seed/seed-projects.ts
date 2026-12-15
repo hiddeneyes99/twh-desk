@@ -34,6 +34,9 @@ export async function seedStarterProjectsIfNeeded(
     name: 'TWH OSINT V2',
     description:
       'Next-generation domain reconnaissance, API rate-limit orchestration, and automated intelligence reporting pipeline.',
+    brief:
+      '## Objectives\n- Unify DNS, WHOIS, and passive subdomain lookups into a single async pipeline.\n- Enforce strict per-provider token-bucket rate limits.\n\n## Architecture Notes\n- All lookup adapters implement a common `ReconProvider` interface.\n- Cache responses locally for 24h to prevent redundant API calls.',
+    tags: ['osint', 'security', 'api'],
     status: 'active',
     priority: 'high',
     startDate: offsetIsoDate(-14),
@@ -41,7 +44,16 @@ export async function seedStarterProjectsIfNeeded(
     iconType: 'icon',
     iconValue: 'security',
     coverImage: 'preset:cyber-indigo',
+    isPinned: true,
     accentColor: '#7545F5',
+  });
+
+  await projectRepo.addNote({
+    projectId: osint.id,
+    title: 'API Rate-Limit Strategy',
+    content:
+      'Use a sliding window of 60 req/min for primary WHOIS endpoints and exponential backoff on HTTP 429.',
+    isPinned: true,
   });
 
   await projectRepo.addMilestone({

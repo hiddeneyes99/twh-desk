@@ -1,10 +1,13 @@
 import type { CSSProperties } from 'react';
-import type {
-  ProjectPriority,
-  ProjectRecord,
-  ProjectStatus,
+import {
+  DEFAULT_COVER_SETTINGS,
+  type ProjectCoverSettings,
+  type ProjectPriority,
+  type ProjectRecord,
+  type ProjectStatus,
 } from '../../../shared/projects';
 import type { TaskRecord } from '../../../shared/tasks';
+import { isTaskOverdue } from '../tasks/task-utils';
 import type { DropdownOption } from '../common/CustomDropdown';
 
 export const PROJECT_STATUS_OPTIONS: readonly DropdownOption<ProjectStatus>[] = [
@@ -110,27 +113,45 @@ export function getProjectStatusBadgeClasses(status: ProjectStatus): string {
   }
 }
 
-export function getProjectCoverStyle(coverImage: string): CSSProperties {
+export function isCustomCoverImage(coverImage: string): boolean {
+  return (
+    coverImage.startsWith('twh-media://') ||
+    coverImage.startsWith('https://') ||
+    coverImage.startsWith('http://')
+  );
+}
+
+export function getProjectCoverStyle(
+  coverImage: string,
+  coverSettings: ProjectCoverSettings = DEFAULT_COVER_SETTINGS
+): CSSProperties {
   const preset = PROJECT_COVER_PRESETS.find((p) => p.id === coverImage);
   if (preset) {
     return { backgroundImage: preset.gradient };
   }
-  if (coverImage.startsWith('twh-media://') || coverImage.startsWith('https://')) {
+  if (isCustomCoverImage(coverImage)) {
     return {
       backgroundImage: `url("${coverImage}")`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
+      backgroundSize: `${coverSettings.zoom}%`,
+      backgroundPosition: `50% ${coverSettings.posY}%`,
+      backgroundRepeat: 'no-repeat',
     };
   }
   return { backgroundImage: PROJECT_COVER_PRESETS[0].gradient };
 }
 
+export type ProjectHealth = 'on_track' | 'at_risk' | 'completed' | 'on_hold';
+
 export interface ProjectProgressStats {
   percent: number;
   completedTasks: number;
   totalTasks: number;
+  completedSubtasks: number;
+  totalSubtasks: number;
+  overdueTasks: number;
   completedMilestones: number;
   totalMilestones: number;
+  health: ProjectHealth;
 }
 
 export function computeProjectProgress(
@@ -140,6 +161,15 @@ export function computeProjectProgress(
   const linked = allTasks.filter((t) => t.projectId === project.id);
   const completedTasks = linked.filter((t) => t.status === 'completed').length;
   const totalTasks = linked.length;
+  const overdueTasks = linked.filter((t) => isTaskOverdue(t)).length;
+
+  let completedSubtasks = 0;
+  let totalSubtasks = 0;
+  for (const t of linked) {
+    totalSubtasks += t.subtasks.length;
+    completedSubtasks += t.subtasks.filter((s) => s.isCompleted).length;
+  }
+
   const completedMilestones = project.milestones.filter((m) => m.isCompleted).length;
   const totalMilestones = project.milestones.length;
 
@@ -152,11 +182,23 @@ export function computeProjectProgress(
     percent = Math.round((completedMilestones / totalMilestones) * 100);
   }
 
+  let health: ProjectHealth = 'on_track';
+  if (project.status === 'completed') health = 'completed';
+  else if (project.status === 'on_hold' || project.status === 'archived') {
+    health = 'on_hold';
+  } else if (overdueTasks > 0) {
+    health = 'at_risk';
+  }
+
   return {
     percent,
     completedTasks,
     totalTasks,
+    completedSubtasks,
+    totalSubtasks,
+    overdueTasks,
     completedMilestones,
     totalMilestones,
+    health,
   };
 }

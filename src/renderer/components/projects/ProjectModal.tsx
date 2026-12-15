@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type {
-  CreateProjectInput,
-  ProjectIconType,
-  ProjectPriority,
-  ProjectRecord,
-  ProjectStatus,
-  UpdateProjectInput,
+import {
+  DEFAULT_COVER_SETTINGS,
+  type CreateProjectInput,
+  type ProjectCoverSettings,
+  type ProjectIconType,
+  type ProjectPriority,
+  type ProjectRecord,
+  type ProjectStatus,
+  type UpdateProjectInput,
 } from '../../../shared/projects';
 import { CustomDropdown } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
+import { ProjectCoverBanner } from './ProjectCoverBanner';
 import { ProjectIconBadge } from './ProjectIconBadge';
 import {
   PROJECT_COVER_PRESETS,
@@ -16,28 +19,34 @@ import {
   PROJECT_ICON_PRESETS,
   PROJECT_PRIORITY_OPTIONS,
   PROJECT_STATUS_OPTIONS,
-  getProjectCoverStyle,
+  isCustomCoverImage,
 } from './project-utils';
 
 interface ProjectModalProps {
   open: boolean;
   editingProject?: ProjectRecord | null;
   defaultStatus?: ProjectStatus;
+  initialFocusSection?: 'general' | 'banner';
   onClose: () => void;
   onCreate: (input: CreateProjectInput) => Promise<void>;
   onUpdate: (id: string, input: UpdateProjectInput) => Promise<void>;
 }
 
+type CoverTab = 'presets' | 'upload' | 'url';
+
 export function ProjectModal({
   open,
   editingProject = null,
   defaultStatus = 'active',
+  initialFocusSection = 'general',
   onClose,
   onCreate,
   onUpdate,
 }: ProjectModalProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [brief, setBrief] = useState('');
+  const [tagsText, setTagsText] = useState('');
   const [status, setStatus] = useState<ProjectStatus>(defaultStatus);
   const [priority, setPriority] = useState<ProjectPriority>('medium');
   const [startDate, setStartDate] = useState('');
@@ -45,6 +54,11 @@ export function ProjectModal({
   const [iconType, setIconType] = useState<ProjectIconType>('icon');
   const [iconValue, setIconValue] = useState('folder_special');
   const [coverImage, setCoverImage] = useState('preset:cyber-indigo');
+  const [coverSettings, setCoverSettings] = useState<ProjectCoverSettings>(
+    DEFAULT_COVER_SETTINGS
+  );
+  const [coverTab, setCoverTab] = useState<CoverTab>('presets');
+  const [coverUrlInput, setCoverUrlInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +67,8 @@ export function ProjectModal({
     if (editingProject) {
       setName(editingProject.name);
       setDescription(editingProject.description);
+      setBrief(editingProject.brief);
+      setTagsText(editingProject.tags.join(', '));
       setStatus(editingProject.status);
       setPriority(editingProject.priority);
       setStartDate(editingProject.startDate ?? '');
@@ -60,9 +76,22 @@ export function ProjectModal({
       setIconType(editingProject.iconType);
       setIconValue(editingProject.iconValue);
       setCoverImage(editingProject.coverImage);
+      setCoverSettings(editingProject.coverSettings ?? DEFAULT_COVER_SETTINGS);
+      if (editingProject.coverImage.startsWith('http')) {
+        setCoverTab('url');
+        setCoverUrlInput(editingProject.coverImage);
+      } else if (editingProject.coverImage.startsWith('twh-media://')) {
+        setCoverTab('upload');
+        setCoverUrlInput('');
+      } else {
+        setCoverTab('presets');
+        setCoverUrlInput('');
+      }
     } else {
       setName('');
       setDescription('');
+      setBrief('');
+      setTagsText('');
       setStatus(defaultStatus);
       setPriority('medium');
       setStartDate('');
@@ -70,6 +99,9 @@ export function ProjectModal({
       setIconType('icon');
       setIconValue('folder_special');
       setCoverImage('preset:cyber-indigo');
+      setCoverSettings(DEFAULT_COVER_SETTINGS);
+      setCoverTab('presets');
+      setCoverUrlInput('');
     }
     setError(null);
   }, [open, editingProject, defaultStatus]);
@@ -97,7 +129,19 @@ export function ProjectModal({
     const picked = await window.twhDesk?.pickProjectImage();
     if (picked) {
       setCoverImage(picked);
+      setCoverTab('upload');
     }
+  };
+
+  const handleApplyCoverUrl = () => {
+    const trimmed = coverUrlInput.trim();
+    if (!trimmed) return;
+    if (!/^https?:\/\//i.test(trimmed)) {
+      setError('Banner URL must start with http:// or https://');
+      return;
+    }
+    setError(null);
+    setCoverImage(trimmed);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -109,9 +153,16 @@ export function ProjectModal({
     setSubmitting(true);
     setError(null);
     try {
+      const tags = tagsText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+
       const payload = {
         name: name.trim(),
         description: description.trim(),
+        brief: brief.trim(),
+        tags,
         status,
         priority,
         startDate: startDate || null,
@@ -119,6 +170,7 @@ export function ProjectModal({
         iconType,
         iconValue,
         coverImage,
+        coverSettings,
       };
       if (editingProject) {
         await onUpdate(editingProject.id, payload);
@@ -132,6 +184,160 @@ export function ProjectModal({
       setSubmitting(false);
     }
   };
+
+  const bannerFirst = initialFocusSection === 'banner';
+
+  const bannerSection = (
+    <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col">
+          <span className="font-label text-label-sm text-on-surface">
+            Cover Banner
+          </span>
+          <span className="font-mono text-[11px] text-on-surface-variant">
+            Recommended: 1600 × 400 px (4:1 wide · PNG, JPG, WebP, SVG)
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {(
+            [
+              { id: 'presets', label: 'Presets' },
+              { id: 'upload', label: 'Upload PC' },
+              { id: 'url', label: 'Image URL' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setCoverTab(t.id)}
+              className={`twh-btn h-7 px-2.5 text-xs ${
+                coverTab === t.id ? 'twh-btn-primary' : 'twh-btn-secondary'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {coverTab === 'presets' && (
+        <div className="flex flex-wrap gap-2">
+          {PROJECT_COVER_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              title={preset.label}
+              onClick={() => setCoverImage(preset.id)}
+              className={`h-8 w-20 rounded-md border transition-all ${
+                coverImage === preset.id
+                  ? 'border-secondary ring-2 ring-secondary/50 scale-105'
+                  : 'border-outline-variant opacity-80 hover:opacity-100'
+              }`}
+              style={{ backgroundImage: preset.gradient }}
+            />
+          ))}
+        </div>
+      )}
+
+      {coverTab === 'upload' && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-mono text-mono-sm text-on-surface-variant">
+            {coverImage.startsWith('twh-media://')
+              ? coverImage
+              : 'Choose a banner image from your PC'}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handlePickCoverImage()}
+            className="twh-btn twh-btn-secondary h-8 px-3 shrink-0"
+          >
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+              upload
+            </span>
+            <span>Browse Image</span>
+          </button>
+        </div>
+      )}
+
+      {coverTab === 'url' && (
+        <div className="flex items-center gap-2">
+          <input
+            type="url"
+            value={coverUrlInput}
+            onChange={(e) => setCoverUrlInput(e.target.value)}
+            placeholder="https://images.unsplash.com/..."
+            className="h-8 flex-1 rounded-lg border border-outline-variant bg-surface-container px-2.5 font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleApplyCoverUrl}
+            className="twh-btn twh-btn-primary h-8 px-3 shrink-0"
+          >
+            Apply URL
+          </button>
+        </div>
+      )}
+
+      {/* Crop / Framing & Scrim Controls */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-outline-variant pt-2.5">
+        {isCustomCoverImage(coverImage) && (
+          <>
+            <label className="flex flex-col gap-1">
+              <div className="flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
+                <span>Crop Vertical</span>
+                <span>{coverSettings.posY}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={coverSettings.posY}
+                onChange={(e) =>
+                  setCoverSettings((s) => ({ ...s, posY: Number(e.target.value) }))
+                }
+                className="accent-primary cursor-pointer"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <div className="flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
+                <span>Zoom</span>
+                <span>{coverSettings.zoom}%</span>
+              </div>
+              <input
+                type="range"
+                min={100}
+                max={160}
+                value={coverSettings.zoom}
+                onChange={(e) =>
+                  setCoverSettings((s) => ({ ...s, zoom: Number(e.target.value) }))
+                }
+                className="accent-primary cursor-pointer"
+              />
+            </label>
+          </>
+        )}
+
+        <label className="flex flex-col gap-1">
+          <div className="flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
+            <span>Dark Overlay</span>
+            <span>{coverSettings.overlay}%</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={80}
+            value={coverSettings.overlay}
+            onChange={(e) =>
+              setCoverSettings((s) => ({ ...s, overlay: Number(e.target.value) }))
+            }
+            className="accent-primary cursor-pointer"
+          />
+        </label>
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -156,7 +362,11 @@ export function ProjectModal({
               id="project-modal-title"
               className="font-headline text-headline-md text-on-surface"
             >
-              {editingProject ? 'Edit Project' : 'Create New Project'}
+              {bannerFirst
+                ? 'Customize Project Banner & Look'
+                : editingProject
+                ? 'Edit Project'
+                : 'Create New Project'}
             </h2>
           </div>
           <button
@@ -172,12 +382,12 @@ export function ProjectModal({
         </header>
 
         {/* Live Cover + Icon Preview */}
-        <div className="relative h-24 rounded-lg border border-outline-variant overflow-hidden">
-          <div
-            className="h-full w-full"
-            style={getProjectCoverStyle(coverImage)}
+        <div className="relative rounded-lg border border-outline-variant overflow-hidden">
+          <ProjectCoverBanner
+            coverImage={coverImage}
+            coverSettings={coverSettings}
+            className="h-28"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
           <div className="absolute bottom-2.5 left-3 flex items-center gap-3">
             <ProjectIconBadge
               iconType={iconType}
@@ -198,13 +408,15 @@ export function ProjectModal({
             </div>
           )}
 
+          {bannerFirst && bannerSection}
+
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">
               Project Name
             </span>
             <input
               type="text"
-              autoFocus
+              autoFocus={!bannerFirst}
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -215,14 +427,27 @@ export function ProjectModal({
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">
-              Description
+              Short Summary
             </span>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Scope, goals, and key deliverables..."
+              placeholder="One-line summary shown on project cards..."
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Project Brief / Documentation (Markdown)
+            </span>
+            <textarea
+              rows={4}
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
+              placeholder="## Goals&#10;- Key objective 1&#10;- Architecture notes..."
+              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>
 
@@ -275,6 +500,19 @@ export function ProjectModal({
               />
             </div>
           </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Tags (comma separated)
+            </span>
+            <input
+              type="text"
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
+              placeholder="osint, desktop, release"
+              className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+            />
+          </label>
 
           {/* Icon Customization */}
           <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-2.5">
@@ -375,40 +613,7 @@ export function ProjectModal({
             )}
           </div>
 
-          {/* Cover Image Picker */}
-          <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Cover Banner
-              </span>
-              <button
-                type="button"
-                onClick={() => void handlePickCoverImage()}
-                className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
-              >
-                <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                  upload
-                </span>
-                <span>Upload Cover</span>
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {PROJECT_COVER_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  title={preset.label}
-                  onClick={() => setCoverImage(preset.id)}
-                  className={`h-8 w-16 rounded-md border transition-all ${
-                    coverImage === preset.id
-                      ? 'border-secondary ring-2 ring-secondary/50 scale-105'
-                      : 'border-outline-variant opacity-80 hover:opacity-100'
-                  }`}
-                  style={{ backgroundImage: preset.gradient }}
-                />
-              ))}
-            </div>
-          </div>
+          {!bannerFirst && bannerSection}
 
           <footer className="flex items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md">
             <button

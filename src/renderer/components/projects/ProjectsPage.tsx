@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CreateMilestoneInput,
   CreateProjectInput,
+  CreateProjectNoteInput,
   CreateResourceInput,
   ProjectRecord,
   ProjectStatus,
   UpdateProjectInput,
+  UpdateProjectNoteInput,
 } from '../../../shared/projects';
 import type { CreateTaskInput, TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -16,6 +18,7 @@ import {
   getPriorityBadgeClasses,
   getPriorityLabel,
 } from '../tasks/task-utils';
+import { ProjectCoverBanner } from './ProjectCoverBanner';
 import { ProjectDetailsPage } from './ProjectDetailsPage';
 import { ProjectIconBadge } from './ProjectIconBadge';
 import { ProjectModal } from './ProjectModal';
@@ -23,7 +26,6 @@ import {
   PROJECT_STATUS_OPTIONS,
   computeProjectProgress,
   getProjectCode,
-  getProjectCoverStyle,
   getProjectStatusBadgeClasses,
   getProjectStatusLabel,
 } from './project-utils';
@@ -80,7 +82,8 @@ export function ProjectsPage({
     open: boolean;
     editing: ProjectRecord | null;
     defaultStatus: ProjectStatus;
-  }>({ open: false, editing: null, defaultStatus: 'active' });
+    focusSection?: 'general' | 'banner';
+  }>({ open: false, editing: null, defaultStatus: 'active', focusSection: 'general' });
 
   const [contextMenu, setContextMenu] = useState<{
     project: ProjectRecord;
@@ -279,6 +282,61 @@ export function ProjectsPage({
     setTasks((prev) => prev.map((t) => (t.id === taskId ? reopened : t)));
   }, []);
 
+  const handleToggleSubtask = useCallback(async (subtaskId: string) => {
+    const updated = await window.twhDesk?.toggleSubtask(subtaskId);
+    if (!updated) return;
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === updated.taskId
+          ? {
+              ...t,
+              subtasks: t.subtasks.map((s) =>
+                s.id === subtaskId ? updated : s
+              ),
+            }
+          : t
+      )
+    );
+  }, []);
+
+  const handleAddNote = useCallback(async (input: CreateProjectNoteInput) => {
+    const created = await window.twhDesk?.createProjectNote(input);
+    if (!created) return;
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === input.projectId ? { ...p, notes: [created, ...p.notes] } : p
+      )
+    );
+  }, []);
+
+  const handleUpdateNote = useCallback(
+    async (id: string, input: UpdateProjectNoteInput) => {
+      const updated = await window.twhDesk?.updateProjectNote(id, input);
+      if (!updated) return;
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === updated.projectId
+            ? {
+                ...p,
+                notes: p.notes.map((n) => (n.id === id ? updated : n)),
+              }
+            : p
+        )
+      );
+    },
+    []
+  );
+
+  const handleDeleteNote = useCallback(async (id: string) => {
+    await window.twhDesk?.deleteProjectNote(id);
+    setProjects((prev) =>
+      prev.map((p) => ({
+        ...p,
+        notes: p.notes.filter((n) => n.id !== id),
+      }))
+    );
+  }, []);
+
   const openContextMenuAt = (project: ProjectRecord, x: number, y: number) => {
     setContextMenu({
       project,
@@ -328,6 +386,15 @@ export function ProjectsPage({
               open: true,
               editing: selectedProject,
               defaultStatus: selectedProject.status,
+              focusSection: 'general',
+            })
+          }
+          onEditBanner={() =>
+            setModalState({
+              open: true,
+              editing: selectedProject,
+              defaultStatus: selectedProject.status,
+              focusSection: 'banner',
             })
           }
           onUpdateProject={handleUpdateProject}
@@ -337,18 +404,28 @@ export function ProjectsPage({
           onLinkTask={handleLinkTask}
           onCompleteTask={handleCompleteTask}
           onReopenTask={handleReopenTask}
+          onToggleSubtask={handleToggleSubtask}
           onAddMilestone={handleAddMilestone}
           onToggleMilestone={handleToggleMilestone}
           onDeleteMilestone={handleDeleteMilestone}
           onAddResource={handleAddResource}
           onDeleteResource={handleDeleteResource}
+          onAddNote={handleAddNote}
+          onUpdateNote={handleUpdateNote}
+          onDeleteNote={handleDeleteNote}
         />
         <ProjectModal
           open={modalState.open}
           editingProject={modalState.editing}
           defaultStatus={modalState.defaultStatus}
+          initialFocusSection={modalState.focusSection}
           onClose={() =>
-            setModalState({ open: false, editing: null, defaultStatus: 'active' })
+            setModalState({
+              open: false,
+              editing: null,
+              defaultStatus: 'active',
+              focusSection: 'general',
+            })
           }
           onCreate={handleCreateProject}
           onUpdate={handleUpdateProject}
@@ -517,12 +594,20 @@ export function ProjectsPage({
                 }}
                 className="group rounded-xl border border-outline-variant bg-surface-container overflow-hidden cursor-pointer transition-all duration-state-change hover:border-primary/60 hover:shadow-lg hover:shadow-primary/10 flex flex-col"
               >
-                <div
-                  className="relative h-24 w-full"
-                  style={getProjectCoverStyle(p.coverImage)}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-t from-surface-container/90 via-black/15 to-transparent" />
+                <div className="relative">
+                  <ProjectCoverBanner
+                    coverImage={p.coverImage}
+                    coverSettings={p.coverSettings}
+                    className="h-24"
+                  />
                   <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                    {p.isPinned && (
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-secondary backdrop-blur-sm">
+                        <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                          push_pin
+                        </span>
+                      </span>
+                    )}
                     <span
                       className={`rounded-full border px-2 py-0.5 font-label text-label-sm backdrop-blur-sm ${getProjectStatusBadgeClasses(
                         p.status

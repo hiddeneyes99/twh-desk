@@ -10,12 +10,15 @@ import type {
 import type {
   CreateMilestoneInput,
   CreateProjectInput,
+  CreateProjectNoteInput,
   CreateResourceInput,
   ProjectMilestoneRecord,
+  ProjectNoteRecord,
   ProjectRecord,
   ProjectResourceRecord,
   UpdateMilestoneInput,
   UpdateProjectInput,
+  UpdateProjectNoteInput,
 } from './projects';
 
 export const IPC_CHANNELS = {
@@ -51,6 +54,9 @@ export const IPC_CHANNELS = {
   RESOURCES_DELETE: 'resources:delete',
   RESOURCES_PICK_FILE: 'resources:pick-file',
   RESOURCES_OPEN_PATH: 'resources:open-path',
+  PROJECT_NOTES_CREATE: 'project-notes:create',
+  PROJECT_NOTES_UPDATE: 'project-notes:update',
+  PROJECT_NOTES_DELETE: 'project-notes:delete',
 } as const;
 
 export interface AppInfo {
@@ -109,4 +115,10 @@ export interface TwhDeskApi {
   deleteResource: (id: string) => Promise<boolean>;
   pickResourceFile: () => Promise<{ title: string; pathOrUrl: string } | null>;
   openResourcePath: (pathOrUrl: string) => Promise<void>;
+  createProjectNote: (input: CreateProjectNoteInput) => Promise<ProjectNoteRecord>;
+  updateProjectNote: (
+    id: string,
+    input: UpdateProjectNoteInput
+  ) => Promise<ProjectNoteRecord>;
+  deleteProjectNote: (id: string) => Promise<boolean>;
 }

@@ -12,12 +12,15 @@ import type {
 import type {
   CreateMilestoneInput,
   CreateProjectInput,
+  CreateProjectNoteInput,
   CreateResourceInput,
   ProjectMilestoneRecord,
+  ProjectNoteRecord,
   ProjectRecord,
   ProjectResourceRecord,
   UpdateMilestoneInput,
   UpdateProjectInput,
+  UpdateProjectNoteInput,
 } from '../shared/projects';
 
 // Keep channel literals inline because sandboxed preloads cannot require local modules.
@@ -101,6 +104,17 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('resources:pick-file'),
   openResourcePath: (pathOrUrl: string): Promise<void> =>
     ipcRenderer.invoke('resources:open-path', pathOrUrl),
+  createProjectNote: (
+    input: CreateProjectNoteInput
+  ): Promise<ProjectNoteRecord> =>
+    ipcRenderer.invoke('project-notes:create', input),
+  updateProjectNote: (
+    id: string,
+    input: UpdateProjectNoteInput
+  ): Promise<ProjectNoteRecord> =>
+    ipcRenderer.invoke('project-notes:update', id, input),
+  deleteProjectNote: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('project-notes:delete', id),
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

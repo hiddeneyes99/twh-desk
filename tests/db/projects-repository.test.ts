@@ -32,6 +32,7 @@ describe('ProjectRepository & 004_projects Migration', () => {
     );
     await adapter.initialize();
     await new MigrationRunner(adapter).run();
+    await ensureProjectsSchema(adapter);
     projectRepo = new ProjectRepository(adapter);
     taskRepo = new TaskRepository(adapter);
   });

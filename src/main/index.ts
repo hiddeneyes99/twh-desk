@@ -36,9 +36,11 @@ import type {
 import type {
   CreateMilestoneInput,
   CreateProjectInput,
+  CreateProjectNoteInput,
   CreateResourceInput,
   UpdateMilestoneInput,
   UpdateProjectInput,
+  UpdateProjectNoteInput,
 } from '../shared/projects';
 import {
   resolveStorageConfig,
@@ -333,6 +335,20 @@ function registerIpcHandlers(): void {
         await shell.openPath(trimmed);
       }
     }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.PROJECT_NOTES_CREATE,
+    (_e, input: CreateProjectNoteInput) =>
+      requireProjectRepo().addNote(input)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.PROJECT_NOTES_UPDATE,
+    (_e, id: string, input: UpdateProjectNoteInput) =>
+      requireProjectRepo().updateNote(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.PROJECT_NOTES_DELETE, (_e, id: string) =>
+    requireProjectRepo().deleteNote(id)
   );
 }
 
