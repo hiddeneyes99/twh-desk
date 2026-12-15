@@ -46,6 +46,7 @@ export const IPC_CHANNELS = {
   PROJECTS_UPDATE: 'projects:update',
   PROJECTS_DELETE: 'projects:delete',
   PROJECTS_PICK_IMAGE: 'projects:pick-image',
+  PROJECTS_SAVE_CROPPED_IMAGE: 'projects:save-cropped-image',
   MILESTONES_CREATE: 'milestones:create',
   MILESTONES_TOGGLE: 'milestones:toggle',
   MILESTONES_UPDATE: 'milestones:update',
@@ -104,6 +105,7 @@ export interface TwhDeskApi {
   updateProject: (id: string, input: UpdateProjectInput) => Promise<ProjectRecord>;
   deleteProject: (id: string) => Promise<boolean>;
   pickProjectImage: () => Promise<string | null>;
+  saveCroppedProjectImage: (dataUrl: string) => Promise<string>;
   createMilestone: (input: CreateMilestoneInput) => Promise<ProjectMilestoneRecord>;
   toggleMilestone: (id: string) => Promise<ProjectMilestoneRecord>;
   updateMilestone: (

@@ -290,6 +290,33 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle(
+    IPC_CHANNELS.PROJECTS_SAVE_CROPPED_IMAGE,
+    async (_e, dataUrl: string) => {
+      if (!activeStorageConfig) {
+        throw new Error('Storage is not initialized.');
+      }
+      const match = /^data:image\/(png|jpeg|webp);base64,(.+)$/i.exec(dataUrl);
+      if (!match) {
+        throw new Error('Invalid cropped image payload.');
+      }
+      const ext =
+        match[1].toLowerCase() === 'jpeg'
+          ? '.jpg'
+          : `.${match[1].toLowerCase()}`;
+      const buffer = Buffer.from(match[2], 'base64');
+      const assetsDir = path.join(
+        activeStorageConfig.dataRoot,
+        'Project Files',
+        'assets'
+      );
+      await fs.mkdir(assetsDir, { recursive: true });
+      const filename = `${crypto.randomUUID()}${ext}`;
+      await fs.writeFile(path.join(assetsDir, filename), buffer);
+      return `twh-media://assets/${filename}`;
+    }
+  );
+
+  ipcMain.handle(
     IPC_CHANNELS.MILESTONES_CREATE,
     (_e, input: CreateMilestoneInput) => requireProjectRepo().addMilestone(input)
   );

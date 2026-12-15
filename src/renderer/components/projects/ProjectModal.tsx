@@ -11,6 +11,7 @@ import {
 } from '../../../shared/projects';
 import { CustomDropdown } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
+import { ImageCropModal } from '../common/ImageCropModal';
 import { ProjectCoverBanner } from './ProjectCoverBanner';
 import { ProjectIconBadge } from './ProjectIconBadge';
 import {
@@ -59,6 +60,7 @@ export function ProjectModal({
   );
   const [coverTab, setCoverTab] = useState<CoverTab>('presets');
   const [coverUrlInput, setCoverUrlInput] = useState('');
+  const [cropTarget, setCropTarget] = useState<'banner' | 'icon' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -241,33 +243,47 @@ export function ProjectModal({
       )}
 
       {coverTab === 'upload' && (
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-mono text-mono-sm text-on-surface-variant">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="truncate font-mono text-mono-sm text-on-surface-variant flex-1 min-w-0">
             {coverImage.startsWith('twh-media://')
               ? coverImage
               : 'Choose a banner image from your PC'}
           </span>
-          <button
-            type="button"
-            onClick={() => void handlePickCoverImage()}
-            className="twh-btn twh-btn-secondary h-8 px-3 shrink-0"
-          >
-            <span className="material-symbols-outlined text-sm" aria-hidden="true">
-              upload
-            </span>
-            <span>Browse Image</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isCustomCoverImage(coverImage) && (
+              <button
+                type="button"
+                onClick={() => setCropTarget('banner')}
+                className="twh-btn twh-btn-secondary h-8 px-2.5"
+              >
+                <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                  crop
+                </span>
+                <span>Crop</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handlePickCoverImage()}
+              className="twh-btn twh-btn-secondary h-8 px-3"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                upload
+              </span>
+              <span>Browse Image</span>
+            </button>
+          </div>
         </div>
       )}
 
       {coverTab === 'url' && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="url"
             value={coverUrlInput}
             onChange={(e) => setCoverUrlInput(e.target.value)}
             placeholder="https://images.unsplash.com/..."
-            className="h-8 flex-1 rounded-lg border border-outline-variant bg-surface-container px-2.5 font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+            className="h-8 flex-1 min-w-[180px] rounded-lg border border-outline-variant bg-surface-container px-2.5 font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
           />
           <button
             type="button"
@@ -276,6 +292,18 @@ export function ProjectModal({
           >
             Apply URL
           </button>
+          {isCustomCoverImage(coverImage) && (
+            <button
+              type="button"
+              onClick={() => setCropTarget('banner')}
+              className="twh-btn twh-btn-secondary h-8 px-2.5 shrink-0"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                crop
+              </span>
+              <span>Crop</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -598,17 +626,39 @@ export function ProjectModal({
                 ))}
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-2 text-xs text-on-surface-variant">
-                <span className="truncate font-mono">
-                  {iconValue || 'Custom uploaded icon'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handlePickIconImage()}
-                  className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
-                >
-                  Change Image
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <ProjectIconBadge
+                    iconType="image"
+                    iconValue={iconValue}
+                    name={name || 'Icon'}
+                    size="sm"
+                  />
+                  <span className="truncate font-mono">
+                    {iconValue || 'Custom uploaded icon'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {iconValue && (
+                    <button
+                      type="button"
+                      onClick={() => setCropTarget('icon')}
+                      className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
+                    >
+                      <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                        crop
+                      </span>
+                      <span>Crop</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handlePickIconImage()}
+                    className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
+                  >
+                    Change Image
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -637,6 +687,31 @@ export function ProjectModal({
           </footer>
         </form>
       </div>
+
+      <ImageCropModal
+        open={cropTarget !== null}
+        imageSrc={cropTarget === 'icon' ? iconValue : coverImage}
+        aspectRatio={cropTarget === 'icon' ? 1 : 4}
+        outputWidth={cropTarget === 'icon' ? 256 : 1600}
+        outputHeight={cropTarget === 'icon' ? 256 : 400}
+        title={
+          cropTarget === 'icon'
+            ? 'Crop Project Icon (1:1 Square)'
+            : 'Crop Project Banner (1600 × 400)'
+        }
+        onCancel={() => setCropTarget(null)}
+        onApply={(croppedUrl) => {
+          if (cropTarget === 'icon') {
+            setIconType('image');
+            setIconValue(croppedUrl);
+          } else {
+            setCoverImage(croppedUrl);
+            setCoverTab('upload');
+            setCoverSettings((s) => ({ ...s, posY: 50, zoom: 100 }));
+          }
+          setCropTarget(null);
+        }}
+      />
     </div>
   );
 }

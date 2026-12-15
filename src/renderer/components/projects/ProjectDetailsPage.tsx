@@ -59,7 +59,7 @@ interface ProjectDetailsPageProps {
   onDeleteNote: (id: string) => Promise<void>;
 }
 
-type DetailTab = 'overview' | 'tasks' | 'milestones' | 'notes' | 'resources';
+type DetailTab = 'overview' | 'brief' | 'tasks' | 'milestones' | 'notes' | 'resources';
 
 function formatShortTime(iso: string): string {
   const d = new Date(iso);
@@ -142,11 +142,10 @@ export function ProjectDetailsPage({
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [name, setName] = useState(project.name);
 
-  // Inline top-right Edit controls for Description & Project Brief
-  const [editingDesc, setEditingDesc] = useState(false);
-  const [descDraft, setDescDraft] = useState(project.description);
-  const [editingBrief, setEditingBrief] = useState(false);
+  // Brief tab Markdown editor state
   const [briefDraft, setBriefDraft] = useState(project.brief);
+  const [briefMode, setBriefMode] = useState<'write' | 'split' | 'preview'>('split');
+  const [briefSavedAt, setBriefSavedAt] = useState<string | null>(null);
 
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(
     () => new Set()
@@ -169,11 +168,9 @@ export function ProjectDetailsPage({
 
   useEffect(() => {
     setName(project.name);
-    setDescDraft(project.description);
     setBriefDraft(project.brief);
-    setEditingDesc(false);
-    setEditingBrief(false);
-  }, [project.id, project.name, project.description, project.brief]);
+    setBriefSavedAt(null);
+  }, [project.id, project.name, project.brief]);
 
   const linkedTasks = useMemo(
     () => allTasks.filter((t) => t.projectId === project.id),
@@ -228,20 +225,16 @@ export function ProjectDetailsPage({
     }
   };
 
-  const saveDesc = () => {
-    setEditingDesc(false);
-    const trimmed = descDraft.trim();
-    if (trimmed !== project.description) {
-      void onUpdateProject(project.id, { description: trimmed });
-    }
-  };
-
-  const saveBrief = () => {
-    setEditingBrief(false);
+  const saveBrief = async () => {
     const trimmed = briefDraft.trim();
     if (trimmed !== project.brief) {
-      void onUpdateProject(project.id, { brief: trimmed });
+      await onUpdateProject(project.id, { brief: trimmed });
     }
+    setBriefSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  };
+
+  const appendMarkdownSnippet = (snippet: string) => {
+    setBriefDraft((prev) => (prev ? `${prev}\n${snippet}` : snippet));
   };
 
   const handleAddTag = (e: FormEvent) => {
@@ -660,58 +653,12 @@ export function ProjectDetailsPage({
             </div>
           </div>
 
-          {/* Summary Description with Top-Right Small Edit Button */}
-          <div className="relative rounded-lg border border-outline-variant/80 bg-surface-container-low/70 px-3.5 py-2.5">
-            {editingDesc ? (
-              <div className="flex flex-col gap-2">
-                <textarea
-                  rows={2}
-                  autoFocus
-                  value={descDraft}
-                  onChange={(e) => setDescDraft(e.target.value)}
-                  placeholder="Write a concise project summary..."
-                  className="w-full rounded-md border border-outline bg-surface-container px-2.5 py-1.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-                />
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDescDraft(project.description);
-                      setEditingDesc(false);
-                    }}
-                    className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={saveDesc}
-                    className="twh-btn twh-btn-primary h-7 px-2.5 text-xs"
-                  >
-                    Save Summary
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-start justify-between gap-3">
-                <p className="font-body text-body-sm text-on-surface/90 leading-relaxed">
-                  {project.description ||
-                    'No project summary yet. Click the edit button on the right to add one.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setEditingDesc(true)}
-                  title="Edit summary"
-                  aria-label="Edit summary"
-                  className="twh-btn-icon h-7 w-7 shrink-0"
-                >
-                  <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                    edit
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
+          {/* Clean Read-Only Short Summary */}
+          {project.description && (
+            <p className="font-body text-body-sm text-on-surface/90 leading-relaxed">
+              {project.description}
+            </p>
+          )}
 
           <div className="h-2 w-full rounded-full bg-surface-container-highest overflow-hidden">
             <div
@@ -730,6 +677,7 @@ export function ProjectDetailsPage({
             {(
               [
                 { id: 'overview', label: 'Overview', icon: 'dashboard' },
+                { id: 'brief', label: 'Brief', icon: 'menu_book' },
                 { id: 'tasks', label: `Tasks (${linkedTasks.length})`, icon: 'checklist' },
                 {
                   id: 'milestones',
@@ -769,7 +717,7 @@ export function ProjectDetailsPage({
 
           {activeTab === 'overview' && (
             <div className="flex flex-col gap-gutter-md">
-              {/* 1. Readable Project Brief Card with Top-Right Edit Button */}
+              {/* 1. Read-Only Project Brief Digest */}
               <section className="rounded-lg border border-outline-variant bg-surface-container p-gutter-xl flex flex-col gap-3">
                 <div className="flex items-center justify-between border-b border-outline-variant pb-2">
                   <div className="flex items-center gap-2">
@@ -783,56 +731,20 @@ export function ProjectDetailsPage({
                       Project Brief & Details
                     </h2>
                   </div>
-                  {!editingBrief && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingBrief(true)}
-                      title="Edit project brief"
-                      className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
-                    >
-                      <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                        edit
-                      </span>
-                      <span>Edit</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('brief')}
+                    className="font-label text-label-sm text-secondary hover:underline"
+                  >
+                    Open Brief →
+                  </button>
                 </div>
 
-                {editingBrief ? (
-                  <div className="flex flex-col gap-2">
-                    <textarea
-                      rows={6}
-                      autoFocus
-                      value={briefDraft}
-                      onChange={(e) => setBriefDraft(e.target.value)}
-                      placeholder="## Objectives&#10;- Write detailed project notes, architecture, and guidelines..."
-                      className="w-full rounded-lg border border-outline bg-surface-container-low p-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
-                    />
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBriefDraft(project.brief);
-                          setEditingBrief(false);
-                        }}
-                        className="twh-btn twh-btn-secondary h-8 px-3"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={saveBrief}
-                        className="twh-btn twh-btn-primary h-8 px-3"
-                      >
-                        Save Brief
-                      </button>
-                    </div>
-                  </div>
-                ) : project.brief ? (
+                {project.brief ? (
                   <BriefMarkdownView text={project.brief} />
                 ) : (
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    No detailed project brief yet. Click <strong>Edit</strong> at the top-right to document goals, specs, or notes.
+                    No project brief written yet. Open the <strong>Brief</strong> tab to write documentation in Markdown.
                   </p>
                 )}
               </section>
@@ -994,6 +906,103 @@ export function ProjectDetailsPage({
                 </section>
               </div>
             </div>
+          )}
+
+          {activeTab === 'brief' && (
+            <section className="rounded-lg border border-outline-variant bg-surface-container p-gutter-xl flex flex-col gap-gutter-md">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-gutter-sm">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => appendMarkdownSnippet('# Heading')}
+                    className="twh-btn twh-btn-secondary h-7 px-2 font-mono text-xs"
+                  >
+                    H1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => appendMarkdownSnippet('## Section')}
+                    className="twh-btn twh-btn-secondary h-7 px-2 font-mono text-xs"
+                  >
+                    H2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => appendMarkdownSnippet('- Bullet item')}
+                    className="twh-btn twh-btn-secondary h-7 px-2 font-mono text-xs"
+                  >
+                    List
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="inline-flex h-8 items-center rounded-lg border border-outline-variant bg-surface-container-low p-0.5">
+                    {(
+                      [
+                        { id: 'write', label: 'Write' },
+                        { id: 'split', label: 'Split' },
+                        { id: 'preview', label: 'Preview' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setBriefMode(m.id)}
+                        className={`h-6 rounded-md px-2.5 font-label text-label-sm transition-colors ${
+                          briefMode === m.id
+                            ? 'bg-primary text-on-primary'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {briefSavedAt && (
+                    <span className="font-mono text-[11px] text-success">
+                      Saved {briefSavedAt}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void saveBrief()}
+                    className="twh-btn twh-btn-primary h-8 px-3"
+                  >
+                    Save Brief
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className={`grid gap-gutter-md ${
+                  briefMode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {briefMode !== 'preview' && (
+                  <textarea
+                    rows={14}
+                    value={briefDraft}
+                    onChange={(e) => setBriefDraft(e.target.value)}
+                    placeholder="# Project Brief&#10;&#10;## Objectives&#10;- Write detailed specs, architecture notes, and checklists in Markdown..."
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-3 font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
+                  />
+                )}
+
+                {briefMode !== 'write' && (
+                  <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4 min-h-[260px]">
+                    {briefDraft.trim() ? (
+                      <BriefMarkdownView text={briefDraft} />
+                    ) : (
+                      <p className="font-body text-body-sm text-on-surface-variant">
+                        Live Markdown preview appears here as you write.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
           )}
 
           {activeTab === 'tasks' && (
