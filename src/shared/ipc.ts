@@ -7,6 +7,16 @@ import type {
   UpdateSubtaskInput,
   UpdateTaskInput,
 } from './tasks';
+import type {
+  CreateMilestoneInput,
+  CreateProjectInput,
+  CreateResourceInput,
+  ProjectMilestoneRecord,
+  ProjectRecord,
+  ProjectResourceRecord,
+  UpdateMilestoneInput,
+  UpdateProjectInput,
+} from './projects';
 
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
@@ -27,6 +37,20 @@ export const IPC_CHANNELS = {
   SUBTASKS_TOGGLE: 'subtasks:toggle',
   SUBTASKS_UPDATE: 'subtasks:update',
   SUBTASKS_DELETE: 'subtasks:delete',
+  PROJECTS_LIST: 'projects:list',
+  PROJECTS_GET: 'projects:get',
+  PROJECTS_CREATE: 'projects:create',
+  PROJECTS_UPDATE: 'projects:update',
+  PROJECTS_DELETE: 'projects:delete',
+  PROJECTS_PICK_IMAGE: 'projects:pick-image',
+  MILESTONES_CREATE: 'milestones:create',
+  MILESTONES_TOGGLE: 'milestones:toggle',
+  MILESTONES_UPDATE: 'milestones:update',
+  MILESTONES_DELETE: 'milestones:delete',
+  RESOURCES_CREATE: 'resources:create',
+  RESOURCES_DELETE: 'resources:delete',
+  RESOURCES_PICK_FILE: 'resources:pick-file',
+  RESOURCES_OPEN_PATH: 'resources:open-path',
 } as const;
 
 export interface AppInfo {
@@ -68,4 +92,21 @@ export interface TwhDeskApi {
   toggleSubtask: (id: string) => Promise<SubtaskRecord>;
   updateSubtask: (id: string, input: UpdateSubtaskInput) => Promise<SubtaskRecord>;
   deleteSubtask: (id: string) => Promise<boolean>;
+  listProjects: () => Promise<ProjectRecord[]>;
+  getProject: (id: string) => Promise<ProjectRecord | null>;
+  createProject: (input: CreateProjectInput) => Promise<ProjectRecord>;
+  updateProject: (id: string, input: UpdateProjectInput) => Promise<ProjectRecord>;
+  deleteProject: (id: string) => Promise<boolean>;
+  pickProjectImage: () => Promise<string | null>;
+  createMilestone: (input: CreateMilestoneInput) => Promise<ProjectMilestoneRecord>;
+  toggleMilestone: (id: string) => Promise<ProjectMilestoneRecord>;
+  updateMilestone: (
+    id: string,
+    input: UpdateMilestoneInput
+  ) => Promise<ProjectMilestoneRecord>;
+  deleteMilestone: (id: string) => Promise<boolean>;
+  createResource: (input: CreateResourceInput) => Promise<ProjectResourceRecord>;
+  deleteResource: (id: string) => Promise<boolean>;
+  pickResourceFile: () => Promise<{ title: string; pathOrUrl: string } | null>;
+  openResourcePath: (pathOrUrl: string) => Promise<void>;
 }

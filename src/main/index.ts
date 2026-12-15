@@ -1,5 +1,17 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeImage,
+  net,
+  protocol,
+  shell,
+} from 'electron';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   IPC_CHANNELS,
   type AppInfo,
@@ -8,16 +20,25 @@ import {
 import {
   createDatabaseAdapter,
   MigrationRunner,
+  ProjectRepository,
   TaskRepository,
   type DatabaseAdapter,
 } from './db';
 import { seedStarterTasksIfNeeded } from './db/seed/seed-tasks';
+import { seedStarterProjectsIfNeeded } from './db/seed/seed-projects';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
   UpdateSubtaskInput,
   UpdateTaskInput,
 } from '../shared/tasks';
+import type {
+  CreateMilestoneInput,
+  CreateProjectInput,
+  CreateResourceInput,
+  UpdateMilestoneInput,
+  UpdateProjectInput,
+} from '../shared/projects';
 import {
   resolveStorageConfig,
   type StorageConfig,
@@ -29,7 +50,19 @@ const DEV_SERVER_URL =
 let mainWindow: BrowserWindow | null = null;
 let dbAdapter: DatabaseAdapter | null = null;
 let taskRepo: TaskRepository | null = null;
+let projectRepo: ProjectRepository | null = null;
 let activeStorageConfig: StorageConfig | null = null;
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'twh-media',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+    },
+  },
+]);
 
 function isAllowedNavigation(targetUrl: string): boolean {
   if (DEV_SERVER_URL && targetUrl.startsWith(DEV_SERVER_URL)) {
@@ -204,6 +237,102 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.SUBTASKS_DELETE, (_e, id: string) =>
     requireTaskRepo().deleteSubtask(id)
   );
+
+  const requireProjectRepo = (): ProjectRepository => {
+    if (!projectRepo) {
+      throw new Error('ProjectRepository is not initialized.');
+    }
+    return projectRepo;
+  };
+
+  ipcMain.handle(IPC_CHANNELS.PROJECTS_LIST, () =>
+    requireProjectRepo().list()
+  );
+  ipcMain.handle(IPC_CHANNELS.PROJECTS_GET, (_e, id: string) =>
+    requireProjectRepo().getById(id)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.PROJECTS_CREATE,
+    (_e, input: CreateProjectInput) => requireProjectRepo().create(input)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.PROJECTS_UPDATE,
+    (_e, id: string, input: UpdateProjectInput) =>
+      requireProjectRepo().update(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.PROJECTS_DELETE, (_e, id: string) =>
+    requireProjectRepo().delete(id)
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PROJECTS_PICK_IMAGE, async () => {
+    if (!activeStorageConfig) return null;
+    const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+      title: 'Select Project Image',
+      properties: ['openFile'],
+      filters: [
+        {
+          name: 'Images',
+          extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'],
+        },
+      ],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    const srcPath = res.filePaths[0];
+    const ext = path.extname(srcPath).toLowerCase() || '.png';
+    const assetsDir = path.join(path.join(activeStorageConfig.dataRoot, 'Project Files'), 'assets');
+    await fs.mkdir(assetsDir, { recursive: true });
+    const filename = `${crypto.randomUUID()}${ext}`;
+    await fs.copyFile(srcPath, path.join(assetsDir, filename));
+    return `twh-media://assets/${filename}`;
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.MILESTONES_CREATE,
+    (_e, input: CreateMilestoneInput) => requireProjectRepo().addMilestone(input)
+  );
+  ipcMain.handle(IPC_CHANNELS.MILESTONES_TOGGLE, (_e, id: string) =>
+    requireProjectRepo().toggleMilestone(id)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.MILESTONES_UPDATE,
+    (_e, id: string, input: UpdateMilestoneInput) =>
+      requireProjectRepo().updateMilestone(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.MILESTONES_DELETE, (_e, id: string) =>
+    requireProjectRepo().deleteMilestone(id)
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.RESOURCES_CREATE,
+    (_e, input: CreateResourceInput) => requireProjectRepo().addResource(input)
+  );
+  ipcMain.handle(IPC_CHANNELS.RESOURCES_DELETE, (_e, id: string) =>
+    requireProjectRepo().deleteResource(id)
+  );
+  ipcMain.handle(IPC_CHANNELS.RESOURCES_PICK_FILE, async () => {
+    const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+      title: 'Attach Project Resource',
+      properties: ['openFile'],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    const filePath = res.filePaths[0];
+    return {
+      title: path.basename(filePath),
+      pathOrUrl: filePath,
+    };
+  });
+  ipcMain.handle(
+    IPC_CHANNELS.RESOURCES_OPEN_PATH,
+    async (_e, pathOrUrl: string) => {
+      const trimmed = pathOrUrl.trim();
+      if (!trimmed) return;
+      if (/^https?:\/\//i.test(trimmed)) {
+        await shell.openExternal(trimmed);
+      } else {
+        await shell.openPath(trimmed);
+      }
+    }
+  );
 }
 
 async function initializeDatabaseFoundation(): Promise<void> {
@@ -221,9 +350,11 @@ async function initializeDatabaseFoundation(): Promise<void> {
   const runner = new MigrationRunner(adapter);
   await runner.run();
   await seedStarterTasksIfNeeded(adapter);
+  await seedStarterProjectsIfNeeded(adapter);
 
   dbAdapter = adapter;
   taskRepo = new TaskRepository(adapter);
+  projectRepo = new ProjectRepository(adapter);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -252,6 +383,24 @@ if (!gotSingleInstanceLock) {
     }
 
     registerIpcHandlers();
+
+    protocol.handle('twh-media', (request) => {
+      if (!activeStorageConfig) {
+        return new Response('Storage unavailable', { status: 404 });
+      }
+      const url = new URL(request.url);
+      if (url.hostname !== 'assets') {
+        return new Response('Forbidden', { status: 403 });
+      }
+      const fileName = path.basename(decodeURIComponent(url.pathname));
+      const assetsDir = path.join(path.join(activeStorageConfig.dataRoot, 'Project Files'), 'assets');
+      const resolved = path.resolve(assetsDir, fileName);
+      if (!resolved.startsWith(path.resolve(assetsDir))) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      return net.fetch(pathToFileURL(resolved).toString());
+    });
+
     mainWindow = createMainWindow();
 
     app.on('activate', () => {

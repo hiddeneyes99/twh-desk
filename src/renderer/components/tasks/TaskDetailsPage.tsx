@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ProjectRecord } from '../../../shared/projects';
 import type {
   CreateTaskInput,
   RecurrenceRule,
@@ -9,7 +10,7 @@ import type {
   UpdateTaskInput,
 } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
-import { CustomDropdown } from '../common/CustomDropdown';
+import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
 import {
   PRIORITY_OPTIONS,
@@ -136,6 +137,23 @@ export function TaskDetailsPage({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [categoryTick, setCategoryTick] = useState(0);
+  const [projectsList, setProjectsList] = useState<ProjectRecord[]>([]);
+
+  useEffect(() => {
+    void window.twhDesk?.listProjects().then(setProjectsList).catch(() => {});
+  }, []);
+
+  const projectOptions = useMemo<DropdownOption<string>[]>(
+    () => [
+      { value: '', label: 'None', icon: 'folder_off' },
+      ...projectsList.map((p) => ({
+        value: p.id,
+        label: p.name,
+        icon: p.iconType === 'icon' ? p.iconValue : 'folder_special',
+      })),
+    ],
+    [projectsList]
+  );
   const [activity, setActivity] = useState<ActivityEntry[]>(() =>
     buildInitialActivity(task)
   );
@@ -812,12 +830,26 @@ export function TaskDetailsPage({
                 </div>
               </div>
               <div className="rounded-md border border-outline-variant bg-surface-container-low p-3">
-                <div className="font-label text-label-sm text-on-surface-variant">
+                <div className="font-label text-label-sm text-on-surface-variant mb-1">
                   Linked Project
                 </div>
-                <div className="mt-1 font-mono text-mono-sm text-on-surface-variant">
-                  {task.projectId ?? 'None (Phase 4)'}
-                </div>
+                <CustomDropdown
+                  value={task.projectId ?? ''}
+                  options={projectOptions}
+                  fullWidth
+                  ariaLabel="Linked Project"
+                  onChange={(nextPid) => {
+                    const matched = projectsList.find((p) => p.id === nextPid);
+                    void commitUpdate(
+                      { projectId: nextPid || null },
+                      matched
+                        ? `Linked to project "${matched.name}"`
+                        : 'Unlinked from project',
+                      'folder_special',
+                      'text-secondary'
+                    );
+                  }}
+                />
               </div>
             </div>
           </section>

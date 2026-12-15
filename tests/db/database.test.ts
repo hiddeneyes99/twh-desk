@@ -95,11 +95,11 @@ describe('Database Foundation (SQLite Off-Thread Adapter & Migrations)', () => {
     const firstRun = await runner.run();
     const secondRun = await runner.run();
 
-    expect(firstRun).toEqual([1, 2, 3]);
+    expect(firstRun).toEqual([1, 2, 3, 4]);
     expect(secondRun).toEqual([]);
 
     const health = await adapter.healthCheck();
-    expect(health.schemaVersion).toBe(3);
+    expect(health.schemaVersion).toBe(4);
   });
 
   it('supports basic CRUD via MetadataRepository', async () => {

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { ProjectRecord } from '../../../shared/projects';
 import type {
   CreateTaskInput,
   RecurrenceRule,
   TaskPriority,
   TaskStatus,
 } from '../../../shared/tasks';
-import { CustomDropdown } from '../common/CustomDropdown';
+import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
 import {
   PRIORITY_OPTIONS,
@@ -22,7 +23,9 @@ interface TaskCreateModalProps {
   open: boolean;
   defaultStatus?: TaskStatus;
   defaultScheduledDate?: string | null;
+  defaultProjectId?: string | null;
   availableCategories?: readonly string[];
+  availableProjects?: readonly ProjectRecord[];
   onClose: () => void;
   onCreate: (input: CreateTaskInput) => Promise<void>;
 }
@@ -31,7 +34,9 @@ export function TaskCreateModal({
   open,
   defaultStatus = 'todo',
   defaultScheduledDate = null,
+  defaultProjectId = null,
   availableCategories = [],
+  availableProjects,
   onClose,
   onCreate,
 }: TaskCreateModalProps) {
@@ -47,7 +52,21 @@ export function TaskCreateModal({
   const [dueDate, setDueDate] = useState('');
   const [estDurationText, setEstDurationText] = useState('1h 00m');
   const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule>('none');
+  const [projectId, setProjectId] = useState<string>(defaultProjectId ?? '');
+  const [fetchedProjects, setFetchedProjects] = useState<ProjectRecord[]>([]);
   const [categoryTick, setCategoryTick] = useState(0);
+
+  const projectOptions = useMemo<DropdownOption<string>[]>(() => {
+    const source = availableProjects ?? fetchedProjects;
+    return [
+      { value: '', label: 'No Project', icon: 'folder_off' },
+      ...source.map((p) => ({
+        value: p.id,
+        label: p.name,
+        icon: p.iconType === 'icon' ? p.iconValue : 'folder_special',
+      })),
+    ];
+  }, [availableProjects, fetchedProjects]);
 
   const categoryOptions = useMemo(() => {
     void categoryTick;
@@ -60,12 +79,16 @@ export function TaskCreateModal({
   useEffect(() => {
     if (!open) return;
     setStatus(defaultStatus);
+    setProjectId(defaultProjectId ?? '');
     setScheduledDate(defaultScheduledDate ?? getTodayIso());
     if (defaultScheduledDate && !dueDate) {
       setDueDate(defaultScheduledDate);
     }
+    if (!availableProjects) {
+      void window.twhDesk?.listProjects().then(setFetchedProjects).catch(() => {});
+    }
     setError(null);
-  }, [open, defaultStatus, defaultScheduledDate]);
+  }, [open, defaultStatus, defaultScheduledDate, defaultProjectId, availableProjects]);
 
   useEffect(() => {
     if (!open) return;
@@ -115,6 +138,7 @@ export function TaskCreateModal({
         dueDate: dueDate || null,
         estimatedMinutes: parsedEstimate,
         recurrenceRule,
+        projectId: projectId || null,
         tags,
       });
 
@@ -319,18 +343,33 @@ export function TaskCreateModal({
             </label>
           </div>
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">
-              Tags (comma separated)
-            </span>
-            <input
-              type="text"
-              value={tagsText}
-              onChange={(e) => setTagsText(e.target.value)}
-              placeholder="desktop, release"
-              className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-          </label>
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <div className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Linked Project
+              </span>
+              <CustomDropdown
+                value={projectId}
+                options={projectOptions}
+                fullWidth
+                ariaLabel="Linked Project"
+                onChange={setProjectId}
+              />
+            </div>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Tags (comma separated)
+              </span>
+              <input
+                type="text"
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                placeholder="desktop, release"
+                className="h-9 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </label>
+          </div>
 
           <footer className="flex items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md">
             <button

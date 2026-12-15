@@ -9,6 +9,16 @@ import type {
   UpdateSubtaskInput,
   UpdateTaskInput,
 } from '../shared/tasks';
+import type {
+  CreateMilestoneInput,
+  CreateProjectInput,
+  CreateResourceInput,
+  ProjectMilestoneRecord,
+  ProjectRecord,
+  ProjectResourceRecord,
+  UpdateMilestoneInput,
+  UpdateProjectInput,
+} from '../shared/projects';
 
 // Keep channel literals inline because sandboxed preloads cannot require local modules.
 const api: TwhDeskApi = {
@@ -54,6 +64,43 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('subtasks:update', id, input),
   deleteSubtask: (id: string): Promise<boolean> =>
     ipcRenderer.invoke('subtasks:delete', id),
+  listProjects: (): Promise<ProjectRecord[]> =>
+    ipcRenderer.invoke('projects:list'),
+  getProject: (id: string): Promise<ProjectRecord | null> =>
+    ipcRenderer.invoke('projects:get', id),
+  createProject: (input: CreateProjectInput): Promise<ProjectRecord> =>
+    ipcRenderer.invoke('projects:create', input),
+  updateProject: (
+    id: string,
+    input: UpdateProjectInput
+  ): Promise<ProjectRecord> => ipcRenderer.invoke('projects:update', id, input),
+  deleteProject: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('projects:delete', id),
+  pickProjectImage: (): Promise<string | null> =>
+    ipcRenderer.invoke('projects:pick-image'),
+  createMilestone: (
+    input: CreateMilestoneInput
+  ): Promise<ProjectMilestoneRecord> =>
+    ipcRenderer.invoke('milestones:create', input),
+  toggleMilestone: (id: string): Promise<ProjectMilestoneRecord> =>
+    ipcRenderer.invoke('milestones:toggle', id),
+  updateMilestone: (
+    id: string,
+    input: UpdateMilestoneInput
+  ): Promise<ProjectMilestoneRecord> =>
+    ipcRenderer.invoke('milestones:update', id, input),
+  deleteMilestone: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('milestones:delete', id),
+  createResource: (
+    input: CreateResourceInput
+  ): Promise<ProjectResourceRecord> =>
+    ipcRenderer.invoke('resources:create', input),
+  deleteResource: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('resources:delete', id),
+  pickResourceFile: (): Promise<{ title: string; pathOrUrl: string } | null> =>
+    ipcRenderer.invoke('resources:pick-file'),
+  openResourcePath: (pathOrUrl: string): Promise<void> =>
+    ipcRenderer.invoke('resources:open-path', pathOrUrl),
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

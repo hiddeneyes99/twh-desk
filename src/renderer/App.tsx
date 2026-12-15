@@ -8,6 +8,7 @@ import { APP_ROUTES, getRouteById, type AppRouteId } from './navigation/routes';
 interface NavEntry {
   route: AppRouteId;
   taskId: string | null;
+  projectId: string | null;
 }
 
 interface NavHistoryState {
@@ -17,6 +18,11 @@ interface NavHistoryState {
 
 const TasksPage = lazy(() =>
   import('./components/tasks/TasksPage').then((m) => ({ default: m.TasksPage }))
+);
+const ProjectsPage = lazy(() =>
+  import('./components/projects/ProjectsPage').then((m) => ({
+    default: m.ProjectsPage,
+  }))
 );
 
 function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
@@ -55,24 +61,37 @@ function triggerThemeChoreography(x: number, y: number, nextLight: boolean): voi
 
 export function App() {
   const [navHistory, setNavHistory] = useState<NavHistoryState>({
-    stack: [{ route: 'dashboard', taskId: null }],
+    stack: [{ route: 'dashboard', taskId: null, projectId: null }],
     index: 0,
   });
   const lastNavCommandAtRef = useRef(0);
   const currentNav = navHistory.stack[navHistory.index] ?? {
     route: 'dashboard' as AppRouteId,
     taskId: null,
+    projectId: null,
   };
   const activeRoute = currentNav.route;
 
   const navigateTo = useCallback(
-    (route: AppRouteId, taskId: string | null = null) => {
+    (
+      route: AppRouteId,
+      taskId: string | null = null,
+      projectId: string | null = null
+    ) => {
       setNavHistory((prev) => {
         const curr = prev.stack[prev.index];
-        if (curr && curr.route === route && curr.taskId === taskId) {
+        if (
+          curr &&
+          curr.route === route &&
+          curr.taskId === taskId &&
+          curr.projectId === projectId
+        ) {
           return prev;
         }
-        const nextStack = [...prev.stack.slice(0, prev.index + 1), { route, taskId }];
+        const nextStack = [
+          ...prev.stack.slice(0, prev.index + 1),
+          { route, taskId, projectId },
+        ];
         return { stack: nextStack, index: nextStack.length - 1 };
       });
     },
@@ -81,14 +100,21 @@ export function App() {
 
   const handleSelectRoute = useCallback(
     (route: AppRouteId) => {
-      navigateTo(route, null);
+      navigateTo(route, null, null);
     },
     [navigateTo]
   );
 
   const handleSelectTaskId = useCallback(
     (taskId: string | null) => {
-      navigateTo('tasks', taskId);
+      navigateTo('tasks', taskId, null);
+    },
+    [navigateTo]
+  );
+
+  const handleSelectProjectId = useCallback(
+    (projectId: string | null) => {
+      navigateTo('projects', null, projectId);
     },
     [navigateTo]
   );
@@ -295,6 +321,21 @@ export function App() {
             searchQuery={searchQuery}
             selectedTaskId={currentNav.taskId}
             onSelectTaskId={handleSelectTaskId}
+          />
+        </Suspense>
+      ) : activeRoute === 'projects' ? (
+        <Suspense
+          fallback={
+            <div className="col-span-12 rounded-lg border border-outline-variant bg-surface-container p-gutter-xl font-body text-body-md text-on-surface-variant">
+              Loading Projects...
+            </div>
+          }
+        >
+          <ProjectsPage
+            searchQuery={searchQuery}
+            selectedProjectId={currentNav.projectId}
+            onSelectProjectId={handleSelectProjectId}
+            onOpenTask={(tid) => navigateTo('tasks', tid, null)}
           />
         </Suspense>
       ) : (
