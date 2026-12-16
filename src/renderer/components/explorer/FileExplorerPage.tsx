@@ -645,7 +645,10 @@ export function FileExplorerPage({
       id="page-file-explorer"
       className="col-span-12 flex-1 flex flex-col gap-4 animate-page-enter"
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) {
+        const hasFiles =
+          Array.from(e.dataTransfer.types).includes('Files') ||
+          e.dataTransfer.files.length > 0;
+        if (hasFiles) {
           e.preventDefault();
           e.stopPropagation();
           e.dataTransfer.dropEffect = 'copy';
@@ -667,15 +670,18 @@ export function FileExplorerPage({
         const files = Array.from(e.dataTransfer.files);
         const paths = files
           .map((f) => {
-            const viaBridge = window.twhDesk?.getPathForDroppedFile(f);
+            const viaBridge = window.twhDesk?.getPathForDroppedFile?.(f);
             if (viaBridge) return viaBridge;
             return (f as File & { path?: string }).path ?? '';
           })
           .filter((p): p is string => Boolean(p));
         if (paths.length > 0) {
           void handleImportFiles(e.shiftKey ? 'copy' : 'link', paths);
-        } else {
-          pushToast('Could not read dropped file path from Windows.', 'error');
+        } else if (files.length > 0) {
+          pushToast(
+            'Restart TWH Desk once to activate file-drop path bridge, or use "Link Video / File".',
+            'error'
+          );
         }
       }}
     >
