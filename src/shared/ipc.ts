@@ -1,4 +1,9 @@
 import type {
+  CalendarEventRecord,
+  CreateCalendarEventInput,
+  UpdateCalendarEventInput,
+} from './calendar';
+import type {
   CompleteTaskResult,
   CreateSubtaskInput,
   CreateTaskInput,
@@ -104,6 +109,10 @@ export const IPC_CHANNELS = {
   EXPLORER_REVEAL_FILE: 'explorer:reveal-file',
   EXPLORER_READ_TEXT: 'explorer:read-text',
   EXPLORER_WRITE_TEXT: 'explorer:write-text',
+  CALENDAR_LIST: 'calendar:list',
+  CALENDAR_CREATE: 'calendar:create',
+  CALENDAR_UPDATE: 'calendar:update',
+  CALENDAR_DELETE: 'calendar:delete',
 } as const;
 
 export interface AppInfo {
@@ -222,4 +231,13 @@ export interface TwhDeskApi {
   readWorkspaceTextPreview: (filePath: string) => Promise<string>;
   writeWorkspaceTextFile: (filePath: string, content: string) => Promise<void>;
   getPathForDroppedFile: (file: File) => string;
+  listCalendarEvents: () => Promise<CalendarEventRecord[]>;
+  createCalendarEvent: (
+    input: CreateCalendarEventInput
+  ) => Promise<CalendarEventRecord>;
+  updateCalendarEvent: (
+    id: string,
+    input: UpdateCalendarEventInput
+  ) => Promise<CalendarEventRecord>;
+  deleteCalendarEvent: (id: string) => Promise<boolean>;
 }

@@ -36,6 +36,11 @@ const FileExplorerPage = lazy(() =>
     default: m.FileExplorerPage,
   }))
 );
+const CalendarPage = lazy(() =>
+  import('./components/calendar/CalendarPage').then((m) => ({
+    default: m.CalendarPage,
+  }))
+);
 
 function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
   const wave = document.createElement('div');
@@ -411,6 +416,20 @@ export function App() {
             onOpenProject={(pid) => navigateTo('projects', null, pid, null)}
             onOpenTask={(tid) => navigateTo('tasks', tid, null, null)}
             onOpenNote={(nid) => navigateTo('notes', null, null, nid)}
+          />
+        </Suspense>
+      ) : activeRoute === 'calendar' ? (
+        <Suspense
+          fallback={
+            <div className="col-span-12 rounded-lg border border-outline-variant bg-surface-container p-gutter-xl font-body text-body-md text-on-surface-variant">
+              Loading Calendar...
+            </div>
+          }
+        >
+          <CalendarPage
+            searchQuery={searchQuery}
+            onOpenTask={(tid) => navigateTo('tasks', tid, null, null)}
+            onOpenProject={(pid) => navigateTo('projects', null, pid, null)}
           />
         </Suspense>
       ) : (

@@ -34,6 +34,11 @@ import type {
   UpdateNoteInput,
 } from '../shared/notes';
 import type {
+  CalendarEventRecord,
+  CreateCalendarEventInput,
+  UpdateCalendarEventInput,
+} from '../shared/calendar';
+import type {
   CreateWorkspaceFolderInput,
   CreateWorkspaceTextFileInput,
   ExplorerSnapshot,
@@ -220,6 +225,18 @@ const api: TwhDeskApi = {
       return '';
     }
   },
+  listCalendarEvents: (): Promise<CalendarEventRecord[]> =>
+    ipcRenderer.invoke('calendar:list'),
+  createCalendarEvent: (
+    input: CreateCalendarEventInput
+  ): Promise<CalendarEventRecord> => ipcRenderer.invoke('calendar:create', input),
+  updateCalendarEvent: (
+    id: string,
+    input: UpdateCalendarEventInput
+  ): Promise<CalendarEventRecord> =>
+    ipcRenderer.invoke('calendar:update', id, input),
+  deleteCalendarEvent: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('calendar:delete', id),
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

@@ -80,7 +80,7 @@ Development follows **incremental, one-task-at-a-time vertical slices** *(Approv
 
 ---
 
-## Phase 7 — Calendar
+## Phase 7 — Calendar *(COMPLETE)*
 - **Dependencies:** Phases 3, 4.
 - **Deliverables:**
   - Month, Week, Day, and Agenda views.

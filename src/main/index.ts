@@ -18,6 +18,7 @@ import {
   type DatabaseHealthSummary,
 } from '../shared/ipc';
 import {
+  CalendarRepository,
   createDatabaseAdapter,
   ExplorerRepository,
   MigrationRunner,
@@ -32,6 +33,11 @@ import { seedStarterNotesIfNeeded } from './db/seed/seed-notes';
 import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
 import { ensureNotesSchema } from './db/migrations/ensure-notes-schema';
 import { ensureExplorerSchema } from './db/migrations/ensure-explorer-schema';
+import { ensureCalendarSchema } from './db/migrations/ensure-calendar-schema';
+import type {
+  CreateCalendarEventInput,
+  UpdateCalendarEventInput,
+} from '../shared/calendar';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
@@ -77,6 +83,7 @@ let taskRepo: TaskRepository | null = null;
 let projectRepo: ProjectRepository | null = null;
 let noteRepo: NoteRepository | null = null;
 let explorerRepo: ExplorerRepository | null = null;
+let calendarRepo: CalendarRepository | null = null;
 let activeStorageConfig: StorageConfig | null = null;
 
 protocol.registerSchemesAsPrivileged([
@@ -732,6 +739,30 @@ function registerIpcHandlers(): void {
       await fs.writeFile(filePath, content, 'utf8');
     }
   );
+
+  const requireCalendarRepo = (): CalendarRepository => {
+    if (!calendarRepo) {
+      throw new Error('CalendarRepository is not initialized.');
+    }
+    return calendarRepo;
+  };
+
+  ipcMain.handle(IPC_CHANNELS.CALENDAR_LIST, () =>
+    requireCalendarRepo().listEvents()
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.CALENDAR_CREATE,
+    (_e, input: CreateCalendarEventInput) =>
+      requireCalendarRepo().createEvent(input)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.CALENDAR_UPDATE,
+    (_e, id: string, input: UpdateCalendarEventInput) =>
+      requireCalendarRepo().updateEvent(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.CALENDAR_DELETE, (_e, id: string) =>
+    requireCalendarRepo().deleteEvent(id)
+  );
 }
 
 async function initializeDatabaseFoundation(): Promise<void> {
@@ -751,6 +782,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
   await ensureProjectsSchema(adapter);
   await ensureNotesSchema(adapter);
   await ensureExplorerSchema(adapter);
+  await ensureCalendarSchema(adapter);
   await seedStarterTasksIfNeeded(adapter);
   await seedStarterProjectsIfNeeded(adapter);
   await seedStarterNotesIfNeeded(adapter);
@@ -760,6 +792,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
   projectRepo = new ProjectRepository(adapter);
   noteRepo = new NoteRepository(adapter);
   explorerRepo = new ExplorerRepository(adapter);
+  calendarRepo = new CalendarRepository(adapter);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
