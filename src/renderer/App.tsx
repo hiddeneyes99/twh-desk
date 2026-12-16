@@ -47,6 +47,11 @@ const SettingsPage = lazy(() =>
     default: m.SettingsPage,
   }))
 );
+const DesktopWidgetsPage = lazy(() =>
+  import('./components/widgets/DesktopWidgetsPage').then((m) => ({
+    default: m.DesktopWidgetsPage,
+  }))
+);
 
 function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
   const wave = document.createElement('div');
@@ -517,6 +522,18 @@ export function App() {
             onNavigateNotes={() => handleSelectRoute('notes')}
           />
         </Suspense>
+      ) : activeRoute === 'widgets' ? (
+        <Suspense
+          fallback={
+            <div className="col-span-12 rounded-lg border border-outline-variant bg-surface-container p-gutter-xl font-body text-body-md text-on-surface-variant">
+              Loading Desktop Widgets...
+            </div>
+          }
+        >
+          <DesktopWidgetsPage
+            onNavigateIntegrations={() => handleSelectRoute('settings')}
+          />
+        </Suspense>
       ) : activeRoute === 'settings' ? (
         <Suspense
           fallback={
@@ -528,6 +545,7 @@ export function App() {
           <SettingsPage
             appInfo={appInfo}
             dbHealth={dbHealth}
+            onOpenWidgets={() => handleSelectRoute('widgets')}
           />
         </Suspense>
       ) : (

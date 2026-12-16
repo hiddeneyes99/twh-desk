@@ -19,11 +19,11 @@ import {
   SliderControl,
   ToggleSwitch,
 } from './SettingsPrimitives';
-import { SettingsWidgetsPanel } from './SettingsWidgetsPanel';
 
 interface SettingsPageProps {
   appInfo: AppInfo | null;
   dbHealth: DatabaseHealthSummary | null;
+  onOpenWidgets?: () => void;
 }
 
 interface CategoryMeta {
@@ -44,7 +44,6 @@ const CATEGORIES: CategoryMeta[] = [
   { id: 'notes', label: 'Notes & Files', icon: 'description', desc: 'Editor, Explorer & attachments', keywords: 'notes template autosave export markdown html pdf monospace wordcount explorer sort preview folder trash storage drag drop' },
   { id: 'calendar', label: 'Calendar', icon: 'calendar_today', desc: 'Work hours, week start & clock', keywords: 'calendar month week day agenda sunday monday timezone working days hours duration completed milestones color 3d analog clock' },
   { id: 'notifications', label: 'Notifications', icon: 'notifications', desc: 'Reminders, sounds & quiet hours', keywords: 'notifications toast deadlines events milestones timing sound quiet hours test history' },
-  { id: 'widgets', label: 'Desktop Widgets', icon: 'widgets', desc: 'Windows 11 desktop overlays', badge: '26', keywords: 'widgets desktop overlay clock focus timer gallery presets layout' },
   { id: 'storage', label: 'Data & Storage', icon: 'database', desc: 'SQLite vault, backups & cache', keywords: 'sqlite database backup restore integrity cache attachments export import folder storage path' },
   { id: 'privacy', label: 'Privacy & Security', icon: 'shield_lock', desc: 'App lock, PIN & privacy', keywords: 'privacy offline pin lock inactivity sensitive telemetry crash activity' },
   { id: 'integrations', label: 'Integrations', icon: 'hub', desc: 'Local sync & connected apps', keywords: 'windows explorer shell github youtube google calendar notion integrations' },
@@ -58,7 +57,11 @@ const ACCENT_MAP: Record<string, string> = {
   green: '#34D399',
 };
 
-export function SettingsPage({ appInfo, dbHealth }: SettingsPageProps) {
+export function SettingsPage({
+  appInfo,
+  dbHealth,
+  onOpenWidgets,
+}: SettingsPageProps) {
   const {
     settings,
     loading,
@@ -1051,7 +1054,7 @@ export function SettingsPage({ appInfo, dbHealth }: SettingsPageProps) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveCategory('widgets')}
+                  onClick={() => onOpenWidgets?.()}
                   className="twh-btn twh-btn-secondary shrink-0"
                 >
                   Open Desktop Widgets
@@ -2593,33 +2596,6 @@ export function SettingsPage({ appInfo, dbHealth }: SettingsPageProps) {
                 )}
               </SettingGroup>
             </>
-          ) : activeCategory === 'widgets' ? (
-            <SettingsWidgetsPanel
-              settings={settings}
-              updateSettings={updateSettings}
-              onPushToast={pushToast}
-              onNavigateIntegrations={() => setActiveCategory('integrations')}
-              onConfirmResetLayout={(layoutName) =>
-                setConfirmState({
-                  open: true,
-                  title: 'Reset Desktop Layout',
-                  message: `Remove all widgets from "${layoutName}"?`,
-                  onConfirm: () => {
-                    updateSettings((prev) => ({
-                      ...prev,
-                      widgets: {
-                        ...prev.widgets,
-                        savedLayouts: {
-                          ...prev.widgets.savedLayouts,
-                          [layoutName]: [],
-                        },
-                      },
-                    }));
-                    pushToast('Desktop layout cleared', 'info');
-                  },
-                })
-              }
-            />
           ) : activeCategory === 'storage' ? (
             <>
               <SettingGroup
