@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo, DatabaseHealthSummary } from '../shared/ipc';
+import type { ExplorerLocation } from '../shared/explorer';
 import { AppShell } from './components/layout/AppShell';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { ModulePlaceholder } from './components/layout/ModulePlaceholder';
@@ -10,6 +11,8 @@ interface NavEntry {
   taskId: string | null;
   projectId: string | null;
   noteId: string | null;
+  explorerLocation?: ExplorerLocation;
+  explorerPreviewKey?: string | null;
 }
 
 interface NavHistoryState {
@@ -87,8 +90,13 @@ export function App() {
       route: AppRouteId,
       taskId: string | null = null,
       projectId: string | null = null,
-      noteId: string | null = null
+      noteId: string | null = null,
+      explorerLocation?: ExplorerLocation,
+      explorerPreviewKey: string | null = null
     ) => {
+      const nextExplorerLoc =
+        route === 'explorer' ? explorerLocation ?? { kind: 'root' } : undefined;
+      const nextPreviewKey = route === 'explorer' ? explorerPreviewKey : null;
       setNavHistory((prev) => {
         const curr = prev.stack[prev.index];
         if (
@@ -96,13 +104,23 @@ export function App() {
           curr.route === route &&
           curr.taskId === taskId &&
           curr.projectId === projectId &&
-          curr.noteId === noteId
+          curr.noteId === noteId &&
+          JSON.stringify(curr.explorerLocation ?? null) ===
+            JSON.stringify(nextExplorerLoc ?? null) &&
+          (curr.explorerPreviewKey ?? null) === nextPreviewKey
         ) {
           return prev;
         }
         const nextStack = [
           ...prev.stack.slice(0, prev.index + 1),
-          { route, taskId, projectId, noteId },
+          {
+            route,
+            taskId,
+            projectId,
+            noteId,
+            explorerLocation: nextExplorerLoc,
+            explorerPreviewKey: nextPreviewKey,
+          },
         ];
         return { stack: nextStack, index: nextStack.length - 1 };
       });
@@ -381,6 +399,15 @@ export function App() {
         >
           <FileExplorerPage
             searchQuery={searchQuery}
+            location={currentNav.explorerLocation ?? { kind: 'root' }}
+            previewKey={currentNav.explorerPreviewKey ?? null}
+            canGoBack={navHistory.index > 0}
+            canGoForward={navHistory.index < navHistory.stack.length - 1}
+            onNavigateExplorer={(loc, pKey = null) =>
+              navigateTo('explorer', null, null, null, loc, pKey)
+            }
+            onGoBack={() => handleNavDirection('back')}
+            onGoForward={() => handleNavDirection('forward')}
             onOpenProject={(pid) => navigateTo('projects', null, pid, null)}
             onOpenTask={(tid) => navigateTo('tasks', tid, null, null)}
             onOpenNote={(nid) => navigateTo('notes', null, null, nid)}

@@ -1,5 +1,12 @@
 export type ExplorerStorageMode = 'copied' | 'linked';
 
+export type ExplorerLocation =
+  | { kind: 'root' }
+  | { kind: 'projects-root' }
+  | { kind: 'project'; projectId: string }
+  | { kind: 'task'; taskId: string; projectId: string | null }
+  | { kind: 'folder'; folderId: string };
+
 export interface WorkspaceFolderRecord {
   id: string;
   parentId: string | null;

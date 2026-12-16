@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type {
+  ExplorerLocation,
   ExplorerSnapshot,
   WorkspaceFileRecord,
   WorkspaceFolderRecord,
@@ -20,17 +21,20 @@ import {
 
 interface FileExplorerPageProps {
   searchQuery: string;
+  location: ExplorerLocation;
+  previewKey: string | null;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onNavigateExplorer: (
+    loc: ExplorerLocation,
+    previewKey?: string | null
+  ) => void;
+  onGoBack: () => void;
+  onGoForward: () => void;
   onOpenProject: (projectId: string) => void;
   onOpenTask: (taskId: string) => void;
   onOpenNote: (noteId: string) => void;
 }
-
-type ExplorerLocation =
-  | { kind: 'root' }
-  | { kind: 'projects-root' }
-  | { kind: 'project'; projectId: string }
-  | { kind: 'task'; taskId: string; projectId: string | null }
-  | { kind: 'folder'; folderId: string };
 
 type ExplorerViewMode = 'grid' | 'list' | 'details';
 
@@ -71,6 +75,13 @@ function formatDateShort(iso: string): string {
 
 export function FileExplorerPage({
   searchQuery,
+  location,
+  previewKey,
+  canGoBack,
+  canGoForward,
+  onNavigateExplorer,
+  onGoBack,
+  onGoForward,
   onOpenProject,
   onOpenTask,
   onOpenNote,
@@ -85,16 +96,9 @@ export function FileExplorerPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [history, setHistory] = useState<ExplorerLocation[]>([{ kind: 'root' }]);
-  const [histIdx, setHistIdx] = useState(0);
-  const location = history[histIdx] ?? { kind: 'root' };
-
   const [viewMode, setViewMode] = useState<ExplorerViewMode>('grid');
   const [localSearch, setLocalSearch] = useState('');
-  const [previewOpen, setPreviewOpen] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [selectedEntry, setSelectedEntry] =
-    useState<SelectedExplorerEntry | null>(null);
 
   // Modals & Menus
   const [newFolderOpen, setNewFolderOpen] = useState(false);
@@ -185,30 +189,20 @@ export function FileExplorerPage({
     };
   }, []);
 
-  const navigateTo = useCallback((nextLoc: ExplorerLocation) => {
-    setSelectedKey(null);
-    setSelectedEntry(null);
-    setHistory((prev) => {
-      const sliced = prev.slice(0, histIdx + 1);
-      return [...sliced, nextLoc];
-    });
-    setHistIdx((i) => i + 1);
-  }, [histIdx]);
+  const navigateTo = useCallback(
+    (nextLoc: ExplorerLocation, nextPreviewKey: string | null = null) => {
+      setSelectedKey(null);
+      onNavigateExplorer(nextLoc, nextPreviewKey);
+    },
+    [onNavigateExplorer]
+  );
 
   const goBack = () => {
-    if (histIdx > 0) {
-      setHistIdx((i) => i - 1);
-      setSelectedKey(null);
-      setSelectedEntry(null);
-    }
+    onGoBack();
   };
 
   const goForward = () => {
-    if (histIdx < history.length - 1) {
-      setHistIdx((i) => i + 1);
-      setSelectedKey(null);
-      setSelectedEntry(null);
-    }
+    onGoForward();
   };
 
   const goUp = () => {
@@ -329,19 +323,6 @@ export function FileExplorerPage({
             }
           : t
       )
-    );
-    setSelectedEntry((prev) =>
-      prev?.kind === 'task' && prev.task.id === updated.taskId
-        ? {
-            kind: 'task',
-            task: {
-              ...prev.task,
-              subtasks: prev.task.subtasks.map((s) =>
-                s.id === subtaskId ? updated : s
-              ),
-            },
-          }
-        : prev
     );
   };
 
@@ -575,19 +556,6 @@ export function FileExplorerPage({
 
   const handleSelectRow = (row: UnifiedRow) => {
     setSelectedKey(row.key);
-    if (row.kind === 'projects-root') {
-      setSelectedEntry({ kind: 'projects-root', projectCount: projects.length });
-    } else if (row.kind === 'project' && row.project) {
-      setSelectedEntry({ kind: 'project', project: row.project });
-    } else if (row.kind === 'folder' && row.folder) {
-      setSelectedEntry({ kind: 'folder', folder: row.folder });
-    } else if (row.kind === 'task' && row.task) {
-      setSelectedEntry({ kind: 'task', task: row.task });
-    } else if (row.kind === 'note' && row.note) {
-      setSelectedEntry({ kind: 'note', note: row.note });
-    } else if (row.kind === 'file' && row.file) {
-      setSelectedEntry({ kind: 'file', file: row.file });
-    }
   };
 
   const handleOpenRow = (row: UnifiedRow) => {
@@ -597,16 +565,32 @@ export function FileExplorerPage({
       navigateTo({ kind: 'project', projectId: row.project.id });
     } else if (row.kind === 'folder' && row.folder) {
       navigateTo({ kind: 'folder', folderId: row.folder.id });
-    } else if (row.kind === 'task' && row.task) {
-      onOpenTask(row.task.id);
     } else if (row.kind === 'subtask' && row.subtask) {
       void handleToggleSubtask(row.subtask.id);
-    } else if (row.kind === 'note' && row.note) {
-      onOpenNote(row.note.id);
-    } else if (row.kind === 'file' && row.file) {
-      void window.twhDesk?.openResourcePath(row.file.filePath);
+    } else if (row.kind === 'task' || row.kind === 'note' || row.kind === 'file') {
+      navigateTo(location, row.key);
     }
   };
+
+  const activePreviewEntry = useMemo<SelectedExplorerEntry | null>(() => {
+    if (!previewKey) return null;
+    if (previewKey.startsWith('file-')) {
+      const fid = previewKey.slice(5);
+      const f = snapshot.files.find((x) => x.id === fid);
+      return f ? { kind: 'file', file: f } : null;
+    }
+    if (previewKey.startsWith('note-')) {
+      const nid = previewKey.slice(5);
+      const n = notes.find((x) => x.id === nid);
+      return n ? { kind: 'note', note: n } : null;
+    }
+    if (previewKey.startsWith('task-')) {
+      const tid = previewKey.slice(5);
+      const t = tasks.find((x) => x.id === tid);
+      return t ? { kind: 'task', task: t } : null;
+    }
+    return null;
+  }, [previewKey, snapshot.files, notes, tasks]);
 
   const folderMoveOptions: DropdownOption<string>[] = [
     { value: '', label: 'Root (No Folder)', icon: 'home' },
@@ -723,7 +707,7 @@ export function FileExplorerPage({
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <button
             type="button"
-            disabled={histIdx <= 0}
+            disabled={!canGoBack}
             onClick={goBack}
             title="Back"
             className="twh-btn-icon h-8 w-8 disabled:opacity-40"
@@ -732,7 +716,7 @@ export function FileExplorerPage({
           </button>
           <button
             type="button"
-            disabled={histIdx >= history.length - 1}
+            disabled={!canGoForward}
             onClick={goForward}
             title="Forward"
             className="twh-btn-icon h-8 w-8 disabled:opacity-40"
@@ -743,8 +727,14 @@ export function FileExplorerPage({
           </button>
           <button
             type="button"
-            disabled={location.kind === 'root'}
-            onClick={goUp}
+            disabled={location.kind === 'root' && !activePreviewEntry}
+            onClick={() => {
+              if (activePreviewEntry) {
+                navigateTo(location, null);
+              } else {
+                goUp();
+              }
+            }}
             title="Up one level"
             className="twh-btn-icon h-8 w-8 disabled:opacity-40"
           >
@@ -824,19 +814,6 @@ export function FileExplorerPage({
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setPreviewOpen((v) => !v)}
-            className={`twh-btn h-9 px-3 ${
-              previewOpen ? 'twh-btn-primary' : 'twh-btn-secondary'
-            }`}
-          >
-            <span className="material-symbols-outlined text-base">
-              vertical_split
-            </span>
-            <span>Preview</span>
-          </button>
         </div>
       </section>
 
@@ -945,9 +922,7 @@ export function FileExplorerPage({
                           : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
                       }`}
                     >
-                      <span className="material-symbols-outlined text-base text-secondary">
-                        folder
-                      </span>
+                      <ExplorerItemIcon kind="folder" size="sm" />
                       <span className="truncate">{f.name}</span>
                     </button>
                   );
@@ -956,9 +931,27 @@ export function FileExplorerPage({
           )}
         </aside>
 
-        {/* Center Content Area */}
+        {/* Full-Page Center Content Area (or Full-Page Preview) */}
+        {activePreviewEntry ? (
+          <ExplorerPreviewPane
+            selected={activePreviewEntry}
+            onBack={goBack}
+            onOpenTaskDetails={onOpenTask}
+            onBrowseTaskSubtasks={(tid) =>
+              navigateTo({
+                kind: 'task',
+                taskId: tid,
+                projectId:
+                  location.kind === 'project' ? location.projectId : null,
+              })
+            }
+            onToggleSubtask={handleToggleSubtask}
+            onOpenNoteEditor={onOpenNote}
+            onNotify={pushToast}
+          />
+        ) : (
         <main
-          className={`flex-1 min-w-0 w-full rounded-xl border bg-surface-container p-4 min-h-[460px] transition-colors ${
+          className={`flex-1 min-w-0 w-full rounded-xl border bg-surface-container p-4 min-h-[540px] flex flex-col justify-between transition-colors ${
             dragOver
               ? 'border-secondary ring-2 ring-secondary/40 bg-secondary/5'
               : 'border-outline-variant'
@@ -986,14 +979,13 @@ export function FileExplorerPage({
               </p>
             </div>
           ) : viewMode === 'grid' ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5">
               {visibleRows.map((row) => {
                 const isSel = selectedKey === row.key;
                 return (
                   <div
                     key={row.key}
-                    onClick={() => handleSelectRow(row)}
-                    onDoubleClick={() => handleOpenRow(row)}
+                    onClick={() => handleOpenRow(row)}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -1004,26 +996,21 @@ export function FileExplorerPage({
                         top: Math.min(e.clientY, window.innerHeight - 240),
                       });
                     }}
-                    className={`rounded-xl border p-3.5 cursor-pointer select-none transition-all flex flex-col gap-2.5 ${
+                    className={`group rounded-xl border p-3.5 cursor-pointer select-none transition-all flex flex-col items-center text-center gap-2.5 ${
                       isSel
                         ? 'border-primary bg-primary/15 ring-1 ring-primary/40'
-                        : 'border-outline-variant bg-surface-container-low hover:border-primary/50 hover:bg-surface-container-high/40'
+                        : 'border-outline-variant/70 bg-surface-container-low/70 hover:border-primary/60 hover:bg-surface-container-high/50 hover:-translate-y-0.5'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <ExplorerItemIcon
-                        kind={row.kind}
-                        extension={row.extension}
-                        projectIconType={row.project?.iconType}
-                        projectIconValue={row.project?.iconValue}
-                        isCompleted={row.isCompleted}
-                        size="md"
-                      />
-                      <span className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant">
-                        {row.typeLabel}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
+                    <ExplorerItemIcon
+                      kind={row.kind}
+                      extension={row.extension}
+                      projectIconType={row.project?.iconType}
+                      projectIconValue={row.project?.iconValue}
+                      isCompleted={row.isCompleted}
+                      size="lg"
+                    />
+                    <div className="min-w-0 w-full">
                       <div className="font-title text-title-sm text-on-surface truncate">
                         {row.name}
                       </div>
@@ -1042,8 +1029,7 @@ export function FileExplorerPage({
                 return (
                   <li
                     key={row.key}
-                    onClick={() => handleSelectRow(row)}
-                    onDoubleClick={() => handleOpenRow(row)}
+                    onClick={() => handleOpenRow(row)}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -1097,8 +1083,7 @@ export function FileExplorerPage({
                     return (
                       <tr
                         key={row.key}
-                        onClick={() => handleSelectRow(row)}
-                        onDoubleClick={() => handleOpenRow(row)}
+                        onClick={() => handleOpenRow(row)}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -1146,31 +1131,17 @@ export function FileExplorerPage({
               </table>
             </div>
           )}
+          {/* Windows Explorer Status Bar */}
+          <div className="mt-4 pt-2.5 border-t border-outline-variant flex items-center justify-between font-mono text-[11px] text-on-surface-variant">
+            <span>
+              {visibleRows.length}{' '}
+              {visibleRows.length === 1 ? 'item' : 'items'}
+            </span>
+            <span>
+              Click to open · Right-click for options · Drag &amp; drop files from PC
+            </span>
+          </div>
         </main>
-
-        {/* Right Quick Preview Pane */}
-        {previewOpen && (
-          <ExplorerPreviewPane
-            selected={selectedEntry}
-            allTasks={tasks}
-            onOpenFolder={(fid) => navigateTo({ kind: 'folder', folderId: fid })}
-            onOpenProjectFolder={(pid) =>
-              navigateTo({ kind: 'project', projectId: pid })
-            }
-            onOpenProjectWorkspace={onOpenProject}
-            onOpenTaskDetails={onOpenTask}
-            onBrowseTaskSubtasks={(tid) =>
-              navigateTo({
-                kind: 'task',
-                taskId: tid,
-                projectId:
-                  location.kind === 'project' ? location.projectId : null,
-              })
-            }
-            onToggleSubtask={handleToggleSubtask}
-            onOpenNoteEditor={onOpenNote}
-            onNotify={pushToast}
-          />
         )}
       </div>
 
