@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DEFAULT_WIDGET_LAYOUTS,
   type AppSettings,
@@ -410,6 +411,10 @@ export function SettingsWidgetsPanel({
       ...prev,
       widgets: {
         ...prev.widgets,
+        global: {
+          ...prev.widgets.global,
+          widgetsEnabled: true,
+        },
         recentlyUsed: prev.widgets.recentlyUsed.includes(type)
           ? prev.widgets.recentlyUsed
           : [type, ...prev.widgets.recentlyUsed].slice(0, 8),
@@ -422,8 +427,17 @@ export function SettingsWidgetsPanel({
         },
       },
     }));
-    onPushToast(`Added ${cat?.name ?? type} to "${w.activeLayoutName}"`);
+    onPushToast(`Launched ${cat?.name ?? type} on Windows Desktop`);
   };
+
+  // Sync live Windows Desktop Overlay windows whenever layout/enabled/onTop changes
+  useEffect(() => {
+    void window.twhDesk?.syncDesktopWidgets?.(
+      activeItems,
+      Boolean(wg.widgetsEnabled),
+      wg.alwaysOnTop
+    );
+  }, [activeItems, wg.widgetsEnabled, wg.alwaysOnTop]);
 
   // Smooth drag-and-drop on My Desktop stage
   useEffect(() => {
@@ -1338,9 +1352,18 @@ export function SettingsWidgetsPanel({
         </>
       )}
 
-      {/* INDIVIDUAL WIDGET CUSTOMIZER MODAL */}
-      {editingInstance && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4">
+      {/* INDIVIDUAL WIDGET CUSTOMIZER MODAL (Portaled to document.body) */}
+      {editingInstance &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setEditingInstance(null);
+                setEditingNewType(null);
+              }
+            }}
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          >
           <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-5">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
@@ -1642,7 +1665,8 @@ export function SettingsWidgetsPanel({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

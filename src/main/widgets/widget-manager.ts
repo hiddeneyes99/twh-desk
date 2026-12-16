@@ -1,0 +1,206 @@
+import { BrowserWindow, screen } from 'electron';
+import os from 'node:os';
+import path from 'node:path';
+import type { DesktopWidgetInstance, WidgetSize } from '../../shared/settings';
+
+const SIZE_MAP: Record<WidgetSize, { width: number; height: number }> = {
+  S: { width: 250, height: 185 },
+  M: { width: 320, height: 235 },
+  L: { width: 410, height: 300 },
+  W: { width: 490, height: 205 },
+};
+
+export interface SystemTelemetrySnapshot {
+  cpuPercent: number;
+  ramUsedGb: number;
+  ramTotalGb: number;
+  ramPercent: number;
+  uptimeSeconds: number;
+  hostname: string;
+}
+
+export class DesktopWidgetManager {
+  private readonly windows = new Map<string, BrowserWindow>();
+  private lastCpuTimes = os.cpus().map((c) => c.times);
+
+  constructor(
+    private readonly options: {
+      devServerUrl?: string;
+      preloadPath: string;
+      distHtmlPath: string;
+      onWidgetPositionChanged?: (id: string, x: number, y: number) => void;
+    }
+  ) {}
+
+  public syncWidgets(
+    widgets: DesktopWidgetInstance[],
+    enabled: boolean,
+    globalAlwaysOnTop = false
+  ): number {
+    if (!enabled) {
+      this.closeAll();
+      return 0;
+    }
+
+    const wantedIds = new Set(widgets.map((w) => w.id));
+    for (const [id, win] of this.windows.entries()) {
+      if (!wantedIds.has(id)) {
+        if (!win.isDestroyed()) win.close();
+        this.windows.delete(id);
+      }
+    }
+
+    const workArea = screen.getPrimaryDisplay().workArea;
+
+    widgets.forEach((inst, idx) => {
+      const dims = SIZE_MAP[inst.size] ?? SIZE_MAP.M;
+      const existing = this.windows.get(inst.id);
+
+      if (existing && !existing.isDestroyed()) {
+        existing.setAlwaysOnTop(Boolean(inst.onTop || globalAlwaysOnTop));
+        existing.setMovable(!inst.lock);
+        existing.setResizable(!inst.lock);
+        existing.setSize(dims.width, dims.height);
+        existing.webContents.send('widget:updated', inst);
+        return;
+      }
+
+      // Compute clean screen coordinates (clamp inside primary workArea)
+      const rawX =
+        inst.x >= 40
+          ? workArea.x + inst.x
+          : workArea.x + workArea.width - dims.width - 36 - (idx % 3) * 28;
+      const rawY =
+        inst.y >= 40
+          ? workArea.y + inst.y
+          : workArea.y + 42 + (idx % 4) * 56;
+      const clampedX = Math.max(
+        workArea.x,
+        Math.min(workArea.x + workArea.width - dims.width, Math.round(rawX))
+      );
+      const clampedY = Math.max(
+        workArea.y,
+        Math.min(workArea.y + workArea.height - dims.height, Math.round(rawY))
+      );
+
+      const win = new BrowserWindow({
+        width: dims.width,
+        height: dims.height,
+        x: clampedX,
+        y: clampedY,
+        frame: false,
+        transparent: true,
+        resizable: !inst.lock,
+        movable: !inst.lock,
+        skipTaskbar: true,
+        hasShadow: false,
+        alwaysOnTop: Boolean(inst.onTop || globalAlwaysOnTop),
+        backgroundColor: '#00000000',
+        show: false,
+        webPreferences: {
+          preload: this.options.preloadPath,
+          contextIsolation: true,
+          sandbox: true,
+          nodeIntegration: false,
+          webSecurity: true,
+          allowRunningInsecureContent: false,
+        },
+      });
+
+      win.once('ready-to-show', () => {
+        if (!win.isDestroyed()) {
+          win.showInactive();
+        }
+      });
+
+      let moveTimer: NodeJS.Timeout | null = null;
+      win.on('moved', () => {
+        if (moveTimer) clearTimeout(moveTimer);
+        moveTimer = setTimeout(() => {
+          if (win.isDestroyed()) return;
+          const [wx, wy] = win.getPosition();
+          this.options.onWidgetPositionChanged?.(
+            inst.id,
+            Math.max(0, wx - workArea.x),
+            Math.max(0, wy - workArea.y)
+          );
+        }, 300);
+      });
+
+      win.on('closed', () => {
+        if (moveTimer) clearTimeout(moveTimer);
+        this.windows.delete(inst.id);
+      });
+
+      const query = `?widgetId=${encodeURIComponent(inst.id)}`;
+      if (this.options.devServerUrl) {
+        void win.loadURL(`${this.options.devServerUrl}${query}`);
+      } else {
+        void win.loadFile(this.options.distHtmlPath, {
+          search: `widgetId=${encodeURIComponent(inst.id)}`,
+        });
+      }
+
+      this.windows.set(inst.id, win);
+    });
+
+    return this.windows.size;
+  }
+
+  public closeOne(id: string): void {
+    const win = this.windows.get(id);
+    if (win && !win.isDestroyed()) {
+      win.close();
+    }
+    this.windows.delete(id);
+  }
+
+  public closeAll(): void {
+    for (const win of this.windows.values()) {
+      if (!win.isDestroyed()) {
+        win.close();
+      }
+    }
+    this.windows.clear();
+  }
+
+  public getTelemetry(): SystemTelemetrySnapshot {
+    const current = os.cpus().map((c) => c.times);
+    let idleDelta = 0;
+    let totalDelta = 0;
+    for (let i = 0; i < current.length; i++) {
+      const prev = this.lastCpuTimes[i] ?? current[i];
+      const cur = current[i];
+      const prevTotal =
+        prev.user + prev.nice + prev.sys + prev.idle + prev.irq;
+      const curTotal = cur.user + cur.nice + cur.sys + cur.idle + cur.irq;
+      idleDelta += Math.max(0, cur.idle - prev.idle);
+      totalDelta += Math.max(0, curTotal - prevTotal);
+    }
+    this.lastCpuTimes = current;
+    const cpuPercent =
+      totalDelta > 0
+        ? Math.min(100, Math.max(1, Math.round((1 - idleDelta / totalDelta) * 100)))
+        : 12;
+
+    const totalMem = os.totalmem();
+    const freeMem = os.freemem();
+    const usedMem = totalMem - freeMem;
+    const ramTotalGb = Number((totalMem / 1024 ** 3).toFixed(1));
+    const ramUsedGb = Number((usedMem / 1024 ** 3).toFixed(1));
+    const ramPercent = Math.round((usedMem / totalMem) * 100);
+
+    return {
+      cpuPercent,
+      ramUsedGb,
+      ramTotalGb,
+      ramPercent,
+      uptimeSeconds: Math.floor(os.uptime()),
+      hostname: os.hostname(),
+    };
+  }
+}
+
+export function resolvePreloadPath(): string {
+  return path.join(__dirname, '..', '..', 'preload', 'index.js');
+}

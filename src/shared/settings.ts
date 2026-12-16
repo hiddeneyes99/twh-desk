@@ -221,6 +221,7 @@ export interface AppSettings {
       shadowIntensity: 'None' | 'Subtle Glow' | 'Deep Glow';
       defaultSize: WidgetSize;
       alwaysOnTop: boolean;
+      widgetsEnabled?: boolean;
       lockPositions: boolean;
       startWithWindows: boolean;
       allDesktops: boolean;
@@ -759,6 +760,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
       shadowIntensity: 'Subtle Glow',
       defaultSize: 'M',
       alwaysOnTop: false,
+      widgetsEnabled: false,
       lockPositions: false,
       startWithWindows: false,
       allDesktops: true,

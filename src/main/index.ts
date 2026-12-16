@@ -39,6 +39,8 @@ import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
 import { ensureNotesSchema } from './db/migrations/ensure-notes-schema';
 import { ensureExplorerSchema } from './db/migrations/ensure-explorer-schema';
 import { ensureCalendarSchema } from './db/migrations/ensure-calendar-schema';
+import { DesktopWidgetManager } from './widgets/widget-manager';
+import type { DesktopWidgetInstance } from '../shared/settings';
 import {
   DEFAULT_APP_SETTINGS,
   type AppSettings,
@@ -97,6 +99,7 @@ let projectRepo: ProjectRepository | null = null;
 let noteRepo: NoteRepository | null = null;
 let explorerRepo: ExplorerRepository | null = null;
 let calendarRepo: CalendarRepository | null = null;
+let widgetManager: DesktopWidgetManager | null = null;
 let activeStorageConfig: StorageConfig | null = null;
 
 protocol.registerSchemesAsPrivileged([
@@ -1371,6 +1374,36 @@ function registerIpcHandlers(): void {
       reason: 'In-App Banner delivered.',
     };
   });
+
+  ipcMain.handle(
+    IPC_CHANNELS.WIDGETS_SYNC,
+    (
+      _e,
+      widgets: DesktopWidgetInstance[],
+      enabled: boolean,
+      globalAlwaysOnTop = false
+    ) => {
+      if (!widgetManager) return 0;
+      return widgetManager.syncWidgets(widgets, enabled, globalAlwaysOnTop);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.WIDGETS_CLOSE_ONE, (_e, id: string) => {
+    widgetManager?.closeOne(id);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WIDGETS_GET_TELEMETRY, () => {
+    return (
+      widgetManager?.getTelemetry() ?? {
+        cpuPercent: 0,
+        ramUsedGb: 0,
+        ramTotalGb: 0,
+        ramPercent: 0,
+        uptimeSeconds: 0,
+        hostname: 'localhost',
+      }
+    );
+  });
 }
 
 async function initializeDatabaseFoundation(): Promise<void> {
@@ -1501,6 +1534,47 @@ if (!gotSingleInstanceLock) {
 
     mainWindow = createMainWindow();
 
+    widgetManager = new DesktopWidgetManager({
+      devServerUrl: DEV_SERVER_URL,
+      preloadPath: path.join(__dirname, '..', 'preload', 'index.js'),
+      distHtmlPath: path.join(__dirname, '..', '..', 'dist', 'index.html'),
+      onWidgetPositionChanged: (widgetId, nextX, nextY) => {
+        const activeName = cachedSettings.widgets.activeLayoutName;
+        const list = cachedSettings.widgets.savedLayouts[activeName] ?? [];
+        const updatedList = list.map((item) =>
+          item.id === widgetId ? { ...item, x: nextX, y: nextY } : item
+        );
+        cachedSettings = {
+          ...cachedSettings,
+          widgets: {
+            ...cachedSettings.widgets,
+            savedLayouts: {
+              ...cachedSettings.widgets.savedLayouts,
+              [activeName]: updatedList,
+            },
+          },
+        };
+        if (dbAdapter) {
+          const meta = new MetadataRepository(dbAdapter);
+          void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
+        }
+      },
+    });
+
+    if (cachedSettings.widgets.global.widgetsEnabled) {
+      const activeList =
+        cachedSettings.widgets.savedLayouts[
+          cachedSettings.widgets.activeLayoutName
+        ] ?? [];
+      if (activeList.length > 0) {
+        widgetManager.syncWidgets(
+          activeList,
+          true,
+          cachedSettings.widgets.global.alwaysOnTop
+        );
+      }
+    }
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         mainWindow = createMainWindow();
@@ -1510,6 +1584,7 @@ if (!gotSingleInstanceLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    widgetManager?.closeAll();
   });
 
   app.on('will-quit', (event) => {

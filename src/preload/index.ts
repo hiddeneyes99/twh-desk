@@ -35,6 +35,7 @@ import type {
 } from '../shared/notes';
 import type {
   AppSettings,
+  DesktopWidgetInstance,
   StorageBackupItem,
   StorageStatsSummary,
 } from '../shared/settings';
@@ -276,6 +277,29 @@ const api: TwhDeskApi = {
   clearAppPin: (): Promise<boolean> => ipcRenderer.invoke('privacy:clear-pin'),
   sendTestNotification: (): Promise<{ delivered: boolean; reason?: string }> =>
     ipcRenderer.invoke('notifications:test'),
+  syncDesktopWidgets: (
+    widgets: DesktopWidgetInstance[],
+    enabled: boolean,
+    globalAlwaysOnTop = false
+  ): Promise<number> =>
+    ipcRenderer.invoke('widgets:sync', widgets, enabled, globalAlwaysOnTop),
+  closeDesktopWidget: (id: string): Promise<void> =>
+    ipcRenderer.invoke('widgets:close-one', id),
+  getSystemTelemetry: () => ipcRenderer.invoke('widgets:get-telemetry'),
+  onWidgetUpdated: (
+    callback: (inst: DesktopWidgetInstance) => void
+  ): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      inst: DesktopWidgetInstance
+    ) => {
+      callback(inst);
+    };
+    ipcRenderer.on('widget:updated', listener);
+    return () => {
+      ipcRenderer.removeListener('widget:updated', listener);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

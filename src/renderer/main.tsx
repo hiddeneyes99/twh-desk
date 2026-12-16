@@ -11,6 +11,7 @@ import '@fontsource/spline-sans-mono/400.css';
 import '@fontsource/spline-sans-mono/500.css';
 import 'material-symbols/outlined.css';
 import { App } from './App';
+import { DesktopWidgetHost } from './components/widgets/DesktopWidgetHost';
 import { SettingsProvider } from './contexts/SettingsContext';
 import './styles.css';
 
@@ -19,10 +20,16 @@ if (!rootEl) {
   throw new Error('Root container #root not found');
 }
 
+const widgetId = new URLSearchParams(window.location.search).get('widgetId');
+
 createRoot(rootEl).render(
   <StrictMode>
-    <SettingsProvider>
-      <App />
-    </SettingsProvider>
+    {widgetId ? (
+      <DesktopWidgetHost widgetId={widgetId} />
+    ) : (
+      <SettingsProvider>
+        <App />
+      </SettingsProvider>
+    )}
   </StrictMode>
 );

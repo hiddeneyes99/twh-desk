@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  DesktopWidgetInstance,
   StorageBackupItem,
   StorageStatsSummary,
 } from './settings';
@@ -135,6 +136,10 @@ export const IPC_CHANNELS = {
   PRIVACY_VERIFY_PIN: 'privacy:verify-pin',
   PRIVACY_CLEAR_PIN: 'privacy:clear-pin',
   NOTIFICATIONS_TEST: 'notifications:test',
+  WIDGETS_SYNC: 'widgets:sync',
+  WIDGETS_CLOSE_ONE: 'widgets:close-one',
+  WIDGETS_GET_TELEMETRY: 'widgets:get-telemetry',
+  WIDGET_UPDATED: 'widget:updated',
 } as const;
 
 export interface AppInfo {
@@ -279,4 +284,21 @@ export interface TwhDeskApi {
   verifyAppPin: (pin: string) => Promise<boolean>;
   clearAppPin: () => Promise<boolean>;
   sendTestNotification: () => Promise<{ delivered: boolean; reason?: string }>;
+  syncDesktopWidgets: (
+    widgets: DesktopWidgetInstance[],
+    enabled: boolean,
+    globalAlwaysOnTop?: boolean
+  ) => Promise<number>;
+  closeDesktopWidget: (id: string) => Promise<void>;
+  getSystemTelemetry: () => Promise<{
+    cpuPercent: number;
+    ramUsedGb: number;
+    ramTotalGb: number;
+    ramPercent: number;
+    uptimeSeconds: number;
+    hostname: string;
+  }>;
+  onWidgetUpdated: (
+    callback: (inst: DesktopWidgetInstance) => void
+  ) => () => void;
 }
