@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type {
   ExplorerLocation,
@@ -100,6 +100,14 @@ export function FileExplorerPage({
   const [viewMode, setViewMode] = useState<ExplorerViewMode>('grid');
   const [localSearch, setLocalSearch] = useState('');
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const mainRef = useRef<HTMLElement | null>(null);
+  const justMarqueeRef = useRef(false);
+  const [marqueeBox, setMarqueeBox] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
 
   // Modals & Menus
   const [newFolderOpen, setNewFolderOpen] = useState(false);
@@ -117,7 +125,7 @@ export function FileExplorerPage({
   } | null>(null);
 
   const [moveFileState, setMoveFileState] = useState<{
-    file: WorkspaceFileRecord;
+    files: WorkspaceFileRecord[];
     targetFolderId: string;
     targetProjectId: string;
   } | null>(null);
@@ -585,6 +593,7 @@ export function FileExplorerPage({
   };
 
   const handleOpenRow = (row: UnifiedRow, isModifierClick = false) => {
+    if (justMarqueeRef.current) return;
     if (isModifierClick || selectedKeys.size > 0) {
       toggleSelectRow(row.key);
       return;
@@ -621,6 +630,77 @@ export function FileExplorerPage({
     }
     return null;
   }, [previewKey, snapshot.files, notes, tasks]);
+
+  const handleMainMouseDown = (e: React.MouseEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button, input, textarea, a, [role="dialog"]')) return;
+
+    const container = mainRef.current;
+    if (!container) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    const baseSelection = additive ? new Set(selectedKeys) : new Set<string>();
+    const startedOnItem = Boolean(target.closest('[data-explorer-key]'));
+    let dragged = false;
+
+    const onMouseMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!dragged && Math.hypot(dx, dy) < 6) return;
+      dragged = true;
+      justMarqueeRef.current = true;
+
+      const cRect = container.getBoundingClientRect();
+      const leftV = Math.min(startX, ev.clientX);
+      const rightV = Math.max(startX, ev.clientX);
+      const topV = Math.min(startY, ev.clientY);
+      const bottomV = Math.max(startY, ev.clientY);
+
+      setMarqueeBox({
+        left: Math.max(0, leftV - cRect.left),
+        top: Math.max(0, topV - cRect.top),
+        width: Math.max(0, rightV - leftV),
+        height: Math.max(0, bottomV - topV),
+      });
+
+      const next = new Set(baseSelection);
+      const nodes = container.querySelectorAll<HTMLElement>('[data-explorer-key]');
+      nodes.forEach((node) => {
+        const key = node.dataset.explorerKey;
+        if (!key) return;
+        const r = node.getBoundingClientRect();
+        const intersects =
+          r.left < rightV &&
+          r.right > leftV &&
+          r.top < bottomV &&
+          r.bottom > topV;
+        if (intersects) {
+          next.add(key);
+        }
+      });
+      setSelectedKeys(next);
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      setMarqueeBox(null);
+      if (!dragged && !startedOnItem && !additive && selectedKeys.size > 0) {
+        setSelectedKeys(new Set());
+      }
+      if (dragged) {
+        requestAnimationFrame(() => {
+          justMarqueeRef.current = false;
+        });
+      }
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
 
   const folderMoveOptions: DropdownOption<string>[] = [
     { value: '', label: 'Root (No Folder)', icon: 'home' },
@@ -1001,12 +1081,25 @@ export function FileExplorerPage({
           />
         ) : (
         <main
-          className={`relative flex-1 min-w-0 w-full rounded-xl border bg-surface-container p-4 min-h-[540px] flex flex-col justify-between transition-colors ${
+          ref={mainRef}
+          onMouseDown={handleMainMouseDown}
+          className={`relative select-none flex-1 min-w-0 w-full rounded-xl border bg-surface-container p-4 min-h-[540px] flex flex-col justify-between transition-colors ${
             dragOver
               ? 'border-secondary ring-2 ring-secondary/40 bg-secondary/5'
               : 'border-outline-variant'
           }`}
         >
+          {marqueeBox && (
+            <div
+              className="pointer-events-none absolute z-30 rounded border border-primary bg-primary/20 shadow-sm"
+              style={{
+                left: `${marqueeBox.left}px`,
+                top: `${marqueeBox.top}px`,
+                width: `${marqueeBox.width}px`,
+                height: `${marqueeBox.height}px`,
+              }}
+            />
+          )}
           {dragOver && (
             <div className="pointer-events-none mb-3 rounded-lg border border-dashed border-secondary bg-secondary/10 px-4 py-2.5 text-center font-label text-label-sm text-secondary">
               Drop files anywhere here to Link from PC (hold Shift to Copy into Workspace)
@@ -1027,6 +1120,26 @@ export function FileExplorerPage({
                   className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
                 >
                   Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selectedFiles = visibleRows
+                      .filter((r) => selectedKeys.has(r.key) && r.kind === 'file' && r.file)
+                      .map((r) => r.file!);
+                    if (selectedFiles.length === 0) {
+                      pushToast('Select at least one file to move.', 'info');
+                      return;
+                    }
+                    setMoveFileState({
+                      files: selectedFiles,
+                      targetFolderId: selectedFiles[0].folderId ?? '',
+                      targetProjectId: selectedFiles[0].projectId ?? '',
+                    });
+                  }}
+                  className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
+                >
+                  Move Selected
                 </button>
                 <button
                   type="button"
@@ -1112,6 +1225,7 @@ export function FileExplorerPage({
                 return (
                   <div
                     key={row.key}
+                    data-explorer-key={row.key}
                     onClick={(e) => handleOpenRow(row, e.ctrlKey || e.metaKey)}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -1164,6 +1278,7 @@ export function FileExplorerPage({
                 return (
                   <li
                     key={row.key}
+                    data-explorer-key={row.key}
                     onClick={(e) => handleOpenRow(row, e.ctrlKey || e.metaKey)}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -1217,6 +1332,7 @@ export function FileExplorerPage({
                     return (
                       <tr
                         key={row.key}
+                        data-explorer-key={row.key}
                         onClick={(e) => handleOpenRow(row, e.ctrlKey || e.metaKey)}
                         onContextMenu={(e) => {
                           e.preventDefault();
@@ -1455,7 +1571,9 @@ export function FileExplorerPage({
         >
           <div className="animate-modal-enter w-full max-w-md rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4">
             <h2 className="font-headline text-title-lg text-on-surface">
-              Move &ldquo;{moveFileState.file.name}&rdquo;
+              {moveFileState.files.length === 1
+                ? `Move "${moveFileState.files[0].name}"`
+                : `Move ${moveFileState.files.length} Selected Files`}
             </h2>
             <div className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
@@ -1494,27 +1612,36 @@ export function FileExplorerPage({
               <button
                 type="button"
                 onClick={async () => {
-                  const updated = await window.twhDesk?.updateWorkspaceFile(
-                    moveFileState.file.id,
-                    {
-                      folderId: moveFileState.targetFolderId || null,
-                      projectId: moveFileState.targetProjectId || null,
+                  const updatedIds = new Map<string, WorkspaceFileRecord>();
+                  for (const file of moveFileState.files) {
+                    const updated = await window.twhDesk?.updateWorkspaceFile(
+                      file.id,
+                      {
+                        folderId: moveFileState.targetFolderId || null,
+                        projectId: moveFileState.targetProjectId || null,
+                      }
+                    );
+                    if (updated) {
+                      updatedIds.set(updated.id, updated);
                     }
-                  );
-                  if (updated) {
+                  }
+                  if (updatedIds.size > 0) {
                     setSnapshot((prev) => ({
                       ...prev,
-                      files: prev.files.map((f) =>
-                        f.id === updated.id ? updated : f
-                      ),
+                      files: prev.files.map((f) => updatedIds.get(f.id) ?? f),
                     }));
-                    pushToast(`Moved "${updated.name}"`);
+                    setSelectedKeys(new Set());
+                    pushToast(
+                      updatedIds.size === 1
+                        ? `Moved "${Array.from(updatedIds.values())[0].name}"`
+                        : `Moved ${updatedIds.size} files`
+                    );
                   }
                   setMoveFileState(null);
                 }}
                 className="twh-btn twh-btn-primary"
               >
-                Move File
+                {moveFileState.files.length === 1 ? 'Move File' : 'Move Files'}
               </button>
             </div>
           </div>
@@ -1616,7 +1743,7 @@ export function FileExplorerPage({
                   const f = ctxMenu.row.file!;
                   setCtxMenu(null);
                   setMoveFileState({
-                    file: f,
+                    files: [f],
                     targetFolderId: f.folderId ?? '',
                     targetProjectId: f.projectId ?? '',
                   });
