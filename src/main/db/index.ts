@@ -6,3 +6,4 @@ export * from './repositories/base-repository';
 export * from './repositories/metadata-repository';
 export * from './repositories/task-repository';
 export * from './repositories/project-repository';
+export * from './repositories/note-repository';

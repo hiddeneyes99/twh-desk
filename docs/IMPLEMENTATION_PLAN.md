@@ -25,7 +25,7 @@ Development follows **incremental, one-task-at-a-time vertical slices** *(Approv
 
 ---
 
-## Phase 2 — Main Navigation Shell & Dashboard *(IN PROGRESS — Task 1: Main Application Shell)*
+## Phase 2 — Main Navigation Shell & Dashboard *(COMPLETE)*
 - **Dependencies:** Phase 1.
 - **Deliverables:**
   - `1600×900` window shell with collapsible `240px` left rail, `56px` top command bar, `Ctrl+K` global command palette, and TWH branding (`Logo.png`).
@@ -34,7 +34,7 @@ Development follows **incremental, one-task-at-a-time vertical slices** *(Approv
 
 ---
 
-## Phase 3 — My Tasks & Full-Page Task Details
+## Phase 3 — My Tasks & Full-Page Task Details *(COMPLETE)*
 - **Dependencies:** Phase 1, Phase 2.
 - **Deliverables:**
   - CRUD for Tasks & Subtasks with validation.
@@ -46,7 +46,8 @@ Development follows **incremental, one-task-at-a-time vertical slices** *(Approv
 
 ---
 
-## Phase 4 — Projects & Project Details
+## Phase 4 — Projects & Project Details *(COMPLETE)*
+- **Status:** **COMPLETE** — Verified (`pnpm run build`, 18/18 Vitest tests, real SQLite Windows 11 launch check, Git commits `5c6a804`..`b4040d0`).
 - **Dependencies:** Phase 3.
 - **Deliverables:**
   - Projects CRUD with custom emoji, preset icons, uploaded local icons, and custom cover images.

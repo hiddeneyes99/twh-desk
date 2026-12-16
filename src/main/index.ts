@@ -19,13 +19,16 @@ import {
 import {
   createDatabaseAdapter,
   MigrationRunner,
+  NoteRepository,
   ProjectRepository,
   TaskRepository,
   type DatabaseAdapter,
 } from './db';
 import { seedStarterTasksIfNeeded } from './db/seed/seed-tasks';
 import { seedStarterProjectsIfNeeded } from './db/seed/seed-projects';
+import { seedStarterNotesIfNeeded } from './db/seed/seed-notes';
 import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
+import { ensureNotesSchema } from './db/migrations/ensure-notes-schema';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
@@ -41,6 +44,14 @@ import type {
   UpdateProjectInput,
   UpdateProjectNoteInput,
 } from '../shared/projects';
+import type {
+  CreateNoteAttachmentInput,
+  CreateNoteFolderInput,
+  CreateNoteInput,
+  NoteExportFormat,
+  UpdateNoteFolderInput,
+  UpdateNoteInput,
+} from '../shared/notes';
 import {
   resolveStorageConfig,
   type StorageConfig,
@@ -53,6 +64,7 @@ let mainWindow: BrowserWindow | null = null;
 let dbAdapter: DatabaseAdapter | null = null;
 let taskRepo: TaskRepository | null = null;
 let projectRepo: ProjectRepository | null = null;
+let noteRepo: NoteRepository | null = null;
 let activeStorageConfig: StorageConfig | null = null;
 
 protocol.registerSchemesAsPrivileged([
@@ -428,6 +440,136 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.PROJECT_NOTES_DELETE, (_e, id: string) =>
     requireProjectRepo().deleteNote(id)
   );
+
+  const requireNoteRepo = (): NoteRepository => {
+    if (!noteRepo) {
+      throw new Error('NoteRepository is not initialized.');
+    }
+    return noteRepo;
+  };
+
+  ipcMain.handle(IPC_CHANNELS.NOTES_LIST, () => requireNoteRepo().list());
+  ipcMain.handle(IPC_CHANNELS.NOTES_GET, (_e, id: string) =>
+    requireNoteRepo().getById(id)
+  );
+  ipcMain.handle(IPC_CHANNELS.NOTES_CREATE, (_e, input: CreateNoteInput) =>
+    requireNoteRepo().create(input)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.NOTES_UPDATE,
+    (_e, id: string, input: UpdateNoteInput) =>
+      requireNoteRepo().update(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.NOTES_DELETE, (_e, id: string) =>
+    requireNoteRepo().delete(id)
+  );
+  ipcMain.handle(IPC_CHANNELS.NOTE_FOLDERS_LIST, () =>
+    requireNoteRepo().listFolders()
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.NOTE_FOLDERS_CREATE,
+    (_e, input: CreateNoteFolderInput) => requireNoteRepo().createFolder(input)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.NOTE_FOLDERS_UPDATE,
+    (_e, id: string, input: UpdateNoteFolderInput) =>
+      requireNoteRepo().updateFolder(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.NOTE_FOLDERS_DELETE, (_e, id: string) =>
+    requireNoteRepo().deleteFolder(id)
+  );
+
+  ipcMain.handle(IPC_CHANNELS.NOTE_ATTACHMENTS_PICK, async () => {
+    if (!activeStorageConfig) return null;
+    const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+      title: 'Attach File to Note',
+      properties: ['openFile'],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    const srcPath = res.filePaths[0];
+    const baseName = path.basename(srcPath);
+    const notesAssetsDir = path.join(activeStorageConfig.dataRoot, 'Notes Assets');
+    await fs.mkdir(notesAssetsDir, { recursive: true });
+    const destName = `${crypto.randomUUID()}-${baseName}`;
+    const destPath = path.join(notesAssetsDir, destName);
+    await fs.copyFile(srcPath, destPath);
+    const stat = await fs.stat(destPath);
+    return {
+      title: baseName,
+      filePath: destPath,
+      mimeType: path.extname(baseName).toLowerCase(),
+      sizeBytes: stat.size,
+    };
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.NOTE_ATTACHMENTS_CREATE,
+    (_e, input: CreateNoteAttachmentInput) =>
+      requireNoteRepo().addAttachment(input)
+  );
+  ipcMain.handle(IPC_CHANNELS.NOTE_ATTACHMENTS_DELETE, (_e, id: string) =>
+    requireNoteRepo().deleteAttachment(id)
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.NOTES_EXPORT,
+    async (
+      _e,
+      input: {
+        title: string;
+        content: string;
+        htmlBody: string;
+        format: NoteExportFormat;
+      }
+    ) => {
+      const safeTitle = (input.title || 'note')
+        .replace(/[<>:"/\\|?*]+/g, '-')
+        .trim();
+      const res = await dialog.showSaveDialog(mainWindow ?? undefined!, {
+        title: `Export Note (${input.format.toUpperCase()})`,
+        defaultPath: `${safeTitle}.${input.format}`,
+        filters: [
+          {
+            name: input.format.toUpperCase(),
+            extensions: [input.format],
+          },
+        ],
+      });
+      if (res.canceled || !res.filePath) return null;
+
+      if (input.format === 'md') {
+        await fs.writeFile(
+          res.filePath,
+          `# ${input.title}\n\n${input.content}`,
+          'utf8'
+        );
+      } else if (input.format === 'txt') {
+        const plain = `${input.title}\n${'='.repeat(input.title.length)}\n\n${input.content
+          .replace(/^#{1,6}\s+/gm, '')
+          .replace(/```[\s\S]*?```/g, (m) => m.replace(/```\w*\n?/g, ''))}`;
+        await fs.writeFile(res.filePath, plain, 'utf8');
+      } else {
+        const fullHtml = `<!doctype html><html><head><meta charset="utf-8"><title>${input.title}</title><style>body{font-family:Segoe UI,sans-serif;max-width:800px;margin:40px auto;padding:0 24px;color:#111827;line-height:1.6}pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow:auto}code{font-family:Consolas,monospace}</style></head><body><h1>${input.title}</h1>${input.htmlBody}</body></html>`;
+        if (input.format === 'html') {
+          await fs.writeFile(res.filePath, fullHtml, 'utf8');
+        } else {
+          const pdfWin = new BrowserWindow({ show: false });
+          try {
+            await pdfWin.loadURL(
+              `data:text/html;charset=utf-8,${encodeURIComponent(fullHtml)}`
+            );
+            const pdfData = await pdfWin.webContents.printToPDF({
+              printBackground: true,
+            });
+            await fs.writeFile(res.filePath, pdfData);
+          } finally {
+            pdfWin.destroy();
+          }
+        }
+      }
+      return res.filePath;
+    }
+  );
 }
 
 async function initializeDatabaseFoundation(): Promise<void> {
@@ -445,12 +587,15 @@ async function initializeDatabaseFoundation(): Promise<void> {
   const runner = new MigrationRunner(adapter);
   await runner.run();
   await ensureProjectsSchema(adapter);
+  await ensureNotesSchema(adapter);
   await seedStarterTasksIfNeeded(adapter);
   await seedStarterProjectsIfNeeded(adapter);
+  await seedStarterNotesIfNeeded(adapter);
 
   dbAdapter = adapter;
   taskRepo = new TaskRepository(adapter);
   projectRepo = new ProjectRepository(adapter);
+  noteRepo = new NoteRepository(adapter);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

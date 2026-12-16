@@ -24,6 +24,9 @@ const ProjectsPage = lazy(() =>
     default: m.ProjectsPage,
   }))
 );
+const NotesPage = lazy(() =>
+  import('./components/notes/NotesPage').then((m) => ({ default: m.NotesPage }))
+);
 
 function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
   const wave = document.createElement('div');
@@ -337,6 +340,16 @@ export function App() {
             onSelectProjectId={handleSelectProjectId}
             onOpenTask={(tid) => navigateTo('tasks', tid, null)}
           />
+        </Suspense>
+      ) : activeRoute === 'notes' ? (
+        <Suspense
+          fallback={
+            <div className="col-span-12 rounded-lg border border-outline-variant bg-surface-container p-gutter-xl font-body text-body-md text-on-surface-variant">
+              Loading Notes...
+            </div>
+          }
+        >
+          <NotesPage searchQuery={searchQuery} />
         </Suspense>
       ) : (
         <ModulePlaceholder

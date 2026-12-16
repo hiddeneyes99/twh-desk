@@ -22,6 +22,17 @@ import type {
   UpdateProjectInput,
   UpdateProjectNoteInput,
 } from '../shared/projects';
+import type {
+  CreateNoteAttachmentInput,
+  CreateNoteFolderInput,
+  CreateNoteInput,
+  NoteAttachmentRecord,
+  NoteExportFormat,
+  NoteFolderRecord,
+  NoteRecord,
+  UpdateNoteFolderInput,
+  UpdateNoteInput,
+} from '../shared/notes';
 
 // Keep channel literals inline because sandboxed preloads cannot require local modules.
 const api: TwhDeskApi = {
@@ -119,6 +130,45 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('project-notes:update', id, input),
   deleteProjectNote: (id: string): Promise<boolean> =>
     ipcRenderer.invoke('project-notes:delete', id),
+  listNotes: (): Promise<NoteRecord[]> => ipcRenderer.invoke('notes:list'),
+  getNote: (id: string): Promise<NoteRecord | null> =>
+    ipcRenderer.invoke('notes:get', id),
+  createNote: (input: CreateNoteInput): Promise<NoteRecord> =>
+    ipcRenderer.invoke('notes:create', input),
+  updateNote: (id: string, input: UpdateNoteInput): Promise<NoteRecord> =>
+    ipcRenderer.invoke('notes:update', id, input),
+  deleteNote: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('notes:delete', id),
+  listNoteFolders: (): Promise<NoteFolderRecord[]> =>
+    ipcRenderer.invoke('note-folders:list'),
+  createNoteFolder: (
+    input: CreateNoteFolderInput
+  ): Promise<NoteFolderRecord> => ipcRenderer.invoke('note-folders:create', input),
+  updateNoteFolder: (
+    id: string,
+    input: UpdateNoteFolderInput
+  ): Promise<NoteFolderRecord> =>
+    ipcRenderer.invoke('note-folders:update', id, input),
+  deleteNoteFolder: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('note-folders:delete', id),
+  pickNoteAttachment: (): Promise<{
+    title: string;
+    filePath: string;
+    mimeType: string;
+    sizeBytes: number;
+  } | null> => ipcRenderer.invoke('note-attachments:pick'),
+  createNoteAttachment: (
+    input: CreateNoteAttachmentInput
+  ): Promise<NoteAttachmentRecord> =>
+    ipcRenderer.invoke('note-attachments:create', input),
+  deleteNoteAttachment: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('note-attachments:delete', id),
+  exportNote: (input: {
+    title: string;
+    content: string;
+    htmlBody: string;
+    format: NoteExportFormat;
+  }): Promise<string | null> => ipcRenderer.invoke('notes:export', input),
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

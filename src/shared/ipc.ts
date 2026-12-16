@@ -20,6 +20,17 @@ import type {
   UpdateProjectInput,
   UpdateProjectNoteInput,
 } from './projects';
+import type {
+  CreateNoteAttachmentInput,
+  CreateNoteFolderInput,
+  CreateNoteInput,
+  NoteAttachmentRecord,
+  NoteExportFormat,
+  NoteFolderRecord,
+  NoteRecord,
+  UpdateNoteFolderInput,
+  UpdateNoteInput,
+} from './notes';
 
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
@@ -59,6 +70,19 @@ export const IPC_CHANNELS = {
   PROJECT_NOTES_CREATE: 'project-notes:create',
   PROJECT_NOTES_UPDATE: 'project-notes:update',
   PROJECT_NOTES_DELETE: 'project-notes:delete',
+  NOTES_LIST: 'notes:list',
+  NOTES_GET: 'notes:get',
+  NOTES_CREATE: 'notes:create',
+  NOTES_UPDATE: 'notes:update',
+  NOTES_DELETE: 'notes:delete',
+  NOTE_FOLDERS_LIST: 'note-folders:list',
+  NOTE_FOLDERS_CREATE: 'note-folders:create',
+  NOTE_FOLDERS_UPDATE: 'note-folders:update',
+  NOTE_FOLDERS_DELETE: 'note-folders:delete',
+  NOTE_ATTACHMENTS_PICK: 'note-attachments:pick',
+  NOTE_ATTACHMENTS_CREATE: 'note-attachments:create',
+  NOTE_ATTACHMENTS_DELETE: 'note-attachments:delete',
+  NOTES_EXPORT: 'notes:export',
 } as const;
 
 export interface AppInfo {
@@ -125,4 +149,32 @@ export interface TwhDeskApi {
     input: UpdateProjectNoteInput
   ) => Promise<ProjectNoteRecord>;
   deleteProjectNote: (id: string) => Promise<boolean>;
+  listNotes: () => Promise<NoteRecord[]>;
+  getNote: (id: string) => Promise<NoteRecord | null>;
+  createNote: (input: CreateNoteInput) => Promise<NoteRecord>;
+  updateNote: (id: string, input: UpdateNoteInput) => Promise<NoteRecord>;
+  deleteNote: (id: string) => Promise<boolean>;
+  listNoteFolders: () => Promise<NoteFolderRecord[]>;
+  createNoteFolder: (input: CreateNoteFolderInput) => Promise<NoteFolderRecord>;
+  updateNoteFolder: (
+    id: string,
+    input: UpdateNoteFolderInput
+  ) => Promise<NoteFolderRecord>;
+  deleteNoteFolder: (id: string) => Promise<boolean>;
+  pickNoteAttachment: () => Promise<{
+    title: string;
+    filePath: string;
+    mimeType: string;
+    sizeBytes: number;
+  } | null>;
+  createNoteAttachment: (
+    input: CreateNoteAttachmentInput
+  ) => Promise<NoteAttachmentRecord>;
+  deleteNoteAttachment: (id: string) => Promise<boolean>;
+  exportNote: (input: {
+    title: string;
+    content: string;
+    htmlBody: string;
+    format: NoteExportFormat;
+  }) => Promise<string | null>;
 }
