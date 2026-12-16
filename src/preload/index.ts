@@ -33,6 +33,16 @@ import type {
   UpdateNoteFolderInput,
   UpdateNoteInput,
 } from '../shared/notes';
+import type {
+  CreateWorkspaceFolderInput,
+  CreateWorkspaceTextFileInput,
+  ExplorerSnapshot,
+  ImportWorkspaceFilesInput,
+  UpdateWorkspaceFileInput,
+  UpdateWorkspaceFolderInput,
+  WorkspaceFileRecord,
+  WorkspaceFolderRecord,
+} from '../shared/explorer';
 
 // Keep channel literals inline because sandboxed preloads cannot require local modules.
 const api: TwhDeskApi = {
@@ -169,6 +179,40 @@ const api: TwhDeskApi = {
     htmlBody: string;
     format: NoteExportFormat;
   }): Promise<string | null> => ipcRenderer.invoke('notes:export', input),
+  listExplorer: (): Promise<ExplorerSnapshot> =>
+    ipcRenderer.invoke('explorer:list'),
+  createWorkspaceFolder: (
+    input: CreateWorkspaceFolderInput
+  ): Promise<WorkspaceFolderRecord> =>
+    ipcRenderer.invoke('explorer:create-folder', input),
+  updateWorkspaceFolder: (
+    id: string,
+    input: UpdateWorkspaceFolderInput
+  ): Promise<WorkspaceFolderRecord> =>
+    ipcRenderer.invoke('explorer:update-folder', id, input),
+  deleteWorkspaceFolder: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('explorer:delete-folder', id),
+  importWorkspaceFiles: (
+    input: ImportWorkspaceFilesInput
+  ): Promise<WorkspaceFileRecord[]> =>
+    ipcRenderer.invoke('explorer:import-files', input),
+  createWorkspaceTextFile: (
+    input: CreateWorkspaceTextFileInput
+  ): Promise<WorkspaceFileRecord> =>
+    ipcRenderer.invoke('explorer:create-text-file', input),
+  updateWorkspaceFile: (
+    id: string,
+    input: UpdateWorkspaceFileInput
+  ): Promise<WorkspaceFileRecord> =>
+    ipcRenderer.invoke('explorer:update-file', id, input),
+  deleteWorkspaceFile: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('explorer:delete-file', id),
+  revealInWindowsExplorer: (filePath: string): Promise<void> =>
+    ipcRenderer.invoke('explorer:reveal-file', filePath),
+  readWorkspaceTextPreview: (filePath: string): Promise<string> =>
+    ipcRenderer.invoke('explorer:read-text', filePath),
+  writeWorkspaceTextFile: (filePath: string, content: string): Promise<void> =>
+    ipcRenderer.invoke('explorer:write-text', filePath, content),
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

@@ -28,6 +28,11 @@ const ProjectsPage = lazy(() =>
 const NotesPage = lazy(() =>
   import('./components/notes/NotesPage').then((m) => ({ default: m.NotesPage }))
 );
+const FileExplorerPage = lazy(() =>
+  import('./components/explorer/FileExplorerPage').then((m) => ({
+    default: m.FileExplorerPage,
+  }))
+);
 
 function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
   const wave = document.createElement('div');
@@ -364,6 +369,21 @@ export function App() {
             searchQuery={searchQuery}
             selectedNoteId={currentNav.noteId}
             onSelectNoteId={handleSelectNoteId}
+          />
+        </Suspense>
+      ) : activeRoute === 'explorer' ? (
+        <Suspense
+          fallback={
+            <div className="col-span-12 rounded-lg border border-outline-variant bg-surface-container p-gutter-xl font-body text-body-md text-on-surface-variant">
+              Loading File Explorer...
+            </div>
+          }
+        >
+          <FileExplorerPage
+            searchQuery={searchQuery}
+            onOpenProject={(pid) => navigateTo('projects', null, pid, null)}
+            onOpenTask={(tid) => navigateTo('tasks', tid, null, null)}
+            onOpenNote={(nid) => navigateTo('notes', null, null, nid)}
           />
         </Suspense>
       ) : (

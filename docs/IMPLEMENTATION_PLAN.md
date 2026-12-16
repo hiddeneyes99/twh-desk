@@ -57,7 +57,8 @@ Development follows **incremental, one-task-at-a-time vertical slices** *(Approv
 
 ---
 
-## Phase 5 — Notes & Note Editor
+## Phase 5 — Notes & Note Editor *(COMPLETE)*
+- **Status:** **COMPLETE** — Verified (`pnpm run build`, 22/22 Vitest tests, real SQLite launch check, Git commits `d0b1a05`..`00c4b74`).
 - **Dependencies:** Phase 1, Phase 4 (for project/task linking).
 - **Deliverables:**
   - Notes list with Folders, Tags, Pin, Favorites, Full-text Search.
@@ -68,7 +69,7 @@ Development follows **incremental, one-task-at-a-time vertical slices** *(Approv
 
 ---
 
-## Phase 6 — File Explorer & Interconnected Records
+## Phase 6 — File Explorer & Interconnected Records *(COMPLETE)*
 - **Dependencies:** Phases 3, 4, 5.
 - **Deliverables:**
   - Windows File Explorer–style UI: collapsible root tree, breadcrumb navigation, Back/Forward/Up history, Grid/List/Details views, search, sorting, right-click context menus.

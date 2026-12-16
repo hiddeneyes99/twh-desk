@@ -31,6 +31,16 @@ import type {
   UpdateNoteFolderInput,
   UpdateNoteInput,
 } from './notes';
+import type {
+  CreateWorkspaceFolderInput,
+  CreateWorkspaceTextFileInput,
+  ExplorerSnapshot,
+  ImportWorkspaceFilesInput,
+  UpdateWorkspaceFileInput,
+  UpdateWorkspaceFolderInput,
+  WorkspaceFileRecord,
+  WorkspaceFolderRecord,
+} from './explorer';
 
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
@@ -83,6 +93,17 @@ export const IPC_CHANNELS = {
   NOTE_ATTACHMENTS_CREATE: 'note-attachments:create',
   NOTE_ATTACHMENTS_DELETE: 'note-attachments:delete',
   NOTES_EXPORT: 'notes:export',
+  EXPLORER_LIST: 'explorer:list',
+  EXPLORER_CREATE_FOLDER: 'explorer:create-folder',
+  EXPLORER_UPDATE_FOLDER: 'explorer:update-folder',
+  EXPLORER_DELETE_FOLDER: 'explorer:delete-folder',
+  EXPLORER_IMPORT_FILES: 'explorer:import-files',
+  EXPLORER_CREATE_TEXT_FILE: 'explorer:create-text-file',
+  EXPLORER_UPDATE_FILE: 'explorer:update-file',
+  EXPLORER_DELETE_FILE: 'explorer:delete-file',
+  EXPLORER_REVEAL_FILE: 'explorer:reveal-file',
+  EXPLORER_READ_TEXT: 'explorer:read-text',
+  EXPLORER_WRITE_TEXT: 'explorer:write-text',
 } as const;
 
 export interface AppInfo {
@@ -177,4 +198,27 @@ export interface TwhDeskApi {
     htmlBody: string;
     format: NoteExportFormat;
   }) => Promise<string | null>;
+  listExplorer: () => Promise<ExplorerSnapshot>;
+  createWorkspaceFolder: (
+    input: CreateWorkspaceFolderInput
+  ) => Promise<WorkspaceFolderRecord>;
+  updateWorkspaceFolder: (
+    id: string,
+    input: UpdateWorkspaceFolderInput
+  ) => Promise<WorkspaceFolderRecord>;
+  deleteWorkspaceFolder: (id: string) => Promise<boolean>;
+  importWorkspaceFiles: (
+    input: ImportWorkspaceFilesInput
+  ) => Promise<WorkspaceFileRecord[]>;
+  createWorkspaceTextFile: (
+    input: CreateWorkspaceTextFileInput
+  ) => Promise<WorkspaceFileRecord>;
+  updateWorkspaceFile: (
+    id: string,
+    input: UpdateWorkspaceFileInput
+  ) => Promise<WorkspaceFileRecord>;
+  deleteWorkspaceFile: (id: string) => Promise<boolean>;
+  revealInWindowsExplorer: (filePath: string) => Promise<void>;
+  readWorkspaceTextPreview: (filePath: string) => Promise<string>;
+  writeWorkspaceTextFile: (filePath: string, content: string) => Promise<void>;
 }

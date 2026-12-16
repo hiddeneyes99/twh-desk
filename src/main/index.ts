@@ -11,6 +11,7 @@ import {
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   IPC_CHANNELS,
   type AppInfo,
@@ -18,6 +19,7 @@ import {
 } from '../shared/ipc';
 import {
   createDatabaseAdapter,
+  ExplorerRepository,
   MigrationRunner,
   NoteRepository,
   ProjectRepository,
@@ -29,6 +31,7 @@ import { seedStarterProjectsIfNeeded } from './db/seed/seed-projects';
 import { seedStarterNotesIfNeeded } from './db/seed/seed-notes';
 import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
 import { ensureNotesSchema } from './db/migrations/ensure-notes-schema';
+import { ensureExplorerSchema } from './db/migrations/ensure-explorer-schema';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
@@ -52,6 +55,14 @@ import type {
   UpdateNoteFolderInput,
   UpdateNoteInput,
 } from '../shared/notes';
+import type {
+  CreateWorkspaceFolderInput,
+  CreateWorkspaceTextFileInput,
+  ImportWorkspaceFilesInput,
+  UpdateWorkspaceFileInput,
+  UpdateWorkspaceFolderInput,
+  WorkspaceFileRecord,
+} from '../shared/explorer';
 import {
   resolveStorageConfig,
   type StorageConfig,
@@ -65,6 +76,7 @@ let dbAdapter: DatabaseAdapter | null = null;
 let taskRepo: TaskRepository | null = null;
 let projectRepo: ProjectRepository | null = null;
 let noteRepo: NoteRepository | null = null;
+let explorerRepo: ExplorerRepository | null = null;
 let activeStorageConfig: StorageConfig | null = null;
 
 protocol.registerSchemesAsPrivileged([
@@ -74,6 +86,16 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       secure: true,
       supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+  {
+    scheme: 'twh-file',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
       corsEnabled: true,
     },
   },
@@ -570,6 +592,146 @@ function registerIpcHandlers(): void {
       return res.filePath;
     }
   );
+
+  const requireExplorerRepo = (): ExplorerRepository => {
+    if (!explorerRepo) {
+      throw new Error('ExplorerRepository is not initialized.');
+    }
+    return explorerRepo;
+  };
+
+  ipcMain.handle(IPC_CHANNELS.EXPLORER_LIST, () =>
+    requireExplorerRepo().list()
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.EXPLORER_CREATE_FOLDER,
+    (_e, input: CreateWorkspaceFolderInput) =>
+      requireExplorerRepo().createFolder(input)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.EXPLORER_UPDATE_FOLDER,
+    (_e, id: string, input: UpdateWorkspaceFolderInput) =>
+      requireExplorerRepo().updateFolder(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.EXPLORER_DELETE_FOLDER, (_e, id: string) =>
+    requireExplorerRepo().deleteFolder(id)
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPLORER_IMPORT_FILES,
+    async (_e, input: ImportWorkspaceFilesInput) => {
+      if (!activeStorageConfig) {
+        throw new Error('Storage is not initialized.');
+      }
+      let paths = input.filePaths ?? [];
+      if (paths.length === 0) {
+        const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+          title:
+            input.mode === 'link'
+              ? 'Link Files / Videos from PC'
+              : 'Copy Files into Workspace',
+          properties: ['openFile', 'multiSelections'],
+        });
+        if (res.canceled || res.filePaths.length === 0) return [];
+        paths = res.filePaths;
+      }
+
+      const workspaceDir = path.join(
+        activeStorageConfig.dataRoot,
+        'Project Files',
+        'workspace'
+      );
+      if (input.mode === 'copy') {
+        await fs.mkdir(workspaceDir, { recursive: true });
+      }
+
+      const created: WorkspaceFileRecord[] = [];
+      for (const srcPath of paths) {
+        const stat = await fs.stat(srcPath);
+        if (!stat.isFile()) continue;
+        const baseName = path.basename(srcPath);
+        const ext = path.extname(baseName).toLowerCase();
+        let finalPath = srcPath;
+        if (input.mode === 'copy') {
+          const destName = `${crypto.randomUUID()}-${baseName}`;
+          finalPath = path.join(workspaceDir, destName);
+          await fs.copyFile(srcPath, finalPath);
+        }
+        const rec = await requireExplorerRepo().addFile({
+          folderId: input.folderId ?? null,
+          projectId: input.projectId ?? null,
+          name: baseName,
+          filePath: finalPath,
+          storageMode: input.mode === 'link' ? 'linked' : 'copied',
+          extension: ext,
+          sizeBytes: stat.size,
+        });
+        created.push(rec);
+      }
+      return created;
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPLORER_CREATE_TEXT_FILE,
+    async (_e, input: CreateWorkspaceTextFileInput) => {
+      if (!activeStorageConfig) {
+        throw new Error('Storage is not initialized.');
+      }
+      const rawName = input.name.trim() || 'untitled.md';
+      const safeName = rawName.includes('.') ? rawName : `${rawName}.md`;
+      const workspaceDir = path.join(
+        activeStorageConfig.dataRoot,
+        'Project Files',
+        'workspace'
+      );
+      await fs.mkdir(workspaceDir, { recursive: true });
+      const destPath = path.join(workspaceDir, `${crypto.randomUUID()}-${safeName}`);
+      const content = input.content ?? '';
+      await fs.writeFile(destPath, content, 'utf8');
+      const stat = await fs.stat(destPath);
+      return requireExplorerRepo().addFile({
+        folderId: input.folderId ?? null,
+        projectId: input.projectId ?? null,
+        name: safeName,
+        filePath: destPath,
+        storageMode: 'copied',
+        extension: path.extname(safeName).toLowerCase(),
+        sizeBytes: stat.size,
+      });
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPLORER_UPDATE_FILE,
+    (_e, id: string, input: UpdateWorkspaceFileInput) =>
+      requireExplorerRepo().updateFile(id, input)
+  );
+  ipcMain.handle(IPC_CHANNELS.EXPLORER_DELETE_FILE, (_e, id: string) =>
+    requireExplorerRepo().deleteFile(id)
+  );
+  ipcMain.handle(IPC_CHANNELS.EXPLORER_REVEAL_FILE, (_e, filePath: string) => {
+    shell.showItemInFolder(filePath);
+  });
+  ipcMain.handle(
+    IPC_CHANNELS.EXPLORER_READ_TEXT,
+    async (_e, filePath: string) => {
+      const handle = await fs.open(filePath, 'r');
+      try {
+        const buf = Buffer.alloc(32768);
+        const { bytesRead } = await handle.read(buf, 0, 32768, 0);
+        return buf.subarray(0, bytesRead).toString('utf8');
+      } finally {
+        await handle.close();
+      }
+    }
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.EXPLORER_WRITE_TEXT,
+    async (_e, filePath: string, content: string) => {
+      await fs.writeFile(filePath, content, 'utf8');
+    }
+  );
 }
 
 async function initializeDatabaseFoundation(): Promise<void> {
@@ -588,6 +750,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
   await runner.run();
   await ensureProjectsSchema(adapter);
   await ensureNotesSchema(adapter);
+  await ensureExplorerSchema(adapter);
   await seedStarterTasksIfNeeded(adapter);
   await seedStarterProjectsIfNeeded(adapter);
   await seedStarterNotesIfNeeded(adapter);
@@ -596,6 +759,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
   taskRepo = new TaskRepository(adapter);
   projectRepo = new ProjectRepository(adapter);
   noteRepo = new NoteRepository(adapter);
+  explorerRepo = new ExplorerRepository(adapter);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -667,11 +831,39 @@ if (!gotSingleInstanceLock) {
       }
     });
 
+    protocol.handle('twh-file', async (request) => {
+      try {
+        const url = new URL(request.url);
+        const rawPath = url.searchParams.get('path');
+        if (!rawPath) return new Response('Missing path', { status: 400 });
+        const resolved = path.resolve(rawPath);
+        const stat = await fs.stat(resolved);
+        if (!stat.isFile()) return new Response('Not a file', { status: 404 });
+        return net.fetch(pathToFileURL(resolved).toString());
+      } catch {
+        return new Response('File not found', { status: 404 });
+      }
+    });
+
     mainWindow = createMainWindow();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        mainWindow = createMainWindow();
+        protocol.handle('twh-file', async (request) => {
+      try {
+        const url = new URL(request.url);
+        const rawPath = url.searchParams.get('path');
+        if (!rawPath) return new Response('Missing path', { status: 400 });
+        const resolved = path.resolve(rawPath);
+        const stat = await fs.stat(resolved);
+        if (!stat.isFile()) return new Response('Not a file', { status: 404 });
+        return net.fetch(pathToFileURL(resolved).toString());
+      } catch {
+        return new Response('File not found', { status: 404 });
+      }
+    });
+
+    mainWindow = createMainWindow();
       }
     });
   });
