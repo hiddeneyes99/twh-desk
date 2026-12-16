@@ -178,6 +178,16 @@ export function CalendarPage({
   const [evStartTime, setEvStartTime] = useState('09:00');
   const [evEndTime, setEvEndTime] = useState('10:00');
   const [evCategory, setEvCategory] = useState<CalendarEventCategory>('meeting');
+  const [customCategories, setCustomCategories] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('twh.calendar.customCategories.v1');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
   const [evProjectId, setEvProjectId] = useState('');
   const [evDescription, setEvDescription] = useState('');
 
@@ -208,14 +218,20 @@ export function CalendarPage({
     }
     try {
       setError(null);
+      const hasCalendarApi = typeof api.listCalendarEvents === 'function';
       const [evList, taskList, projList] = await Promise.all([
-        api.listCalendarEvents(),
+        hasCalendarApi ? api.listCalendarEvents() : Promise.resolve([]),
         api.listTasks(),
         api.listProjects(),
       ]);
       setEvents(evList);
       setTasks(taskList);
       setProjects(projList);
+      if (!hasCalendarApi) {
+        setError(
+          'Calendar preload bridge is outdated in the running Electron window. Please close TWH Desk and restart "pnpm run dev" once.'
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load calendar.');
     } finally {
@@ -602,6 +618,42 @@ export function CalendarPage({
   };
 
   const activeFilterCount = Object.values(filters).filter((v) => !v).length;
+
+  const categoryOptions = useMemo<DropdownOption<string>[]>(() => {
+    const presetValues = new Set(CATEGORY_OPTIONS.map((o) => o.value));
+    const eventCats = events
+      .map((e) => e.category)
+      .filter((c) => c && !presetValues.has(c));
+    const mergedCustom = Array.from(new Set([...customCategories, ...eventCats]));
+    return [
+      ...CATEGORY_OPTIONS,
+      ...mergedCustom.map((c) => ({
+        value: c,
+        label: c.charAt(0).toUpperCase() + c.slice(1),
+        icon: 'label',
+      })),
+    ];
+  }, [customCategories, events]);
+
+  const handleAddCustomCategory = () => {
+    const trimmed = newCategoryName.trim().toLowerCase();
+    if (!trimmed) return;
+    if (!categoryOptions.some((o) => o.value === trimmed)) {
+      const next = [...customCategories, trimmed];
+      setCustomCategories(next);
+      try {
+        window.localStorage.setItem(
+          'twh.calendar.customCategories.v1',
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    setEvCategory(trimmed);
+    setNewCategoryName('');
+    setCreatingCategory(false);
+  };
 
   const projectOptions: DropdownOption<string>[] = [
     { value: '', label: 'No Project', icon: 'folder_off' },
@@ -1613,15 +1665,49 @@ export function CalendarPage({
               </div>
 
               <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Category
-                </span>
-                <CustomDropdown
-                  value={evCategory}
-                  options={CATEGORY_OPTIONS}
-                  fullWidth
-                  onChange={setEvCategory}
-                />
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Category
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCreatingCategory((v) => !v)}
+                    className="font-label text-label-sm text-secondary hover:underline"
+                  >
+                    {creatingCategory ? 'Cancel' : '+ New Category'}
+                  </button>
+                </div>
+                {creatingCategory ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomCategory();
+                        }
+                      }}
+                      placeholder="e.g. YouTube, Client Call"
+                      className="h-10 flex-1 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomCategory}
+                      className="twh-btn twh-btn-primary h-10 px-3"
+                    >
+                      Add
+                    </button>
+                  </div>
+                ) : (
+                  <CustomDropdown
+                    value={evCategory}
+                    options={categoryOptions}
+                    fullWidth
+                    onChange={setEvCategory}
+                  />
+                )}
               </div>
             </div>
 

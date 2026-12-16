@@ -1,9 +1,4 @@
-export type CalendarEventCategory =
-  | 'meeting'
-  | 'focus'
-  | 'deadline'
-  | 'reminder'
-  | 'personal';
+export type CalendarEventCategory = string;
 
 export interface CalendarEventRecord {
   id: string;

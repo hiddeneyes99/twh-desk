@@ -61,129 +61,180 @@ export function AnalogClock3D() {
 
       {/* 3D Analog Clock + Live Digital Clock */}
       <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6">
+        {/* Outer Metallic 3D Bezel */}
         <div
           aria-label="Live 3D Analog Clock"
-          className="relative w-[154px] h-[154px] rounded-full shrink-0 border-2 border-[#A78BFA]/45"
+          className="relative w-[166px] h-[166px] rounded-full shrink-0 p-[7px]"
           style={{
             background:
-              'radial-gradient(circle at 30% 25%, #243358 0%, #111A2E 52%, #080D1B 100%)',
+              'conic-gradient(from 210deg, #2D3B66, #7545F5 22%, #131B33 45%, #36C5F0 68%, #1C2544 88%, #2D3B66)',
             boxShadow:
-              '0 14px 32px rgba(4, 8, 20, 0.78), 0 0 28px rgba(117, 69, 245, 0.35), inset 0 2px 6px rgba(255, 255, 255, 0.18), inset 0 -8px 16px rgba(4, 8, 20, 0.85)',
+              '0 18px 38px rgba(3, 6, 18, 0.82), 0 0 32px rgba(117, 69, 245, 0.38), inset 0 2px 4px rgba(255,255,255,0.28)',
           }}
         >
+          {/* Inner Recessed Obsidian Dial */}
           <div
-            className="absolute inset-2 rounded-full border border-[#36C5F0]/25"
+            className="relative w-full h-full rounded-full border border-white/15 overflow-hidden"
             style={{
               background:
-                'radial-gradient(circle at 35% 30%, #17223B 0%, #0C1224 68%, #070B16 100%)',
+                'radial-gradient(circle at 32% 26%, #1D294A 0%, #0E152B 58%, #060A15 100%)',
+              boxShadow:
+                'inset 0 8px 18px rgba(0, 0, 0, 0.85), inset 0 -4px 10px rgba(117, 69, 245, 0.22)',
             }}
           >
-            <svg viewBox="0 0 140 140" className="w-full h-full">
+            <svg viewBox="0 0 160 160" className="w-full h-full">
               <defs>
-                <radialGradient id="dialGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#7545F5" stopOpacity="0.16" />
-                  <stop offset="100%" stopColor="#080D1B" stopOpacity="0" />
+                <radialGradient id="dialGlow3D" cx="50%" cy="45%" r="52%">
+                  <stop offset="0%" stopColor="#7545F5" stopOpacity="0.22" />
+                  <stop offset="65%" stopColor="#36C5F0" stopOpacity="0.05" />
+                  <stop offset="100%" stopColor="#060A15" stopOpacity="0" />
                 </radialGradient>
+                <filter id="handShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow dx="1.5" dy="2.5" stdDeviation="1.8" floodColor="#000000" floodOpacity="0.7" />
+                </filter>
               </defs>
-              <circle cx="70" cy="70" r="64" fill="url(#dialGlow)" />
-              {Array.from({ length: 12 }, (_, idx) => (
-                <line
-                  key={idx}
-                  x1="70"
-                  y1={idx % 3 === 0 ? '8' : '10'}
-                  x2="70"
-                  y2={idx % 3 === 0 ? '14' : '13'}
-                  stroke={idx % 3 === 0 ? '#36C5F0' : '#A78BFA'}
-                  strokeWidth={idx % 3 === 0 ? '2' : '1.2'}
-                  strokeLinecap="round"
-                  transform={`rotate(${idx * 30} 70 70)`}
-                />
-              ))}
+
+              <circle cx="80" cy="80" r="74" fill="url(#dialGlow3D)" />
+              <circle
+                cx="80"
+                cy="80"
+                r="66"
+                fill="none"
+                stroke="rgba(167,139,250,0.14)"
+                strokeWidth="1"
+              />
+
+              {/* 60 Minute / 12 Hour Ticks */}
+              {Array.from({ length: 60 }, (_, idx) => {
+                const isHour = idx % 5 === 0;
+                const isQuarter = idx % 15 === 0;
+                return (
+                  <line
+                    key={idx}
+                    x1="80"
+                    y1={isHour ? '8' : '10'}
+                    x2="80"
+                    y2={isQuarter ? '18' : isHour ? '15' : '13'}
+                    stroke={
+                      isQuarter
+                        ? '#36C5F0'
+                        : isHour
+                        ? '#C4B5FD'
+                        : 'rgba(148,163,184,0.38)'
+                    }
+                    strokeWidth={isQuarter ? '2.4' : isHour ? '1.6' : '0.9'}
+                    strokeLinecap="round"
+                    transform={`rotate(${idx * 6} 80 80)`}
+                  />
+                );
+              })}
+
+              {/* Cardinal Numerals */}
               <text
-                x="70"
-                y="23"
+                x="80"
+                y="29"
                 textAnchor="middle"
-                fill="#E8DEFF"
+                fill="#F3E8FF"
                 fontFamily="Mulish, sans-serif"
-                fontSize="11"
+                fontSize="12"
                 fontWeight="800"
               >
                 12
               </text>
               <text
-                x="121"
-                y="74"
+                x="135"
+                y="84"
                 textAnchor="middle"
-                fill="#929BB0"
+                fill="#CBD5E1"
                 fontFamily="Mulish, sans-serif"
-                fontSize="11"
+                fontSize="11.5"
                 fontWeight="700"
               >
                 3
               </text>
               <text
-                x="70"
-                y="124"
+                x="80"
+                y="139"
                 textAnchor="middle"
-                fill="#929BB0"
+                fill="#CBD5E1"
                 fontFamily="Mulish, sans-serif"
-                fontSize="11"
+                fontSize="11.5"
                 fontWeight="700"
               >
                 6
               </text>
               <text
-                x="19"
-                y="74"
+                x="25"
+                y="84"
                 textAnchor="middle"
-                fill="#929BB0"
+                fill="#CBD5E1"
                 fontFamily="Mulish, sans-serif"
-                fontSize="11"
+                fontSize="11.5"
                 fontWeight="700"
               >
                 9
               </text>
-              <line
-                x1="70"
-                y1="74"
-                x2="70"
-                y2="38"
-                stroke="#F1F3FA"
-                strokeWidth="4"
-                strokeLinecap="round"
-                transform={`rotate(${hourDeg} 70 70)`}
-              />
-              <line
-                x1="70"
-                y1="76"
-                x2="70"
-                y2="25"
-                stroke="#A78BFA"
-                strokeWidth="2.75"
-                strokeLinecap="round"
-                transform={`rotate(${minDeg} 70 70)`}
-              />
-              <line
-                x1="70"
-                y1="82"
-                x2="70"
-                y2="20"
-                stroke="#36C5F0"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                transform={`rotate(${secDeg} 70 70)`}
-              />
+
+              {/* Hour Hand */}
+              <g filter="url(#handShadow)" transform={`rotate(${hourDeg} 80 80)`}>
+                <line
+                  x1="80"
+                  y1="88"
+                  x2="80"
+                  y2="42"
+                  stroke="#F8FAFC"
+                  strokeWidth="4.8"
+                  strokeLinecap="round"
+                />
+              </g>
+
+              {/* Minute Hand */}
+              <g filter="url(#handShadow)" transform={`rotate(${minDeg} 80 80)`}>
+                <line
+                  x1="80"
+                  y1="90"
+                  x2="80"
+                  y2="26"
+                  stroke="#A78BFA"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+              </g>
+
+              {/* Second Hand */}
+              <g filter="url(#handShadow)" transform={`rotate(${secDeg} 80 80)`}>
+                <line
+                  x1="80"
+                  y1="96"
+                  x2="80"
+                  y2="20"
+                  stroke="#36C5F0"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </g>
+
+              {/* Center 3D Jewel Cap */}
               <circle
-                cx="70"
-                cy="70"
-                r="4.5"
+                cx="80"
+                cy="80"
+                r="6"
                 fill="#7545F5"
                 stroke="#36C5F0"
-                strokeWidth="1.5"
+                strokeWidth="2"
               />
+              <circle cx="80" cy="80" r="2" fill="#FFFFFF" />
             </svg>
+
+            {/* Glossy Domed Glass Sheen */}
+            <div
+              className="pointer-events-none absolute inset-0 rounded-full"
+              style={{
+                background:
+                  'linear-gradient(155deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 38%, rgba(0,0,0,0) 55%)',
+              }}
+            />
           </div>
-          <div className="pointer-events-none absolute inset-x-5 top-2 h-8 rounded-full bg-gradient-to-b from-white/15 to-transparent" />
         </div>
 
         {/* Live Digital Clock & Date Info */}

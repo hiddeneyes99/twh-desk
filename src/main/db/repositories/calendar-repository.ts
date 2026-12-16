@@ -23,18 +23,12 @@ interface CalendarEventRow extends Record<string, unknown> {
   updated_at: string;
 }
 
-const VALID_CATEGORIES = new Set<CalendarEventCategory>([
-  'meeting',
-  'focus',
-  'deadline',
-  'reminder',
-  'personal',
-]);
+function normalizeCategory(raw: string | undefined): CalendarEventCategory {
+  const trimmed = raw?.trim().toLowerCase();
+  return trimmed || 'meeting';
+}
 
 function mapRow(row: CalendarEventRow): CalendarEventRecord {
-  const cat = VALID_CATEGORIES.has(row.category as CalendarEventCategory)
-    ? (row.category as CalendarEventCategory)
-    : 'meeting';
   return {
     id: row.id,
     title: row.title,
@@ -43,7 +37,7 @@ function mapRow(row: CalendarEventRow): CalendarEventRecord {
     startTime: row.start_time,
     endTime: row.end_time,
     isAllDay: Boolean(row.is_all_day),
-    category: cat,
+    category: normalizeCategory(row.category),
     color: row.color || '#7545F5',
     projectId: row.project_id,
     taskId: row.task_id,
@@ -75,10 +69,7 @@ export class CalendarRepository extends BaseRepository {
     const id = randomUUID();
     const now = new Date().toISOString();
     const isAllDay = input.isAllDay ?? (!input.startTime && !input.endTime);
-    const category: CalendarEventCategory =
-      input.category && VALID_CATEGORIES.has(input.category)
-        ? input.category
-        : 'meeting';
+    const category = normalizeCategory(input.category);
     const color = input.color?.trim() || '#7545F5';
 
     await this.db.execute(
@@ -145,8 +136,8 @@ export class CalendarRepository extends BaseRepository {
       ? input.endTime
       : existing.end_time;
     const category =
-      input.category && VALID_CATEGORIES.has(input.category)
-        ? input.category
+      input.category !== undefined
+        ? normalizeCategory(input.category)
         : existing.category;
     const color =
       input.color !== undefined ? input.color.trim() || '#7545F5' : existing.color;
