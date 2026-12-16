@@ -8,6 +8,7 @@ import {
   MigrationRunner,
   type DatabaseAdapter,
 } from '../../src/main/db';
+import { ensureCalendarSchema } from '../../src/main/db/migrations/ensure-calendar-schema';
 
 const WORKER_SCRIPT = path.resolve(
   __dirname,
@@ -68,5 +69,33 @@ describe('CalendarRepository & 008_calendar Migration', () => {
     const deleted = await repo.deleteEvent(created.id);
     expect(deleted).toBe(true);
     expect((await repo.listEvents()).length).toBe(0);
+  });
+
+  it('upgrades legacy 001 calendar_events table without event_date', async () => {
+    await adapter!.execute(`DROP TABLE IF EXISTS calendar_events;`);
+    await adapter!.execute(`
+      CREATE TABLE calendar_events (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        start_at TEXT NOT NULL,
+        end_at TEXT NOT NULL,
+        all_day INTEGER NOT NULL DEFAULT 0,
+        project_id TEXT,
+        location TEXT NOT NULL DEFAULT '',
+        color TEXT NOT NULL DEFAULT '#7545F5',
+        recurrence_rule TEXT NOT NULL DEFAULT 'none',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+
+    await ensureCalendarSchema(adapter!);
+    const repo = new CalendarRepository(adapter!);
+    const created = await repo.createEvent({
+      title: 'Post-Upgrade Event',
+      eventDate: '2026-12-17',
+    });
+    expect(created.eventDate).toBe('2026-12-17');
   });
 });
