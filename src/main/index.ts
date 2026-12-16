@@ -5,6 +5,7 @@ import {
   ipcMain,
   nativeImage,
   net,
+  Notification,
   protocol,
   shell,
 } from 'electron';
@@ -21,6 +22,7 @@ import {
   CalendarRepository,
   createDatabaseAdapter,
   ExplorerRepository,
+  MetadataRepository,
   MigrationRunner,
   NoteRepository,
   ProjectRepository,
@@ -34,6 +36,10 @@ import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
 import { ensureNotesSchema } from './db/migrations/ensure-notes-schema';
 import { ensureExplorerSchema } from './db/migrations/ensure-explorer-schema';
 import { ensureCalendarSchema } from './db/migrations/ensure-calendar-schema';
+import {
+  DEFAULT_APP_SETTINGS,
+  type AppSettings,
+} from '../shared/settings';
 import type {
   CreateCalendarEventInput,
   UpdateCalendarEventInput,
@@ -763,6 +769,155 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.CALENDAR_DELETE, (_e, id: string) =>
     requireCalendarRepo().deleteEvent(id)
   );
+
+  // Settings & Storage Management (Phase 8)
+  const SETTINGS_KEY = 'app.settings.v1';
+  const mergeSettings = (raw: string | null): AppSettings => {
+    if (!raw) return DEFAULT_APP_SETTINGS;
+    try {
+      const parsed = JSON.parse(raw) as Partial<AppSettings>;
+      return {
+        general: { ...DEFAULT_APP_SETTINGS.general, ...parsed.general },
+        appearance: { ...DEFAULT_APP_SETTINGS.appearance, ...parsed.appearance },
+        dashboard: { ...DEFAULT_APP_SETTINGS.dashboard, ...parsed.dashboard },
+        tasks: { ...DEFAULT_APP_SETTINGS.tasks, ...parsed.tasks },
+        projects: { ...DEFAULT_APP_SETTINGS.projects, ...parsed.projects },
+        notes: { ...DEFAULT_APP_SETTINGS.notes, ...parsed.notes },
+        calendar: { ...DEFAULT_APP_SETTINGS.calendar, ...parsed.calendar },
+        notifications: {
+          ...DEFAULT_APP_SETTINGS.notifications,
+          ...parsed.notifications,
+        },
+        privacy: { ...DEFAULT_APP_SETTINGS.privacy, ...parsed.privacy },
+        integrations: {
+          ...DEFAULT_APP_SETTINGS.integrations,
+          ...parsed.integrations,
+        },
+      };
+    } catch {
+      return DEFAULT_APP_SETTINGS;
+    }
+  };
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {
+    if (!dbAdapter) return DEFAULT_APP_SETTINGS;
+    const meta = new MetadataRepository(dbAdapter);
+    const rec = await meta.get(SETTINGS_KEY);
+    return mergeSettings(rec?.value ?? null);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.SETTINGS_SAVE,
+    async (_e, next: AppSettings) => {
+      if (!dbAdapter) throw new Error('Database is not initialized.');
+      const meta = new MetadataRepository(dbAdapter);
+      const merged = mergeSettings(JSON.stringify(next));
+      await meta.set(SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_RESET, async () => {
+    if (!dbAdapter) return DEFAULT_APP_SETTINGS;
+    const meta = new MetadataRepository(dbAdapter);
+    await meta.set(SETTINGS_KEY, JSON.stringify(DEFAULT_APP_SETTINGS));
+    return DEFAULT_APP_SETTINGS;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STORAGE_GET_STATS, async () => {
+    if (!activeStorageConfig || !dbAdapter) {
+      throw new Error('Storage or database unavailable.');
+    }
+    const backupsDir = path.join(activeStorageConfig.dataRoot, 'Backups');
+    const [health, dbStat, backupEntries] = await Promise.all([
+      dbAdapter.healthCheck(),
+      fs.stat(activeStorageConfig.databaseFile).catch(() => null),
+      fs.readdir(backupsDir).catch(() => []),
+    ]);
+    return {
+      dataRoot: activeStorageConfig.dataRoot,
+      databaseFile: activeStorageConfig.databaseFile,
+      databaseBytes: dbStat?.size ?? 0,
+      backupsDir,
+      backupsCount: backupEntries.filter((f) => f.endsWith('.db')).length,
+      schemaVersion: health.schemaVersion,
+      journalMode: health.journalMode,
+      integrityOk: health.integrityOk,
+    };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STORAGE_CREATE_BACKUP, async () => {
+    if (!activeStorageConfig) throw new Error('Storage unavailable.');
+    const backupsDir = path.join(activeStorageConfig.dataRoot, 'Backups');
+    await fs.mkdir(backupsDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const dest = path.join(backupsDir, `twh-desk-backup-${stamp}.db`);
+    await fs.copyFile(activeStorageConfig.databaseFile, dest);
+    return dest;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STORAGE_VERIFY_INTEGRITY, async () => {
+    if (!dbAdapter) throw new Error('Database unavailable.');
+    const health = await dbAdapter.healthCheck();
+    return {
+      ok: health.integrityOk,
+      message: health.integrityOk
+        ? `SQLite integrity_check passed (schema v${health.schemaVersion}, ${health.journalMode.toUpperCase()} mode).`
+        : 'SQLite integrity_check reported an issue.',
+    };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STORAGE_OPEN_DATA_FOLDER, async () => {
+    if (!activeStorageConfig) throw new Error('Storage unavailable.');
+    await shell.openPath(activeStorageConfig.dataRoot);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STORAGE_EXPORT_JSON, async () => {
+    if (!taskRepo || !projectRepo || !noteRepo || !explorerRepo || !calendarRepo) {
+      throw new Error('Repositories not initialized.');
+    }
+    const res = await dialog.showSaveDialog(mainWindow ?? undefined!, {
+      title: 'Export TWH Desk Workspace (JSON)',
+      defaultPath: `twh-desk-export-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'JSON Backup', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePath) return null;
+
+    const [tasks, projects, notes, explorer, calendarEvents] = await Promise.all([
+      taskRepo.list(),
+      projectRepo.list(),
+      noteRepo.list(),
+      explorerRepo.list(),
+      calendarRepo.listEvents(),
+    ]);
+    await fs.writeFile(
+      res.filePath,
+      JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          version: app.getVersion(),
+          tasks,
+          projects,
+          notes,
+          explorer,
+          calendarEvents,
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    return res.filePath;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.NOTIFICATIONS_TEST, () => {
+    if (!Notification.isSupported()) return false;
+    new Notification({
+      title: 'TWH Desk',
+      body: 'Desktop notifications are active and working.',
+    }).show();
+    return true;
+  });
 }
 
 async function initializeDatabaseFoundation(): Promise<void> {

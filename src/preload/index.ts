@@ -34,6 +34,10 @@ import type {
   UpdateNoteInput,
 } from '../shared/notes';
 import type {
+  AppSettings,
+  StorageStatsSummary,
+} from '../shared/settings';
+import type {
   CalendarEventRecord,
   CreateCalendarEventInput,
   UpdateCalendarEventInput,
@@ -237,6 +241,23 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('calendar:update', id, input),
   deleteCalendarEvent: (id: string): Promise<boolean> =>
     ipcRenderer.invoke('calendar:delete', id),
+  getSettings: (): Promise<AppSettings> => ipcRenderer.invoke('settings:get'),
+  saveSettings: (next: AppSettings): Promise<AppSettings> =>
+    ipcRenderer.invoke('settings:save', next),
+  resetSettings: (): Promise<AppSettings> =>
+    ipcRenderer.invoke('settings:reset'),
+  getStorageStats: (): Promise<StorageStatsSummary> =>
+    ipcRenderer.invoke('storage:get-stats'),
+  createDatabaseBackup: (): Promise<string> =>
+    ipcRenderer.invoke('storage:create-backup'),
+  verifyDatabaseIntegrity: (): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('storage:verify-integrity'),
+  openDataFolder: (): Promise<void> =>
+    ipcRenderer.invoke('storage:open-data-folder'),
+  exportWorkspaceJson: (): Promise<string | null> =>
+    ipcRenderer.invoke('storage:export-json'),
+  sendTestNotification: (): Promise<boolean> =>
+    ipcRenderer.invoke('notifications:test'),
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

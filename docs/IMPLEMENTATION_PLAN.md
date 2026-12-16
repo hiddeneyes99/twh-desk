@@ -90,7 +90,7 @@ Development follows **incremental, one-task-at-a-time vertical slices** *(Approv
 
 ---
 
-## Phase 8 — Settings, Storage Management, Notifications & System Tray
+## Phase 8 — Settings, Storage Management, Notifications & System Tray *(COMPLETE)*
 - **Dependencies:** Phases 2–7.
 - **Deliverables:**
   - All 13 Settings categories persisted via Repository layer.

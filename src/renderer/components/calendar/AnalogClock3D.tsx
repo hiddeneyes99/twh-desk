@@ -1,4 +1,19 @@
 import { useEffect, useState } from 'react';
+import bannerImg from '../../assets/banner_mountain_ref.jpg';
+
+function getWeekNumber(d: Date): number {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+function getDayOfYear(d: Date): number {
+  const start = new Date(d.getFullYear(), 0, 0);
+  const diff = d.getTime() - start.getTime();
+  return Math.floor(diff / 86400000);
+}
 
 export function AnalogClock3D() {
   const [now, setNow] = useState(() => new Date());
@@ -18,127 +33,203 @@ export function AnalogClock3D() {
   const minDeg = minutes * 6;
   const hourDeg = hours * 30;
 
-  const digitalTime = now.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  });
+  const h12 = now.getHours() % 12 || 12;
+  const timeStr = `${String(h12).padStart(2, '0')}:${String(
+    now.getMinutes()
+  ).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
 
   const dateLine = now.toLocaleDateString('en-US', {
     weekday: 'long',
-    month: 'short',
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
   });
 
+  const weekNum = getWeekNumber(now);
+  const dayNum = getDayOfYear(now);
+
   return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container p-5 flex flex-col items-center gap-4 shadow-lg shadow-primary/10">
-      {/* 3D Glossy Analog Clock Dial */}
-      <div className="relative h-44 w-44 rounded-full p-2 bg-gradient-to-br from-[#2B1D54] via-[#121931] to-[#080D1B] shadow-[0_14px_30px_rgba(0,0,0,0.45),inset_0_2px_6px_rgba(167,139,250,0.35)] border border-primary/40 flex items-center justify-center">
-        <svg viewBox="0 0 200 200" className="h-full w-full drop-shadow-md">
-          <defs>
-            <radialGradient id="twh-clock-face" cx="50%" cy="42%" r="58%">
-              <stop offset="0%" stopColor="#1B2342" />
-              <stop offset="70%" stopColor="#0E1428" />
-              <stop offset="100%" stopColor="#070B17" />
-            </radialGradient>
-            <linearGradient id="twh-clock-rim" x1="0" y1="0" x2="200" y2="200">
-              <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.6" />
-              <stop offset="50%" stopColor="#36C5F0" stopOpacity="0.4" />
-              <stop offset="100%" stopColor="#7545F5" stopOpacity="0.7" />
-            </linearGradient>
-          </defs>
+    <div className="xl:col-span-7 relative overflow-hidden rounded-lg border border-outline bg-surface-container p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg shadow-primary/10">
+      <img
+        src={bannerImg}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover opacity-30 pointer-events-none"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-surface-container-low/95 via-surface-container/85 to-surface-container-low/75 pointer-events-none" />
 
-          {/* Outer Glass Rim & Inner Recessed Dial */}
-          <circle
-            cx="100"
-            cy="100"
-            r="94"
-            fill="url(#twh-clock-face)"
-            stroke="url(#twh-clock-rim)"
-            strokeWidth="3"
-          />
-          <circle
-            cx="100"
-            cy="100"
-            r="84"
-            fill="none"
-            stroke="rgba(255,255,255,0.06)"
-            strokeWidth="1"
-          />
-
-          {/* 12 Hour Markers */}
-          {Array.from({ length: 12 }, (_, idx) => {
-            const angle = idx * 30;
-            const isQuarter = idx % 3 === 0;
-            return (
+      {/* 3D Analog Clock + Live Digital Clock */}
+      <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6">
+        <div
+          aria-label="Live 3D Analog Clock"
+          className="relative w-[154px] h-[154px] rounded-full shrink-0 border-2 border-[#A78BFA]/45"
+          style={{
+            background:
+              'radial-gradient(circle at 30% 25%, #243358 0%, #111A2E 52%, #080D1B 100%)',
+            boxShadow:
+              '0 14px 32px rgba(4, 8, 20, 0.78), 0 0 28px rgba(117, 69, 245, 0.35), inset 0 2px 6px rgba(255, 255, 255, 0.18), inset 0 -8px 16px rgba(4, 8, 20, 0.85)',
+          }}
+        >
+          <div
+            className="absolute inset-2 rounded-full border border-[#36C5F0]/25"
+            style={{
+              background:
+                'radial-gradient(circle at 35% 30%, #17223B 0%, #0C1224 68%, #070B16 100%)',
+            }}
+          >
+            <svg viewBox="0 0 140 140" className="w-full h-full">
+              <defs>
+                <radialGradient id="dialGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#7545F5" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#080D1B" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <circle cx="70" cy="70" r="64" fill="url(#dialGlow)" />
+              {Array.from({ length: 12 }, (_, idx) => (
+                <line
+                  key={idx}
+                  x1="70"
+                  y1={idx % 3 === 0 ? '8' : '10'}
+                  x2="70"
+                  y2={idx % 3 === 0 ? '14' : '13'}
+                  stroke={idx % 3 === 0 ? '#36C5F0' : '#A78BFA'}
+                  strokeWidth={idx % 3 === 0 ? '2' : '1.2'}
+                  strokeLinecap="round"
+                  transform={`rotate(${idx * 30} 70 70)`}
+                />
+              ))}
+              <text
+                x="70"
+                y="23"
+                textAnchor="middle"
+                fill="#E8DEFF"
+                fontFamily="Mulish, sans-serif"
+                fontSize="11"
+                fontWeight="800"
+              >
+                12
+              </text>
+              <text
+                x="121"
+                y="74"
+                textAnchor="middle"
+                fill="#929BB0"
+                fontFamily="Mulish, sans-serif"
+                fontSize="11"
+                fontWeight="700"
+              >
+                3
+              </text>
+              <text
+                x="70"
+                y="124"
+                textAnchor="middle"
+                fill="#929BB0"
+                fontFamily="Mulish, sans-serif"
+                fontSize="11"
+                fontWeight="700"
+              >
+                6
+              </text>
+              <text
+                x="19"
+                y="74"
+                textAnchor="middle"
+                fill="#929BB0"
+                fontFamily="Mulish, sans-serif"
+                fontSize="11"
+                fontWeight="700"
+              >
+                9
+              </text>
               <line
-                key={idx}
-                x1="100"
-                y1={isQuarter ? '16' : '19'}
-                x2="100"
-                y2={isQuarter ? '28' : '25'}
-                stroke={isQuarter ? '#36C5F0' : '#A78BFA'}
-                strokeWidth={isQuarter ? '3' : '1.8'}
+                x1="70"
+                y1="74"
+                x2="70"
+                y2="38"
+                stroke="#F1F3FA"
+                strokeWidth="4"
                 strokeLinecap="round"
-                transform={`rotate(${angle} 100 100)`}
+                transform={`rotate(${hourDeg} 70 70)`}
               />
-            );
-          })}
+              <line
+                x1="70"
+                y1="76"
+                x2="70"
+                y2="25"
+                stroke="#A78BFA"
+                strokeWidth="2.75"
+                strokeLinecap="round"
+                transform={`rotate(${minDeg} 70 70)`}
+              />
+              <line
+                x1="70"
+                y1="82"
+                x2="70"
+                y2="20"
+                stroke="#36C5F0"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                transform={`rotate(${secDeg} 70 70)`}
+              />
+              <circle
+                cx="70"
+                cy="70"
+                r="4.5"
+                fill="#7545F5"
+                stroke="#36C5F0"
+                strokeWidth="1.5"
+              />
+            </svg>
+          </div>
+          <div className="pointer-events-none absolute inset-x-5 top-2 h-8 rounded-full bg-gradient-to-b from-white/15 to-transparent" />
+        </div>
 
-          {/* Hour Hand */}
-          <line
-            x1="100"
-            y1="106"
-            x2="100"
-            y2="52"
-            stroke="#F8FAFC"
-            strokeWidth="5.5"
-            strokeLinecap="round"
-            transform={`rotate(${hourDeg} 100 100)`}
-          />
-
-          {/* Minute Hand */}
-          <line
-            x1="100"
-            y1="108"
-            x2="100"
-            y2="34"
-            stroke="#C4B5FD"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            transform={`rotate(${minDeg} 100 100)`}
-          />
-
-          {/* Second Hand */}
-          <line
-            x1="100"
-            y1="116"
-            x2="100"
-            y2="26"
-            stroke="#36C5F0"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            transform={`rotate(${secDeg} 100 100)`}
-          />
-
-          {/* Center 3D Jewel Cap */}
-          <circle cx="100" cy="100" r="6" fill="#7545F5" stroke="#36C5F0" strokeWidth="2" />
-        </svg>
-
-        {/* Subtle Top Glass Specular Arc */}
-        <div className="pointer-events-none absolute inset-x-6 top-2.5 h-8 rounded-full bg-gradient-to-b from-white/15 to-transparent" />
+        {/* Live Digital Clock & Date Info */}
+        <div className="flex flex-col gap-1.5">
+          <div className="inline-flex items-center gap-2">
+            <span className="inline-block h-2 w-2 rounded-full bg-tertiary" />
+            <span className="font-label text-label-sm uppercase tracking-wider text-tertiary">
+              Live Command Clock
+            </span>
+          </div>
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-display text-display-md text-on-surface tabular-nums">
+              {timeStr}
+            </span>
+            <span className="rounded-md border border-secondary/40 bg-primary-container px-2 py-0.5 font-headline text-title-lg text-secondary">
+              {ampm}
+            </span>
+          </div>
+          <div className="font-headline text-title-lg text-on-surface text-balance">
+            {dateLine}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <span className="rounded border border-outline bg-surface-container-low/90 px-2 py-0.5 font-mono text-mono-sm text-secondary tabular-nums">
+              Week {weekNum}
+            </span>
+            <span className="rounded border border-outline bg-surface-container-low/90 px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              Day {dayNum}
+            </span>
+          </div>
+        </div>
       </div>
 
-      {/* Live Digital Clock */}
-      <div className="text-center flex flex-col items-center gap-0.5">
-        <div className="font-mono text-2xl font-bold tracking-tight text-on-surface tabular-nums">
-          {digitalTime}
-        </div>
-        <div className="font-body text-body-sm text-secondary font-medium">
-          {dateLine}
-        </div>
+      {/* Motivational Quote */}
+      <div className="relative z-10 flex flex-col md:items-end md:text-right max-w-xs border-t md:border-t-0 md:border-l border-outline-variant/80 pt-3 md:pt-0 md:pl-5">
+        <span
+          className="material-symbols-outlined text-2xl text-secondary mb-1"
+          aria-hidden="true"
+        >
+          format_quote
+        </span>
+        <p className="font-body text-body-md text-on-surface italic text-pretty">
+          &ldquo;Small steps lead to big changes.&rdquo;
+        </p>
+        <span className="mt-1 font-label text-label-sm text-on-surface-variant">
+          — TWH Desk
+        </span>
       </div>
     </div>
   );

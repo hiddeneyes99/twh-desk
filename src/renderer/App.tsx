@@ -41,6 +41,11 @@ const CalendarPage = lazy(() =>
     default: m.CalendarPage,
   }))
 );
+const SettingsPage = lazy(() =>
+  import('./components/settings/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
+  }))
+);
 
 function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
   const wave = document.createElement('div');
@@ -201,12 +206,16 @@ export function App() {
       api.getAppInfo(),
       api.getDatabaseHealth(),
       api.isWindowMaximized(),
+      api.getSettings().catch(() => null),
     ])
-      .then(([info, health, maximized]) => {
+      .then(([info, health, maximized, savedSettings]) => {
         if (active) {
           setAppInfo(info);
           setDbHealth(health);
           setIsMaximized(maximized);
+          if (savedSettings?.appearance?.theme) {
+            setIsLight(savedSettings.appearance.theme === 'light');
+          }
         }
       })
       .catch((err: unknown) => {
@@ -430,6 +439,23 @@ export function App() {
             searchQuery={searchQuery}
             onOpenTask={(tid) => navigateTo('tasks', tid, null, null)}
             onOpenProject={(pid) => navigateTo('projects', null, pid, null)}
+            onNavigateTasks={() => handleSelectRoute('tasks')}
+            onNavigateNotes={() => handleSelectRoute('notes')}
+          />
+        </Suspense>
+      ) : activeRoute === 'settings' ? (
+        <Suspense
+          fallback={
+            <div className="col-span-12 rounded-lg border border-outline-variant bg-surface-container p-gutter-xl font-body text-body-md text-on-surface-variant">
+              Loading Settings...
+            </div>
+          }
+        >
+          <SettingsPage
+            isLight={isLight}
+            onSetLight={(light) => setIsLight(light)}
+            appInfo={appInfo}
+            dbHealth={dbHealth}
           />
         </Suspense>
       ) : (

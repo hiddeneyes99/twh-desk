@@ -5,10 +5,11 @@ import type {
 } from '../../../shared/calendar';
 import type { ProjectMilestoneRecord, ProjectRecord } from '../../../shared/projects';
 import type { TaskRecord } from '../../../shared/tasks';
-import { DatePicker } from '../common/DatePicker';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
+import { DatePicker } from '../common/DatePicker';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
+import { computeProjectProgress } from '../projects/project-utils';
 import { AnalogClock3D } from './AnalogClock3D';
 
 type CalendarMode = 'month' | 'week' | 'day' | 'agenda';
@@ -17,6 +18,8 @@ interface CalendarPageProps {
   searchQuery: string;
   onOpenTask: (taskId: string) => void;
   onOpenProject: (projectId: string) => void;
+  onNavigateTasks?: () => void;
+  onNavigateNotes?: () => void;
 }
 
 type UnifiedCalendarItem =
@@ -141,6 +144,8 @@ export function CalendarPage({
   searchQuery,
   onOpenTask,
   onOpenProject,
+  onNavigateTasks,
+  onNavigateNotes,
 }: CalendarPageProps) {
   const today = useMemo(() => new Date(), []);
   const todayKey = toDateKey(today);
@@ -150,6 +155,13 @@ export function CalendarPage({
   const [selectedDayKey, setSelectedDayKey] = useState<string>(todayKey);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState<number>(today.getFullYear());
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filters, setFilters] = useState({
+    events: true,
+    deadlines: true,
+    scheduled: true,
+    milestones: true,
+  });
 
   const [events, setEvents] = useState<CalendarEventRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
@@ -215,47 +227,56 @@ export function CalendarPage({
     void loadAll();
   }, [loadAll]);
 
-  // Unified items map across Events, Task Deadlines (dueDate), Scheduled Tasks (scheduledDate), and Project Milestones
   const unifiedItems = useMemo<UnifiedCalendarItem[]>(() => {
     const list: UnifiedCalendarItem[] = [];
     const q = searchQuery.trim().toLowerCase();
 
-    for (const ev of events) {
-      if (q && !`${ev.title} ${ev.description} ${ev.category}`.toLowerCase().includes(q)) {
-        continue;
+    if (filters.events) {
+      for (const ev of events) {
+        if (
+          q &&
+          !`${ev.title} ${ev.description} ${ev.category}`
+            .toLowerCase()
+            .includes(q)
+        ) {
+          continue;
+        }
+        list.push({
+          id: `ev-${ev.id}`,
+          kind: 'event',
+          date: ev.eventDate,
+          timeLabel: ev.isAllDay
+            ? 'All day'
+            : `${ev.startTime ?? ''}${ev.endTime ? `–${ev.endTime}` : ''}`.trim() ||
+              'Timed',
+          title: ev.title,
+          badge: ev.category,
+          accentClass:
+            ev.category === 'focus'
+              ? 'border-secondary/45 bg-secondary/15 text-secondary'
+              : ev.category === 'deadline'
+              ? 'border-error/45 bg-error/15 text-error'
+              : ev.category === 'reminder'
+              ? 'border-warning/45 bg-warning/15 text-warning'
+              : ev.category === 'personal'
+              ? 'border-success/45 bg-success/15 text-success'
+              : 'border-primary/45 bg-primary/15 text-tertiary',
+          event: ev,
+        });
       }
-      list.push({
-        id: `ev-${ev.id}`,
-        kind: 'event',
-        date: ev.eventDate,
-        timeLabel: ev.isAllDay
-          ? 'All day'
-          : `${ev.startTime ?? ''}${ev.endTime ? `–${ev.endTime}` : ''}`.trim() ||
-            'Timed',
-        title: ev.title,
-        badge: ev.category,
-        accentClass:
-          ev.category === 'focus'
-            ? 'border-secondary/45 bg-secondary/15 text-secondary'
-            : ev.category === 'deadline'
-            ? 'border-error/45 bg-error/15 text-error'
-            : ev.category === 'reminder'
-            ? 'border-warning/45 bg-warning/15 text-warning'
-            : ev.category === 'personal'
-            ? 'border-success/45 bg-success/15 text-success'
-            : 'border-primary/45 bg-primary/15 text-tertiary',
-        event: ev,
-      });
     }
 
     for (const t of tasks) {
-      if (q && !`${t.title} ${t.description} ${t.category}`.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !`${t.title} ${t.description} ${t.category}`.toLowerCase().includes(q)
+      ) {
         continue;
       }
       const due = normalizeDatePrefix(t.dueDate);
       const sched = normalizeDatePrefix(t.scheduledDate);
 
-      if (due) {
+      if (due && filters.deadlines) {
         list.push({
           id: `due-${t.id}`,
           kind: 'task-due',
@@ -272,7 +293,7 @@ export function CalendarPage({
         });
       }
 
-      if (sched) {
+      if (sched && filters.scheduled) {
         list.push({
           id: `sched-${t.id}`,
           kind: 'task-scheduled',
@@ -290,30 +311,32 @@ export function CalendarPage({
       }
     }
 
-    for (const p of projects) {
-      for (const m of p.milestones) {
-        const target = normalizeDatePrefix(m.targetDate);
-        if (!target) continue;
-        if (q && !`${m.title} ${p.name}`.toLowerCase().includes(q)) continue;
-        list.push({
-          id: `ms-${m.id}`,
-          kind: 'milestone',
-          date: target,
-          timeLabel: p.name,
-          title: m.title,
-          badge: 'Milestone',
-          accentClass: m.isCompleted
-            ? 'border-success/40 bg-success/15 text-success line-through opacity-75'
-            : 'border-warning/45 bg-warning/15 text-warning',
-          isCompleted: m.isCompleted,
-          project: p,
-          milestone: m,
-        });
+    if (filters.milestones) {
+      for (const p of projects) {
+        for (const m of p.milestones) {
+          const target = normalizeDatePrefix(m.targetDate);
+          if (!target) continue;
+          if (q && !`${m.title} ${p.name}`.toLowerCase().includes(q)) continue;
+          list.push({
+            id: `ms-${m.id}`,
+            kind: 'milestone',
+            date: target,
+            timeLabel: p.name,
+            title: m.title,
+            badge: 'Milestone',
+            accentClass: m.isCompleted
+              ? 'border-success/40 bg-success/15 text-success line-through opacity-75'
+              : 'border-warning/45 bg-warning/15 text-warning',
+            isCompleted: m.isCompleted,
+            project: p,
+            milestone: m,
+          });
+        }
       }
     }
 
     return list;
-  }, [events, tasks, projects, searchQuery]);
+  }, [events, tasks, projects, searchQuery, filters]);
 
   const itemsByDate = useMemo(() => {
     const map = new Map<string, UnifiedCalendarItem[]>();
@@ -325,49 +348,93 @@ export function CalendarPage({
     return map;
   }, [unifiedItems]);
 
-  // Daily Completion Statistics
-  const completionStats = useMemo(() => {
-    const todayCompleted = tasks.filter(
-      (t) => normalizeDatePrefix(t.completedAt) === todayKey
-    ).length;
-    const todayTotalScheduledOrDue = tasks.filter(
+  // Top Productivity Summary Cards
+  const topSummary = useMemo(() => {
+    const todayTasks = tasks.filter(
       (t) =>
         normalizeDatePrefix(t.dueDate) === todayKey ||
         normalizeDatePrefix(t.scheduledDate) === todayKey ||
         normalizeDatePrefix(t.completedAt) === todayKey
-    ).length;
+    );
+    const todayDone = todayTasks.filter((t) => t.status === 'completed').length;
+    const todayPct =
+      todayTasks.length > 0
+        ? Math.round((todayDone / todayTasks.length) * 100)
+        : 0;
 
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(today, i - 6);
-      const key = toDateKey(d);
-      const count = tasks.filter(
-        (t) => normalizeDatePrefix(t.completedAt) === key
-      ).length;
-      return {
-        key,
-        label: WEEKDAYS[d.getDay()].slice(0, 2),
-        count,
-      };
-    });
-    const maxCount = Math.max(1, ...last7Days.map((x) => x.count));
+    const upcomingEv = events
+      .filter((e) => e.eventDate >= todayKey)
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+
+    const activeProjects = projects.filter(
+      (p) => p.status === 'active' || p.status === 'planned'
+    );
+    const avgProjPct =
+      activeProjects.length > 0
+        ? Math.round(
+            activeProjects.reduce(
+              (acc, p) => acc + computeProjectProgress(p, tasks).percent,
+              0
+            ) / activeProjects.length
+          )
+        : 0;
 
     return {
-      todayCompleted,
-      todayTotalScheduledOrDue,
-      last7Days,
-      maxCount,
+      todayTotal: todayTasks.length,
+      todayDone,
+      todayPct,
+      upcomingEventCount: upcomingEv.length,
+      nextEventTitle: upcomingEv[0]?.title ?? 'None',
+      activeProjectCount: activeProjects.length,
+      avgProjPct,
     };
-  }, [tasks, today, todayKey]);
+  }, [tasks, events, projects, todayKey]);
 
+  // Selected Date Panel Metrics
   const selectedDayItems = itemsByDate.get(selectedDayKey) ?? [];
+  const selectedDateMetrics = useMemo(() => {
+    const dayTasks = tasks.filter(
+      (t) =>
+        normalizeDatePrefix(t.dueDate) === selectedDayKey ||
+        normalizeDatePrefix(t.scheduledDate) === selectedDayKey
+    );
+    const completed = dayTasks.filter((t) => t.status === 'completed').length;
+    const pending = dayTasks.filter((t) => t.status !== 'completed').length;
+    const overdue = tasks.filter((t) => {
+      const due = normalizeDatePrefix(t.dueDate);
+      return due && due < todayKey && t.status !== 'completed';
+    }).length;
+    const pct =
+      dayTasks.length > 0 ? Math.round((completed / dayTasks.length) * 100) : 0;
+    const dayEvents = selectedDayItems.filter((i) => i.kind === 'event').length;
 
-  const upcomingItems = useMemo(() => {
+    return {
+      total: dayTasks.length,
+      completed,
+      pending,
+      overdue,
+      pct,
+      dayEvents,
+    };
+  }, [tasks, selectedDayKey, selectedDayItems, todayKey]);
+
+  const upcomingThisWeek = useMemo(() => {
     const next7End = toDateKey(addDays(today, 7));
     return unifiedItems
       .filter((item) => item.date >= todayKey && item.date <= next7End)
       .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 8);
+      .slice(0, 6);
   }, [unifiedItems, today, todayKey]);
+
+  const overdueTasks = useMemo(() => {
+    return tasks
+      .filter((t) => {
+        const due = normalizeDatePrefix(t.dueDate);
+        return due && due < todayKey && t.status !== 'completed';
+      })
+      .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
+      .slice(0, 6);
+  }, [tasks, todayKey]);
 
   // Month Grid Cells (42 cells)
   const monthCells = useMemo(() => {
@@ -386,7 +453,7 @@ export function CalendarPage({
     });
   }, [cursorDate]);
 
-  // Week Columns (7 days around cursorDate)
+  // Week Columns
   const weekDays = useMemo(() => {
     const start = addDays(cursorDate, -cursorDate.getDay());
     return Array.from({ length: 7 }, (_, i) => {
@@ -534,6 +601,8 @@ export function CalendarPage({
     }
   };
 
+  const activeFilterCount = Object.values(filters).filter((v) => !v).length;
+
   const projectOptions: DropdownOption<string>[] = [
     { value: '', label: 'No Project', icon: 'folder_off' },
     ...projects.map((p) => ({
@@ -543,44 +612,17 @@ export function CalendarPage({
     })),
   ];
 
-  const agendaDates = useMemo(() => {
-    const keys = Array.from(itemsByDate.keys()).sort();
-    return keys;
-  }, [itemsByDate]);
+  const selectedDateObj = parseDateKey(selectedDayKey);
+  const agendaDates = useMemo(
+    () => Array.from(itemsByDate.keys()).sort(),
+    [itemsByDate]
+  );
 
   return (
     <div
       id="page-calendar"
-      className="col-span-12 flex-1 flex flex-col gap-4 animate-page-enter"
+      className="col-span-12 flex-1 flex flex-col gap-5 animate-page-enter"
     >
-      {/* Top Page Header */}
-      <section className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-headline text-headline-lg text-on-surface">
-            Calendar
-          </h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container px-3 py-0.5 font-mono text-mono-sm text-secondary">
-            <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
-            {events.length} events ·{' '}
-            {tasks.filter((t) => t.dueDate && t.status !== 'completed').length}{' '}
-            deadlines ·{' '}
-            {tasks.filter((t) => t.scheduledDate && t.status !== 'completed').length}{' '}
-            scheduled
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openCreateEvent(selectedDayKey)}
-            className="twh-btn twh-btn-primary h-9 px-3.5"
-          >
-            <span className="material-symbols-outlined text-base">add</span>
-            <span>New Event</span>
-          </button>
-        </div>
-      </section>
-
       {error && (
         <div className="rounded-lg border border-error/40 bg-error/15 p-3 text-error flex justify-between">
           <span>{error}</span>
@@ -594,18 +636,112 @@ export function CalendarPage({
         </div>
       )}
 
-      {/* Main 12-Col Grid: Left Calendar Workspace + Right Live Clocks & Schedule */}
-      <div className="grid grid-cols-12 gap-4 items-start">
-        {/* Left: Main Calendar Panel */}
-        <section className="col-span-12 lg:col-span-8 xl:col-span-9 rounded-xl border border-outline-variant bg-surface-container p-4 md:p-5 flex flex-col gap-4 min-h-[620px]">
-          {/* Stitch Calendar Toolbar */}
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant pb-3.5">
-            <div className="flex items-center gap-2">
+      {/* SECTION 1: LIVE 3D CLOCK + PRODUCTIVITY SUMMARY CARDS (STITCH 1:1) */}
+      <section
+        aria-label="Live Clock and Productivity Summary"
+        className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch"
+      >
+        <AnalogClock3D />
+
+        <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Today's Tasks */}
+          <div className="rounded-lg border border-outline-variant bg-surface-container p-5 flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="font-label text-label-lg text-on-surface-variant truncate">
+                Today&apos;s Tasks
+              </span>
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-secondary">
+                <span className="material-symbols-outlined text-lg">
+                  task_alt
+                </span>
+              </span>
+            </div>
+            <div>
+              <div className="font-headline text-headline-lg text-on-surface tabular-nums">
+                {topSummary.todayDone} / {topSummary.todayTotal}
+              </div>
+              <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                {topSummary.todayDone} completed today
+              </p>
+            </div>
+            <div className="h-2 w-full rounded-full bg-surface-container-low overflow-hidden">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${topSummary.todayPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Upcoming Events */}
+          <div className="rounded-lg border border-outline-variant bg-surface-container p-5 flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="font-label text-label-lg text-on-surface-variant truncate">
+                Upcoming Events
+              </span>
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-tertiary/15 text-tertiary">
+                <span className="material-symbols-outlined text-lg">event</span>
+              </span>
+            </div>
+            <div>
+              <div className="font-headline text-headline-lg text-on-surface tabular-nums">
+                {topSummary.upcomingEventCount}
+              </div>
+              <p className="font-body text-body-sm text-on-surface-variant mt-0.5 truncate">
+                Next: {topSummary.nextEventTitle}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="inline-block h-2 w-2 rounded-full bg-tertiary" />
+              <span className="font-label text-label-sm text-tertiary">
+                Synced with Projects
+              </span>
+            </div>
+          </div>
+
+          {/* Active Projects */}
+          <div className="rounded-lg border border-outline-variant bg-surface-container p-5 flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-label text-label-lg text-on-surface-variant">
+                Active Projects
+              </span>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-success/15 text-success">
+                <span className="material-symbols-outlined text-lg">
+                  folder_open
+                </span>
+              </span>
+            </div>
+            <div>
+              <div className="font-headline text-headline-lg text-on-surface tabular-nums">
+                {topSummary.activeProjectCount}
+              </div>
+              <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                {topSummary.avgProjPct}% avg progress
+              </p>
+            </div>
+            <div className="h-2 w-full rounded-full bg-surface-container-low overflow-hidden">
+              <div
+                className="h-full rounded-full bg-tertiary transition-all"
+                style={{ width: `${topSummary.avgProjPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 2: CALENDAR TOOLBAR + MAIN CALENDAR + SELECTED DATE PANEL */}
+      <section
+        aria-label="Calendar Workspace"
+        className="flex flex-col gap-4"
+      >
+        {/* Calendar Command Toolbar */}
+        <div className="rounded-lg border border-outline-variant bg-surface-container p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center rounded-lg border border-outline-variant bg-surface-container-low p-0.5">
               <button
                 type="button"
                 onClick={() => shiftPeriod(-1)}
                 aria-label="Previous period"
-                className="twh-btn-icon h-8 w-8"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
               >
                 <span className="material-symbols-outlined text-base">
                   chevron_left
@@ -618,7 +754,7 @@ export function CalendarPage({
                   setCursorDate(now);
                   setSelectedDayKey(toDateKey(now));
                 }}
-                className="twh-btn twh-btn-secondary h-8 px-3"
+                className="px-3 h-8 rounded-md font-label text-label-sm text-secondary hover:bg-surface-container-high"
               >
                 Today
               </button>
@@ -626,115 +762,171 @@ export function CalendarPage({
                 type="button"
                 onClick={() => shiftPeriod(1)}
                 aria-label="Next period"
-                className="twh-btn-icon h-8 w-8"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
               >
                 <span className="material-symbols-outlined text-base">
                   chevron_right
                 </span>
               </button>
-
-              <div className="relative ml-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickerYear(cursorDate.getFullYear());
-                    setMonthPickerOpen((v) => !v);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-transparent px-2.5 py-1 hover:border-outline-variant hover:bg-surface-container-high transition-colors"
-                >
-                  <span className="material-symbols-outlined text-lg text-secondary">
-                    calendar_month
-                  </span>
-                  <h2 className="font-headline text-title-lg text-on-surface">
-                    {periodTitle}
-                  </h2>
-                  <span className="material-symbols-outlined text-base text-on-surface-variant">
-                    expand_more
-                  </span>
-                </button>
-
-                {monthPickerOpen && (
-                  <div className="animate-modal-enter absolute left-0 top-full z-50 mt-2 w-72 rounded-xl border border-outline bg-surface-container p-3 shadow-2xl flex flex-col gap-3">
-                    <div className="flex items-center justify-between border-b border-outline-variant pb-2">
-                      <button
-                        type="button"
-                        onClick={() => setPickerYear((y) => y - 1)}
-                        className="twh-btn-icon h-7 w-7"
-                      >
-                        <span className="material-symbols-outlined text-base">
-                          chevron_left
-                        </span>
-                      </button>
-                      <span className="font-mono text-mono-sm font-bold text-on-surface">
-                        {pickerYear}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setPickerYear((y) => y + 1)}
-                        className="twh-btn-icon h-7 w-7"
-                      >
-                        <span className="material-symbols-outlined text-base">
-                          chevron_right
-                        </span>
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {SHORT_MONTHS.map((mName, idx) => {
-                        const active =
-                          cursorDate.getFullYear() === pickerYear &&
-                          cursorDate.getMonth() === idx;
-                        return (
-                          <button
-                            key={mName}
-                            type="button"
-                            onClick={() => {
-                              setCursorDate(new Date(pickerYear, idx, 1));
-                              setMonthPickerOpen(false);
-                            }}
-                            className={`rounded-md py-1.5 font-label text-label-sm transition-colors ${
-                              active
-                                ? 'bg-primary text-on-primary'
-                                : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high'
-                            }`}
-                          >
-                            {mName}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="flex justify-between border-t border-outline-variant pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const now = new Date();
-                          setCursorDate(now);
-                          setSelectedDayKey(toDateKey(now));
-                          setMonthPickerOpen(false);
-                        }}
-                        className="font-label text-label-sm text-secondary hover:underline"
-                      >
-                        Jump to Today
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMonthPickerOpen(false)}
-                        className="twh-btn twh-btn-secondary h-7 px-2.5"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
             </div>
 
-            {/* Day | Week | Month | Agenda Mode Tabs */}
+            <h1 className="font-headline text-headline-md text-on-surface ml-1">
+              {periodTitle}
+            </h1>
+
+            {/* Month / Year Picker Popover */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerYear(cursorDate.getFullYear());
+                  setMonthPickerOpen((v) => !v);
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low px-2.5 font-mono text-mono-sm text-on-surface hover:border-primary/50"
+              >
+                <span className="material-symbols-outlined text-base text-secondary">
+                  calendar_month
+                </span>
+                <span>
+                  {SHORT_MONTHS[cursorDate.getMonth()]}{' '}
+                  {cursorDate.getFullYear()}
+                </span>
+                <span className="material-symbols-outlined text-sm text-on-surface-variant">
+                  expand_more
+                </span>
+              </button>
+
+              {monthPickerOpen && (
+                <div className="animate-modal-enter absolute left-0 top-11 z-40 w-72 rounded-xl border border-outline bg-surface-container p-3 shadow-2xl flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-outline-variant pb-2">
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y - 1)}
+                      className="twh-btn-icon h-7 w-7"
+                    >
+                      <span className="material-symbols-outlined text-base">
+                        chevron_left
+                      </span>
+                    </button>
+                    <span className="font-mono text-mono-sm font-bold text-on-surface">
+                      {pickerYear}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y + 1)}
+                      className="twh-btn-icon h-7 w-7"
+                    >
+                      <span className="material-symbols-outlined text-base">
+                        chevron_right
+                      </span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SHORT_MONTHS.map((mName, idx) => {
+                      const active =
+                        cursorDate.getFullYear() === pickerYear &&
+                        cursorDate.getMonth() === idx;
+                      return (
+                        <button
+                          key={mName}
+                          type="button"
+                          onClick={() => {
+                            setCursorDate(new Date(pickerYear, idx, 1));
+                            setMonthPickerOpen(false);
+                          }}
+                          className={`rounded-md py-1.5 font-label text-label-sm transition-colors ${
+                            active
+                              ? 'bg-primary text-on-primary'
+                              : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high'
+                          }`}
+                        >
+                          {mName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Filter Popover */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setFilterOpen((v) => !v)}
+                className="twh-btn twh-btn-secondary h-8 px-3"
+              >
+                <span className="material-symbols-outlined text-base">
+                  filter_list
+                </span>
+                <span>Filter</span>
+                {activeFilterCount > 0 && (
+                  <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] text-on-primary">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+
+              {filterOpen && (
+                <div className="animate-modal-enter absolute right-0 top-10 z-40 w-64 rounded-xl border border-outline bg-surface-container p-3 shadow-2xl flex flex-col gap-2">
+                  <div className="flex items-center justify-between border-b border-outline-variant pb-1.5">
+                    <span className="font-label text-label-sm text-on-surface">
+                      Show on Calendar
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFilters({
+                          events: true,
+                          deadlines: true,
+                          scheduled: true,
+                          milestones: true,
+                        })
+                      }
+                      className="font-label text-label-sm text-secondary hover:underline"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  {(
+                    [
+                      ['events', 'Calendar Events'],
+                      ['deadlines', 'Task Deadlines (Due)'],
+                      ['scheduled', 'Scheduled Tasks'],
+                      ['milestones', 'Project Milestones'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="flex items-center gap-2 font-body text-body-sm text-on-surface cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={filters[key]}
+                        onChange={(e) =>
+                          setFilters((prev) => ({
+                            ...prev,
+                            [key]: e.target.checked,
+                          }))
+                        }
+                        className="accent-primary"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Day | Week | Month | Agenda Tabs */}
             <div
               role="tablist"
               aria-label="Calendar mode"
               className="inline-flex h-8 items-center rounded-lg border border-outline-variant bg-surface-container-low p-0.5 gap-0.5"
             >
-              {(['day', 'week', 'month', 'agenda'] as const).map((m) => (
+              {(['month', 'week', 'day', 'agenda'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -751,433 +943,633 @@ export function CalendarPage({
                 </button>
               ))}
             </div>
-          </header>
 
-          {/* Legend */}
-          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-on-surface-variant">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-primary" /> Event
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-error" /> Task Deadline (Due)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-secondary" /> Scheduled Task
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-warning" /> Project Milestone
-            </span>
+            <button
+              type="button"
+              onClick={() => openCreateEvent(selectedDayKey)}
+              className="twh-btn twh-btn-primary h-8 px-3"
+            >
+              <span className="material-symbols-outlined text-base">add</span>
+              <span>New Event</span>
+            </button>
           </div>
+        </div>
 
-          {loading ? (
-            <div className="grid grid-cols-7 gap-2 flex-1">
-              {Array.from({ length: 14 }, (_, i) => (
-                <div
-                  key={i}
-                  className="h-24 rounded-lg bg-surface-container-high skeleton-bar"
-                />
-              ))}
-            </div>
-          ) : mode === 'month' ? (
-            <div className="flex-1 flex flex-col gap-1.5">
-              <div className="grid grid-cols-7 gap-1.5 text-center font-label text-label-sm text-on-surface-variant pb-1">
-                {WEEKDAYS.map((w) => (
-                  <div key={w}>{w}</div>
+        {/* 12-Col Grid: 8-Col Calendar Canvas + 4-Col Sticky Selected Date Details */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Left: Calendar Grid */}
+          <div className="xl:col-span-8 rounded-lg border border-outline-variant bg-surface-container p-4 flex flex-col gap-3 min-h-[540px]">
+            {loading ? (
+              <div className="grid grid-cols-7 gap-2 flex-1">
+                {Array.from({ length: 14 }, (_, i) => (
+                  <div
+                    key={i}
+                    className="h-24 rounded-lg bg-surface-container-high skeleton-bar"
+                  />
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-1.5 flex-1">
-                {monthCells.map((cell) => {
-                  const dayItems = itemsByDate.get(cell.key) ?? [];
-                  const isToday = cell.key === todayKey;
-                  const isSelected = cell.key === selectedDayKey;
+            ) : mode === 'month' ? (
+              <div className="flex-1 flex flex-col gap-1.5">
+                <div className="grid grid-cols-7 gap-1.5 text-center font-label text-label-sm text-on-surface-variant pb-1">
+                  {WEEKDAYS.map((w) => (
+                    <div key={w}>{w}</div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1.5 flex-1">
+                  {monthCells.map((cell) => {
+                    const dayItems = itemsByDate.get(cell.key) ?? [];
+                    const isToday = cell.key === todayKey;
+                    const isSelected = cell.key === selectedDayKey;
+                    return (
+                      <div
+                        key={cell.key}
+                        onClick={() => setSelectedDayKey(cell.key)}
+                        onDoubleClick={() => openCreateEvent(cell.key)}
+                        className={`min-h-[88px] rounded-lg border p-1.5 cursor-pointer transition-colors flex flex-col gap-1 ${
+                          isSelected
+                            ? 'border-primary bg-primary/10 ring-1 ring-primary/40'
+                            : isToday
+                            ? 'border-secondary/60 bg-secondary/5'
+                            : cell.inMonth
+                            ? 'border-outline-variant bg-surface-container-low hover:border-primary/40'
+                            : 'border-outline-variant/40 bg-surface-container-low/35 opacity-55'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between px-1">
+                          <span
+                            className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs ${
+                              isToday
+                                ? 'bg-secondary text-surface font-bold'
+                                : 'text-on-surface'
+                            }`}
+                          >
+                            {cell.date.getDate()}
+                          </span>
+                          {dayItems.length > 0 && (
+                            <span className="font-mono text-[10px] text-on-surface-variant">
+                              {dayItems.length}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-0.5 overflow-hidden">
+                          {dayItems.slice(0, 3).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedDayKey(cell.key);
+                                handleItemClick(item);
+                              }}
+                              className={`w-full truncate rounded border px-1.5 py-0.5 text-left text-[10px] font-medium ${item.accentClass}`}
+                            >
+                              {item.title}
+                            </button>
+                          ))}
+                          {dayItems.length > 3 && (
+                            <span className="px-1 font-mono text-[10px] text-secondary">
+                              +{dayItems.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : mode === 'week' ? (
+              <div className="grid grid-cols-1 md:grid-cols-7 gap-2 flex-1">
+                {weekDays.map((wd) => {
+                  const dayItems = itemsByDate.get(wd.key) ?? [];
+                  const isToday = wd.key === todayKey;
+                  const isSelected = wd.key === selectedDayKey;
                   return (
                     <div
-                      key={cell.key}
-                      onClick={() => setSelectedDayKey(cell.key)}
-                      onDoubleClick={() => openCreateEvent(cell.key)}
-                      className={`min-h-[92px] rounded-lg border p-1.5 cursor-pointer transition-colors flex flex-col gap-1 ${
+                      key={wd.key}
+                      onClick={() => setSelectedDayKey(wd.key)}
+                      className={`rounded-xl border p-2.5 flex flex-col gap-2 cursor-pointer min-h-[420px] ${
                         isSelected
-                          ? 'border-primary bg-primary/10 ring-1 ring-primary/40'
+                          ? 'border-primary bg-primary/10'
                           : isToday
                           ? 'border-secondary/60 bg-secondary/5'
-                          : cell.inMonth
-                          ? 'border-outline-variant bg-surface-container-low hover:border-primary/40'
-                          : 'border-outline-variant/40 bg-surface-container-low/35 opacity-55'
+                          : 'border-outline-variant bg-surface-container-low'
                       }`}
                     >
-                      <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center justify-between border-b border-outline-variant pb-2">
+                        <span className="font-label text-label-sm text-on-surface-variant">
+                          {WEEKDAYS[wd.date.getDay()]}
+                        </span>
                         <span
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs ${
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs ${
                             isToday
                               ? 'bg-secondary text-surface font-bold'
                               : 'text-on-surface'
                           }`}
                         >
-                          {cell.date.getDate()}
+                          {wd.date.getDate()}
                         </span>
-                        {dayItems.length > 0 && (
-                          <span className="font-mono text-[10px] text-on-surface-variant">
-                            {dayItems.length}
-                          </span>
-                        )}
                       </div>
-                      <div className="flex flex-col gap-0.5 overflow-hidden">
-                        {dayItems.slice(0, 3).map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedDayKey(cell.key);
-                              handleItemClick(item);
-                            }}
-                            className={`w-full truncate rounded border px-1.5 py-0.5 text-left text-[10px] font-medium ${item.accentClass}`}
-                          >
-                            {item.title}
-                          </button>
-                        ))}
-                        {dayItems.length > 3 && (
-                          <span className="px-1 font-mono text-[10px] text-secondary">
-                            +{dayItems.length - 3} more
+                      <div className="flex flex-col gap-1.5">
+                        {dayItems.length === 0 ? (
+                          <span className="text-[11px] text-on-surface-variant/60">
+                            No items
                           </span>
+                        ) : (
+                          dayItems.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleItemClick(item);
+                              }}
+                              className={`rounded-lg border p-2 text-left text-xs flex flex-col gap-0.5 ${item.accentClass}`}
+                            >
+                              <span className="font-mono text-[10px] opacity-80">
+                                {item.timeLabel}
+                              </span>
+                              <span className="font-medium line-clamp-2">
+                                {item.title}
+                              </span>
+                            </button>
+                          ))
                         )}
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
-          ) : mode === 'week' ? (
-            <div className="grid grid-cols-1 md:grid-cols-7 gap-2 flex-1">
-              {weekDays.map((wd) => {
-                const dayItems = itemsByDate.get(wd.key) ?? [];
-                const isToday = wd.key === todayKey;
-                const isSelected = wd.key === selectedDayKey;
-                return (
-                  <div
-                    key={wd.key}
-                    onClick={() => setSelectedDayKey(wd.key)}
-                    className={`rounded-xl border p-2.5 flex flex-col gap-2 cursor-pointer min-h-[420px] ${
-                      isSelected
-                        ? 'border-primary bg-primary/10'
-                        : isToday
-                        ? 'border-secondary/60 bg-secondary/5'
-                        : 'border-outline-variant bg-surface-container-low'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between border-b border-outline-variant pb-2">
-                      <span className="font-label text-label-sm text-on-surface-variant">
-                        {WEEKDAYS[wd.date.getDay()]}
+            ) : mode === 'day' ? (
+              <div className="flex-1 flex flex-col gap-3">
+                {(() => {
+                  const dayKey = toDateKey(cursorDate);
+                  const dayItems = itemsByDate.get(dayKey) ?? [];
+                  return dayItems.length === 0 ? (
+                    <div className="flex-1 rounded-xl border border-outline-variant bg-surface-container-low p-12 flex flex-col items-center justify-center text-center gap-3">
+                      <span className="material-symbols-outlined text-4xl text-secondary">
+                        event_available
                       </span>
-                      <span
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs ${
-                          isToday
-                            ? 'bg-secondary text-surface font-bold'
-                            : 'text-on-surface'
-                        }`}
+                      <p className="font-headline text-title-lg text-on-surface">
+                        Nothing scheduled for this day
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openCreateEvent(dayKey)}
+                        className="twh-btn twh-btn-primary"
                       >
-                        {wd.date.getDate()}
-                      </span>
+                        + Add Event
+                      </button>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      {dayItems.length === 0 ? (
-                        <span className="text-[11px] text-on-surface-variant/60">
-                          No items
-                        </span>
-                      ) : (
-                        dayItems.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleItemClick(item);
-                            }}
-                            className={`rounded-lg border p-2 text-left text-xs flex flex-col gap-0.5 ${item.accentClass}`}
-                          >
-                            <span className="font-mono text-[10px] opacity-80">
-                              {item.timeLabel}
-                            </span>
-                            <span className="font-medium line-clamp-2">
-                              {item.title}
-                            </span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : mode === 'day' ? (
-            <div className="flex-1 flex flex-col gap-3">
-              {(() => {
-                const dayKey = toDateKey(cursorDate);
-                const dayItems = itemsByDate.get(dayKey) ?? [];
-                return dayItems.length === 0 ? (
-                  <div className="flex-1 rounded-xl border border-outline-variant bg-surface-container-low p-12 flex flex-col items-center justify-center text-center gap-3">
-                    <span className="material-symbols-outlined text-4xl text-secondary">
-                      event_available
-                    </span>
-                    <p className="font-headline text-title-lg text-on-surface">
-                      Nothing scheduled for this day
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => openCreateEvent(dayKey)}
-                      className="twh-btn twh-btn-primary"
-                    >
-                      + Add Event
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {dayItems.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => handleItemClick(item)}
-                        className={`rounded-xl border p-3.5 cursor-pointer flex items-center justify-between gap-3 ${item.accentClass}`}
-                      >
-                        <div className="min-w-0">
-                          <div className="font-mono text-[11px] opacity-85">
-                            {item.timeLabel} · {item.badge}
-                          </div>
-                          <div className="font-title text-title-md">
-                            {item.title}
-                          </div>
-                        </div>
-                        <span className="material-symbols-outlined text-base">
-                          chevron_right
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </div>
-          ) : (
-            /* Agenda View */
-            <div className="flex-1 flex flex-col gap-3 max-h-[560px] overflow-y-auto pr-1">
-              {agendaDates.length === 0 ? (
-                <div className="rounded-xl border border-outline-variant bg-surface-container-low p-12 text-center text-on-surface-variant">
-                  No events, task deadlines, or milestones found.
-                </div>
-              ) : (
-                agendaDates.map((dKey) => {
-                  const dObj = parseDateKey(dKey);
-                  const dayItems = itemsByDate.get(dKey) ?? [];
-                  return (
-                    <div
-                      key={dKey}
-                      className="rounded-xl border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-2"
-                    >
-                      <div className="flex items-center justify-between border-b border-outline-variant pb-1.5">
-                        <span className="font-title text-title-sm text-on-surface">
-                          {dObj.toLocaleDateString('en-US', {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })}
-                        </span>
-                        {dKey === todayKey && (
-                          <span className="rounded-full bg-secondary/20 px-2 py-0.5 font-mono text-[10px] text-secondary font-semibold">
-                            Today
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        {dayItems.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleItemClick(item)}
-                            className={`rounded-lg border px-3 py-2 text-left flex items-center justify-between gap-2 ${item.accentClass}`}
-                          >
-                            <span className="font-medium truncate">
-                              {item.title}
-                            </span>
-                            <span className="font-mono text-[11px] shrink-0">
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {dayItems.map((item) => (
+                        <div
+                          key={item.id}
+                          onClick={() => handleItemClick(item)}
+                          className={`rounded-xl border p-3.5 cursor-pointer flex items-center justify-between gap-3 ${item.accentClass}`}
+                        >
+                          <div className="min-w-0">
+                            <div className="font-mono text-[11px] opacity-85">
                               {item.timeLabel} · {item.badge}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                            </div>
+                            <div className="font-title text-title-md">
+                              {item.title}
+                            </div>
+                          </div>
+                          <span className="material-symbols-outlined text-base">
+                            chevron_right
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   );
-                })
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* Right: 3D Analog Clock + Live Digital Clock + Daily Stats + Schedule */}
-        <aside className="col-span-12 lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
-          <AnalogClock3D />
-
-          {/* Daily Completion Statistics */}
-          <div className="rounded-xl border border-outline-variant bg-surface-container p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-title text-title-sm text-on-surface">
-                Daily Completion Stats
-              </h3>
-              <span className="font-mono text-mono-sm text-success font-semibold">
-                {completionStats.todayCompleted} done today
-              </span>
-            </div>
-            <div className="grid grid-cols-7 gap-1.5 items-end h-20 pt-2">
-              {completionStats.last7Days.map((d) => {
-                const pct = Math.round(
-                  (d.count / completionStats.maxCount) * 100
-                );
-                return (
-                  <div
-                    key={d.key}
-                    className="flex flex-col items-center gap-1 h-full justify-end"
-                    title={`${d.key}: ${d.count} completed`}
-                  >
-                    <div className="w-full rounded-t bg-surface-container-highest flex items-end h-12 overflow-hidden">
-                      <div
-                        className="w-full rounded-t bg-gradient-to-t from-primary to-secondary transition-all"
-                        style={{ height: `${Math.max(pct, d.count > 0 ? 18 : 6)}%` }}
-                      />
-                    </div>
-                    <span className="font-mono text-[10px] text-on-surface-variant">
-                      {d.label}
-                    </span>
+                })()}
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col gap-3 max-h-[540px] overflow-y-auto pr-1">
+                {agendaDates.length === 0 ? (
+                  <div className="rounded-xl border border-outline-variant bg-surface-container-low p-12 text-center text-on-surface-variant">
+                    No events, task deadlines, or milestones found.
                   </div>
-                );
-              })}
-            </div>
+                ) : (
+                  agendaDates.map((dKey) => {
+                    const dObj = parseDateKey(dKey);
+                    const dayItems = itemsByDate.get(dKey) ?? [];
+                    return (
+                      <div
+                        key={dKey}
+                        className="rounded-xl border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between border-b border-outline-variant pb-1.5">
+                          <span className="font-title text-title-sm text-on-surface">
+                            {dObj.toLocaleDateString('en-US', {
+                              weekday: 'short',
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })}
+                          </span>
+                          {dKey === todayKey && (
+                            <span className="rounded-full bg-secondary/20 px-2 py-0.5 font-mono text-[10px] text-secondary font-semibold">
+                              Today
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          {dayItems.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleItemClick(item)}
+                              className={`rounded-lg border px-3 py-2 text-left flex items-center justify-between gap-2 ${item.accentClass}`}
+                            >
+                              <span className="font-medium truncate">
+                                {item.title}
+                              </span>
+                              <span className="font-mono text-[11px] shrink-0">
+                                {item.timeLabel} · {item.badge}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Selected Day / Today's Schedule */}
-          <div className="rounded-xl border border-outline-variant bg-surface-container p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-title text-title-sm text-on-surface">
-                  {selectedDayKey === todayKey
-                    ? "Today's Schedule"
-                    : `Schedule · ${selectedDayKey}`}
-                </h3>
-                <span className="font-mono text-[11px] text-on-surface-variant">
-                  {selectedDayItems.length}{' '}
-                  {selectedDayItems.length === 1 ? 'item' : 'items'}
+          {/* Right: Sticky Selected Date Details (STITCH 1:1) */}
+          <aside
+            aria-label="Selected Date Details"
+            className="xl:col-span-4 xl:sticky xl:top-20 rounded-lg border border-outline-variant bg-surface-container p-5 flex flex-col gap-4"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-outline-variant pb-3">
+              <div className="min-w-0">
+                <span className="font-label text-label-sm uppercase tracking-wider text-tertiary">
+                  {selectedDateObj.toLocaleDateString('en-US', {
+                    weekday: 'long',
+                  })}
+                </span>
+                <h2 className="font-headline text-headline-md text-on-surface mt-0.5 truncate">
+                  {selectedDateObj.toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </h2>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {selectedDayKey === todayKey && (
+                  <span className="rounded-full border border-tertiary/40 bg-tertiary/15 px-2.5 py-0.5 font-mono text-mono-sm text-tertiary">
+                    Today
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openCreateEvent(selectedDayKey)}
+                  title="Add event on this date"
+                  className="twh-btn-icon h-7 w-7"
+                >
+                  <span className="material-symbols-outlined text-base text-secondary">
+                    add
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Daily Completion Progress */}
+            <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="font-label text-label-lg text-on-surface">
+                  Daily Completion
+                </span>
+                <span className="font-headline text-title-lg text-tertiary tabular-nums">
+                  {selectedDateMetrics.pct}%
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => openCreateEvent(selectedDayKey)}
-                className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
-              >
-                + Add
-              </button>
+              <div className="h-2.5 w-full rounded-full bg-surface-container overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-tertiary transition-all"
+                  style={{ width: `${selectedDateMetrics.pct}%` }}
+                />
+              </div>
             </div>
 
-            {selectedDayItems.length === 0 ? (
-              <p className="font-body text-body-sm text-on-surface-variant py-2">
-                No events or tasks on this date.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2 max-h-60 overflow-y-auto pr-0.5">
-                {selectedDayItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className={`rounded-lg border p-2.5 flex items-start justify-between gap-2 ${item.accentClass}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleItemClick(item)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <div className="font-mono text-[10px] opacity-85">
-                        {item.timeLabel} · {item.badge}
-                      </div>
-                      <div className="font-body text-body-sm font-medium truncate">
-                        {item.title}
-                      </div>
-                    </button>
+            {/* 4 Compact Metrics */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3">
+                <div className="font-label text-label-sm text-on-surface-variant">
+                  Total Tasks
+                </div>
+                <div className="font-headline text-title-lg text-on-surface tabular-nums mt-0.5">
+                  {selectedDateMetrics.total}
+                </div>
+              </div>
+              <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3">
+                <div className="font-label text-label-sm text-success">
+                  Completed
+                </div>
+                <div className="font-headline text-title-lg text-success tabular-nums mt-0.5">
+                  {selectedDateMetrics.completed}
+                </div>
+              </div>
+              <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3">
+                <div className="font-label text-label-sm text-tertiary">
+                  Pending
+                </div>
+                <div className="font-headline text-title-lg text-tertiary tabular-nums mt-0.5">
+                  {selectedDateMetrics.pending}
+                </div>
+              </div>
+              <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3">
+                <div className="font-label text-label-sm text-error">
+                  Overdue
+                </div>
+                <div className="font-headline text-title-lg text-error tabular-nums mt-0.5">
+                  {selectedDateMetrics.overdue}
+                </div>
+              </div>
+            </div>
 
-                    {(item.kind === 'task-due' ||
-                      item.kind === 'task-scheduled') && (
+            <div className="flex items-center justify-between rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5">
+              <span className="inline-flex items-center gap-2 font-label text-label-lg text-on-surface">
+                <span className="material-symbols-outlined text-base text-secondary">
+                  event
+                </span>
+                <span>Scheduled Events</span>
+              </span>
+              <span className="font-mono text-mono-sm text-secondary tabular-nums">
+                {selectedDateMetrics.dayEvents}
+              </span>
+            </div>
+
+            {/* Selected Day Schedule List */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-headline text-title-lg text-on-surface">
+                  Schedule
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setMode('agenda')}
+                  className="font-label text-label-lg text-secondary hover:underline inline-flex items-center gap-1"
+                >
+                  <span>View All</span>
+                  <span className="material-symbols-outlined text-sm">
+                    arrow_forward
+                  </span>
+                </button>
+              </div>
+              {selectedDayItems.length === 0 ? (
+                <p className="font-body text-body-sm text-on-surface-variant py-2">
+                  No events or tasks on this date.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2 max-h-72 overflow-y-auto pr-0.5">
+                  {selectedDayItems.map((item) => (
+                    <li
+                      key={item.id}
+                      className={`rounded-lg border p-2.5 flex items-start justify-between gap-2 ${item.accentClass}`}
+                    >
                       <button
                         type="button"
-                        title={
-                          item.isCompleted ? 'Reopen task' : 'Complete task'
-                        }
-                        onClick={() => void handleToggleTaskComplete(item.task)}
-                        className="shrink-0 rounded p-1 hover:bg-black/20"
+                        onClick={() => handleItemClick(item)}
+                        className="min-w-0 flex-1 text-left"
                       >
-                        <span className="material-symbols-outlined text-base">
-                          {item.isCompleted ? 'undo' : 'check_circle'}
-                        </span>
+                        <div className="font-mono text-[10px] opacity-85">
+                          {item.timeLabel} · {item.badge}
+                        </div>
+                        <div className="font-body text-body-sm font-medium truncate">
+                          {item.title}
+                        </div>
                       </button>
-                    )}
 
-                    {item.kind === 'event' && (
-                      <button
-                        type="button"
-                        title="Delete event"
-                        onClick={() => {
-                          setConfirmState({
-                            title: 'Delete Event',
-                            message: `Delete "${item.title}"?`,
-                            onConfirm: async () => {
-                              await window.twhDesk?.deleteCalendarEvent(
-                                item.event.id
-                              );
-                              setEvents((prev) =>
-                                prev.filter((x) => x.id !== item.event.id)
-                              );
-                              pushToast('Event deleted');
-                            },
-                          });
-                        }}
-                        className="shrink-0 rounded p-1 hover:bg-black/20"
-                      >
-                        <span className="material-symbols-outlined text-base">
-                          delete
-                        </span>
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                      {(item.kind === 'task-due' ||
+                        item.kind === 'task-scheduled') && (
+                        <button
+                          type="button"
+                          title={
+                            item.isCompleted ? 'Reopen task' : 'Complete task'
+                          }
+                          onClick={() => void handleToggleTaskComplete(item.task)}
+                          className="shrink-0 rounded p-1 hover:bg-black/20"
+                        >
+                          <span className="material-symbols-outlined text-base">
+                            {item.isCompleted ? 'undo' : 'check_circle'}
+                          </span>
+                        </button>
+                      )}
 
-          {/* Upcoming Next 7 Days */}
-          <div className="rounded-xl border border-outline-variant bg-surface-container p-4 flex flex-col gap-2.5">
-            <h3 className="font-title text-title-sm text-on-surface">
-              Upcoming (Next 7 Days)
-            </h3>
-            {upcomingItems.length === 0 ? (
-              <p className="font-body text-body-sm text-on-surface-variant">
-                Clear week ahead.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1.5">
-                {upcomingItems.map((item) => (
-                  <li key={`up-${item.id}`}>
-                    <button
-                      type="button"
-                      onClick={() => handleItemClick(item)}
-                      className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-2.5 py-2 text-left hover:border-primary/50 flex items-center justify-between gap-2"
-                    >
-                      <span className="font-body text-xs text-on-surface truncate">
-                        {item.title}
-                      </span>
-                      <span className="font-mono text-[10px] text-secondary shrink-0">
-                        {item.date.slice(5)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      {item.kind === 'event' && (
+                        <button
+                          type="button"
+                          title="Delete event"
+                          onClick={() => {
+                            setConfirmState({
+                              title: 'Delete Event',
+                              message: `Delete "${item.title}"?`,
+                              onConfirm: async () => {
+                                await window.twhDesk?.deleteCalendarEvent(
+                                  item.event.id
+                                );
+                                setEvents((prev) =>
+                                  prev.filter((x) => x.id !== item.event.id)
+                                );
+                                pushToast('Event deleted');
+                              },
+                            });
+                          }}
+                          className="shrink-0 rounded p-1 hover:bg-black/20"
+                        >
+                          <span className="material-symbols-outlined text-base">
+                            delete
+                          </span>
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      {/* SECTION 3: BOTTOM INFORMATION SECTIONS (STITCH 1:1) */}
+      <section
+        aria-label="Upcoming, Overdue, and Quick Actions"
+        className="grid grid-cols-1 lg:grid-cols-3 gap-5"
+      >
+        {/* 1. Upcoming This Week */}
+        <div className="rounded-lg border border-outline-variant bg-surface-container p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between border-b border-outline-variant pb-2.5">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-xl text-tertiary">
+                upcoming
+              </span>
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Upcoming This Week
+              </h2>
+            </div>
+            <span className="rounded-full bg-tertiary/15 px-2.5 py-0.5 font-mono text-mono-sm text-tertiary tabular-nums">
+              {upcomingThisWeek.length}
+            </span>
           </div>
-        </aside>
-      </div>
+          {upcomingThisWeek.length === 0 ? (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Clear week ahead.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {upcomingThisWeek.map((item) => (
+                <button
+                  key={`up-${item.id}`}
+                  type="button"
+                  onClick={() => handleItemClick(item)}
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-left hover:border-primary/50 flex items-center justify-between gap-2"
+                >
+                  <span className="font-body text-body-sm text-on-surface truncate">
+                    {item.title}
+                  </span>
+                  <span className="font-mono text-[11px] text-secondary shrink-0">
+                    {item.date.slice(5)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 2. Overdue Tasks */}
+        <div className="rounded-lg border border-error/35 bg-surface-container p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between border-b border-outline-variant pb-2.5">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-xl text-error">
+                warning
+              </span>
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Overdue Tasks
+              </h2>
+            </div>
+            <span className="rounded-full bg-error/15 px-2.5 py-0.5 font-mono text-mono-sm text-error tabular-nums">
+              {overdueTasks.length}
+            </span>
+          </div>
+          {overdueTasks.length === 0 ? (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              No overdue tasks!
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {overdueTasks.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onOpenTask(t.id)}
+                  className="w-full rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-left hover:border-error/60 flex items-center justify-between gap-2"
+                >
+                  <span className="font-body text-body-sm text-on-surface truncate">
+                    {t.title}
+                  </span>
+                  <span className="font-mono text-[11px] text-error shrink-0">
+                    {normalizeDatePrefix(t.dueDate)?.slice(5)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 3. Quick Actions */}
+        <div className="rounded-lg border border-outline-variant bg-surface-container p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center gap-2 border-b border-outline-variant pb-2.5">
+            <span className="material-symbols-outlined text-xl text-secondary">
+              bolt
+            </span>
+            <h2 className="font-headline text-title-lg text-on-surface">
+              Quick Actions
+            </h2>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigateTasks?.()}
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3 flex items-center justify-between hover:border-tertiary/50 hover:bg-surface-container-high transition-colors text-left"
+            >
+              <span className="inline-flex items-center gap-3">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-tertiary/15 text-tertiary">
+                  <span className="material-symbols-outlined text-lg">
+                    add_task
+                  </span>
+                </span>
+                <span>
+                  <span className="block font-title text-title-md text-on-surface">
+                    Add Task
+                  </span>
+                  <span className="block font-body text-body-sm text-on-surface-variant">
+                    Schedule work date &amp; deadline
+                  </span>
+                </span>
+              </span>
+              <span className="material-symbols-outlined text-on-surface-variant">
+                chevron_right
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigateNotes?.()}
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3 flex items-center justify-between hover:border-secondary/50 hover:bg-surface-container-high transition-colors text-left"
+            >
+              <span className="inline-flex items-center gap-3">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/20 text-secondary">
+                  <span className="material-symbols-outlined text-lg">
+                    note_add
+                  </span>
+                </span>
+                <span>
+                  <span className="block font-title text-title-md text-on-surface">
+                    New Note
+                  </span>
+                  <span className="block font-body text-body-sm text-on-surface-variant">
+                    Capture meeting notes &amp; docs
+                  </span>
+                </span>
+              </span>
+              <span className="material-symbols-outlined text-on-surface-variant">
+                chevron_right
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openCreateEvent(selectedDayKey)}
+              className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3 flex items-center justify-between hover:border-primary/50 hover:bg-surface-container-high transition-colors text-left"
+            >
+              <span className="inline-flex items-center gap-3">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-success/15 text-success">
+                  <span className="material-symbols-outlined text-lg">
+                    event
+                  </span>
+                </span>
+                <span>
+                  <span className="block font-title text-title-md text-on-surface">
+                    Add Event
+                  </span>
+                  <span className="block font-body text-body-sm text-on-surface-variant">
+                    Block focus time or meetings
+                  </span>
+                </span>
+              </span>
+              <span className="material-symbols-outlined text-on-surface-variant">
+                chevron_right
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Create / Edit Calendar Event Modal */}
       {eventModalOpen && (
@@ -1194,7 +1586,7 @@ export function CalendarPage({
             className="animate-modal-enter w-full max-w-lg rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
           >
             <h2 className="font-headline text-title-lg text-on-surface">
-              {editingEventId ? 'Edit Calendar Event' : 'Create Calendar Event'}
+              {editingEventId ? 'Edit Calendar Event' : 'New Calendar Event'}
             </h2>
 
             <input

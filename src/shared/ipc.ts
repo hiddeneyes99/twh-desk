@@ -1,4 +1,8 @@
 import type {
+  AppSettings,
+  StorageStatsSummary,
+} from './settings';
+import type {
   CalendarEventRecord,
   CreateCalendarEventInput,
   UpdateCalendarEventInput,
@@ -113,6 +117,15 @@ export const IPC_CHANNELS = {
   CALENDAR_CREATE: 'calendar:create',
   CALENDAR_UPDATE: 'calendar:update',
   CALENDAR_DELETE: 'calendar:delete',
+  SETTINGS_GET: 'settings:get',
+  SETTINGS_SAVE: 'settings:save',
+  SETTINGS_RESET: 'settings:reset',
+  STORAGE_GET_STATS: 'storage:get-stats',
+  STORAGE_CREATE_BACKUP: 'storage:create-backup',
+  STORAGE_VERIFY_INTEGRITY: 'storage:verify-integrity',
+  STORAGE_OPEN_DATA_FOLDER: 'storage:open-data-folder',
+  STORAGE_EXPORT_JSON: 'storage:export-json',
+  NOTIFICATIONS_TEST: 'notifications:test',
 } as const;
 
 export interface AppInfo {
@@ -240,4 +253,13 @@ export interface TwhDeskApi {
     input: UpdateCalendarEventInput
   ) => Promise<CalendarEventRecord>;
   deleteCalendarEvent: (id: string) => Promise<boolean>;
+  getSettings: () => Promise<AppSettings>;
+  saveSettings: (next: AppSettings) => Promise<AppSettings>;
+  resetSettings: () => Promise<AppSettings>;
+  getStorageStats: () => Promise<StorageStatsSummary>;
+  createDatabaseBackup: () => Promise<string>;
+  verifyDatabaseIntegrity: () => Promise<{ ok: boolean; message: string }>;
+  openDataFolder: () => Promise<void>;
+  exportWorkspaceJson: () => Promise<string | null>;
+  sendTestNotification: () => Promise<boolean>;
 }
