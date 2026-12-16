@@ -8,6 +8,7 @@ import type { TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
+import { TimePicker } from '../common/TimePicker';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import { computeProjectProgress } from '../projects/project-utils';
 import { AnalogClock3D } from './AnalogClock3D';
@@ -1729,22 +1730,20 @@ export function CalendarPage({
                   <span className="font-label text-label-sm text-on-surface-variant">
                     Start Time
                   </span>
-                  <input
-                    type="time"
+                  <TimePicker
+                    ariaLabel="Start Time"
                     value={evStartTime}
-                    onChange={(e) => setEvStartTime(e.target.value)}
-                    className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                    onChange={setEvStartTime}
                   />
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">
                     End Time
                   </span>
-                  <input
-                    type="time"
+                  <TimePicker
+                    ariaLabel="End Time"
                     value={evEndTime}
-                    onChange={(e) => setEvEndTime(e.target.value)}
-                    className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+                    onChange={setEvEndTime}
                   />
                 </div>
               </div>

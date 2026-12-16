@@ -64,7 +64,7 @@ export function AnalogClock3D() {
         {/* Outer Metallic 3D Bezel */}
         <div
           aria-label="Live 3D Analog Clock"
-          className="relative w-[166px] h-[166px] rounded-full shrink-0 p-[7px]"
+          className="relative w-[168px] h-[168px] rounded-full shrink-0 p-[7px]"
           style={{
             background:
               'conic-gradient(from 210deg, #2D3B66, #7545F5 22%, #131B33 45%, #36C5F0 68%, #1C2544 88%, #2D3B66)',
@@ -85,13 +85,10 @@ export function AnalogClock3D() {
             <svg viewBox="0 0 160 160" className="w-full h-full">
               <defs>
                 <radialGradient id="dialGlow3D" cx="50%" cy="45%" r="52%">
-                  <stop offset="0%" stopColor="#7545F5" stopOpacity="0.22" />
-                  <stop offset="65%" stopColor="#36C5F0" stopOpacity="0.05" />
+                  <stop offset="0%" stopColor="#7545F5" stopOpacity="0.24" />
+                  <stop offset="65%" stopColor="#36C5F0" stopOpacity="0.06" />
                   <stop offset="100%" stopColor="#060A15" stopOpacity="0" />
                 </radialGradient>
-                <filter id="handShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="1.5" dy="2.5" stdDeviation="1.8" floodColor="#000000" floodOpacity="0.7" />
-                </filter>
               </defs>
 
               <circle cx="80" cy="80" r="74" fill="url(#dialGlow3D)" />
@@ -100,7 +97,7 @@ export function AnalogClock3D() {
                 cy="80"
                 r="66"
                 fill="none"
-                stroke="rgba(167,139,250,0.14)"
+                stroke="rgba(167,139,250,0.16)"
                 strokeWidth="1"
               />
 
@@ -132,7 +129,7 @@ export function AnalogClock3D() {
               {/* Cardinal Numerals */}
               <text
                 x="80"
-                y="29"
+                y="30"
                 textAnchor="middle"
                 fill="#F3E8FF"
                 fontFamily="Mulish, sans-serif"
@@ -142,7 +139,7 @@ export function AnalogClock3D() {
                 12
               </text>
               <text
-                x="135"
+                x="134"
                 y="84"
                 textAnchor="middle"
                 fill="#CBD5E1"
@@ -154,7 +151,7 @@ export function AnalogClock3D() {
               </text>
               <text
                 x="80"
-                y="139"
+                y="138"
                 textAnchor="middle"
                 fill="#CBD5E1"
                 fontFamily="Mulish, sans-serif"
@@ -164,7 +161,7 @@ export function AnalogClock3D() {
                 6
               </text>
               <text
-                x="25"
+                x="26"
                 y="84"
                 textAnchor="middle"
                 fill="#CBD5E1"
@@ -175,55 +172,48 @@ export function AnalogClock3D() {
                 9
               </text>
 
-              {/* Hour Hand */}
-              <g filter="url(#handShadow)" transform={`rotate(${hourDeg} 80 80)`}>
-                <line
-                  x1="80"
-                  y1="88"
-                  x2="80"
-                  y2="42"
-                  stroke="#F8FAFC"
-                  strokeWidth="4.8"
-                  strokeLinecap="round"
+              {/* Hour Hand (3D polygon, no zero-width filter bug) */}
+              <g transform={`rotate(${hourDeg} 80 80)`}>
+                <polygon
+                  points="77.2,86 78.2,40 81.8,40 82.8,86"
+                  fill="#F8FAFC"
+                  style={{ filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.75))' }}
                 />
               </g>
 
               {/* Minute Hand */}
-              <g filter="url(#handShadow)" transform={`rotate(${minDeg} 80 80)`}>
-                <line
-                  x1="80"
-                  y1="90"
-                  x2="80"
-                  y2="26"
-                  stroke="#A78BFA"
-                  strokeWidth="3"
-                  strokeLinecap="round"
+              <g transform={`rotate(${minDeg} 80 80)`}>
+                <polygon
+                  points="78,89 78.8,25 81.2,25 82,89"
+                  fill="#C4B5FD"
+                  style={{ filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.75))' }}
                 />
               </g>
 
               {/* Second Hand */}
-              <g filter="url(#handShadow)" transform={`rotate(${secDeg} 80 80)`}>
+              <g transform={`rotate(${secDeg} 80 80)`}>
                 <line
                   x1="80"
                   y1="96"
                   x2="80"
-                  y2="20"
+                  y2="19"
                   stroke="#36C5F0"
-                  strokeWidth="1.6"
+                  strokeWidth="1.8"
                   strokeLinecap="round"
                 />
+                <circle cx="80" cy="24" r="2.2" fill="#36C5F0" />
               </g>
 
               {/* Center 3D Jewel Cap */}
               <circle
                 cx="80"
                 cy="80"
-                r="6"
+                r="6.5"
                 fill="#7545F5"
                 stroke="#36C5F0"
                 strokeWidth="2"
               />
-              <circle cx="80" cy="80" r="2" fill="#FFFFFF" />
+              <circle cx="80" cy="80" r="2.2" fill="#FFFFFF" />
             </svg>
 
             {/* Glossy Domed Glass Sheen */}
@@ -240,7 +230,7 @@ export function AnalogClock3D() {
         {/* Live Digital Clock & Date Info */}
         <div className="flex flex-col gap-1.5">
           <div className="inline-flex items-center gap-2">
-            <span className="inline-block h-2 w-2 rounded-full bg-tertiary" />
+            <span className="inline-block h-2 w-2 rounded-full bg-tertiary animate-pulse" />
             <span className="font-label text-label-sm uppercase tracking-wider text-tertiary">
               Live Command Clock
             </span>
