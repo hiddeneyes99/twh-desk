@@ -67,7 +67,9 @@ export function NoteEditorPage({
   const [tagsDraft, setTagsDraft] = useState(note.tags.join(', '));
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [editorMode, setEditorMode] = useState<EditorViewMode>('split');
-  const [connectionsOpen, setConnectionsOpen] = useState(true);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
+  const [propertiesExpanded, setPropertiesExpanded] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportFmt, setExportFmt] = useState<NoteExportFormat>('md');
@@ -334,6 +336,26 @@ export function NoteEditorPage({
 
           <button
             type="button"
+            onClick={() => {
+              setFocusMode((v) => {
+                const next = !v;
+                if (next) {
+                  setConnectionsOpen(false);
+                  setPropertiesExpanded(false);
+                }
+                return next;
+              });
+            }}
+            title={focusMode ? 'Exit Focus Mode' : 'Focus Mode'}
+            className={`twh-btn-icon h-9 w-9 ${focusMode ? 'text-secondary border-secondary/40' : ''}`}
+          >
+            <span className="material-symbols-outlined text-lg">
+              {focusMode ? 'fullscreen_exit' : 'fullscreen'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setConnectionsOpen((v) => !v)}
             className={`twh-btn h-9 px-3 ${
               connectionsOpen ? 'twh-btn-primary' : 'twh-btn-secondary'
@@ -413,104 +435,147 @@ export function NoteEditorPage({
       <div className="flex-1 flex flex-col lg:flex-row gap-6 items-start">
         {/* Main Writing Workspace */}
         <div className="flex-1 min-w-0 w-full flex flex-col gap-5">
-          {/* Note Properties Strip */}
-          <section
-            aria-label="Note Properties"
-            className="rounded-xl border border-outline-variant bg-surface-container-low p-5 flex flex-col gap-4"
-          >
-            <input
-              type="text"
-              value={titleDraft}
-              onChange={(e) => {
-                const next = e.target.value;
-                setTitleDraft(next);
-                scheduleAutosave(next, contentDraft);
-              }}
-              placeholder="Untitled Note..."
-              className="w-full border-0 bg-transparent p-0 font-headline text-display-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-0"
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-3 border-t border-outline-variant">
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Folder
-                </span>
-                <CustomDropdown
-                  value={note.folderId ?? ''}
-                  options={folderOptions}
-                  fullWidth
-                  ariaLabel="Note folder"
-                  onChange={(fid) => void commitUpdate({ folderId: fid || null })}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Tags (comma separated)
-                </span>
+          {/* Note Title & Collapsible Properties Strip */}
+          {!focusMode && (
+            <section
+              aria-label="Note Properties"
+              className="rounded-xl border border-outline-variant bg-surface-container-low px-5 py-3.5 flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-3">
                 <input
                   type="text"
-                  value={tagsDraft}
-                  onChange={(e) => setTagsDraft(e.target.value)}
-                  onBlur={() => {
-                    const parsed = tagsDraft
-                      .split(',')
-                      .map((t) => t.trim().replace(/^#/, ''))
-                      .filter(Boolean);
-                    void commitUpdate({ tags: parsed });
+                  value={titleDraft}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setTitleDraft(next);
+                    scheduleAutosave(next, contentDraft);
                   }}
-                  placeholder="e.g. architecture, osint"
-                  className="h-9 rounded-lg border border-outline-variant bg-surface-container px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                  placeholder="Untitled Note..."
+                  className="w-full border-0 bg-transparent p-0 font-headline text-headline-lg text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-0"
                 />
+                <button
+                  type="button"
+                  onClick={() => setPropertiesExpanded((v) => !v)}
+                  className="twh-btn twh-btn-secondary h-8 px-3 shrink-0 text-xs"
+                >
+                  <span className="material-symbols-outlined text-sm">
+                    {propertiesExpanded ? 'expand_less' : 'tune'}
+                  </span>
+                  <span>{propertiesExpanded ? 'Hide Details' : 'Details'}</span>
+                </button>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Created
-                </span>
-                <div className="h-9 flex items-center px-3 rounded-lg border border-outline-variant bg-surface-container font-mono text-mono-sm text-on-surface-variant">
-                  {formatShortDate(note.createdAt)}
+              {!propertiesExpanded ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-outline-variant bg-surface-container px-2 py-0.5">
+                    <span className="material-symbols-outlined text-xs text-secondary">folder</span>
+                    {currentFolder?.name ?? 'Unfiled'}
+                  </span>
+                  {linkedProject && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-primary/35 bg-primary/15 px-2 py-0.5 text-tertiary">
+                      <span className="material-symbols-outlined text-xs">folder_special</span>
+                      {linkedProject.name}
+                    </span>
+                  )}
+                  {linkedTask && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-tertiary/35 bg-tertiary/10 px-2 py-0.5 text-secondary font-mono">
+                      {getTaskCode(linkedTask)}
+                    </span>
+                  )}
+                  {note.tags.map((t) => (
+                    <span
+                      key={t}
+                      className="rounded-full border border-outline-variant bg-surface-container px-2 py-0.5 font-mono text-[11px] text-secondary"
+                    >
+                      #{t}
+                    </span>
+                  ))}
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-3 border-t border-outline-variant">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Folder
+                      </span>
+                      <CustomDropdown
+                        value={note.folderId ?? ''}
+                        options={folderOptions}
+                        fullWidth
+                        ariaLabel="Note folder"
+                        onChange={(fid) => void commitUpdate({ folderId: fid || null })}
+                      />
+                    </div>
 
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Modified
-                </span>
-                <div className="h-9 flex items-center px-3 rounded-lg border border-outline-variant bg-surface-container font-mono text-mono-sm text-secondary">
-                  {formatShortDate(note.updatedAt)}
-                </div>
-              </div>
-            </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Tags (comma separated)
+                      </span>
+                      <input
+                        type="text"
+                        value={tagsDraft}
+                        onChange={(e) => setTagsDraft(e.target.value)}
+                        onBlur={() => {
+                          const parsed = tagsDraft
+                            .split(',')
+                            .map((t) => t.trim().replace(/^#/, ''))
+                            .filter(Boolean);
+                          void commitUpdate({ tags: parsed });
+                        }}
+                        placeholder="e.g. architecture, osint"
+                        className="h-9 rounded-lg border border-outline-variant bg-surface-container px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                      />
+                    </div>
 
-            {/* Project & Task Relationships Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-outline-variant">
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Related Project
-                </span>
-                <CustomDropdown
-                  value={note.projectId ?? ''}
-                  options={projectOptions}
-                  fullWidth
-                  ariaLabel="Related Project"
-                  onChange={(pid) => void commitUpdate({ projectId: pid || null })}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Related Task
-                </span>
-                <CustomDropdown
-                  value={note.taskId ?? ''}
-                  options={taskOptions}
-                  fullWidth
-                  ariaLabel="Related Task"
-                  onChange={(tid) => void commitUpdate({ taskId: tid || null })}
-                />
-              </div>
-            </div>
-          </section>
+                    <div className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Created
+                      </span>
+                      <div className="h-9 flex items-center px-3 rounded-lg border border-outline-variant bg-surface-container font-mono text-mono-sm text-on-surface-variant">
+                        {formatShortDate(note.createdAt)}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Modified
+                      </span>
+                      <div className="h-9 flex items-center px-3 rounded-lg border border-outline-variant bg-surface-container font-mono text-mono-sm text-secondary">
+                        {formatShortDate(note.updatedAt)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-outline-variant">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Related Project
+                      </span>
+                      <CustomDropdown
+                        value={note.projectId ?? ''}
+                        options={projectOptions}
+                        fullWidth
+                        ariaLabel="Related Project"
+                        onChange={(pid) => void commitUpdate({ projectId: pid || null })}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Related Task
+                      </span>
+                      <CustomDropdown
+                        value={note.taskId ?? ''}
+                        options={taskOptions}
+                        fullWidth
+                        ariaLabel="Related Task"
+                        onChange={(tid) => void commitUpdate({ taskId: tid || null })}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
           {/* Rich Text / Markdown Toolbar & Editor Surface */}
           <section
@@ -671,43 +736,86 @@ export function NoteEditorPage({
               </div>
             </div>
 
-            {/* Writing Canvas */}
+            {/* Spacious Writing / Split / Preview Canvas */}
             <div
-              className={`grid min-h-[480px] ${
+              className={`grid flex-1 ${
+                focusMode
+                  ? 'h-[calc(100vh-12rem)] min-h-[560px]'
+                  : propertiesExpanded
+                  ? 'h-[calc(100vh-24rem)] min-h-[460px]'
+                  : 'h-[calc(100vh-17.5rem)] min-h-[540px]'
+              } ${
                 editorMode === 'split'
-                  ? 'grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-outline-variant'
+                  ? 'grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-outline-variant'
                   : 'grid-cols-1'
               }`}
             >
               {editorMode !== 'preview' && (
-                <textarea
-                  ref={textareaRef}
-                  value={contentDraft}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setContentDraft(next);
-                    scheduleAutosave(titleDraft, next);
-                  }}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                      e.preventDefault();
-                      void commitUpdate({
-                        title: titleDraft,
-                        content: contentDraft,
-                      });
-                    }
-                  }}
-                  placeholder="Write Markdown notes, code blocks, or checklists..."
-                  className="note-prose min-h-[480px] w-full resize-none bg-transparent p-6 sm:p-8 font-mono text-[14px] focus:outline-none"
-                />
+                <div className="flex flex-col min-h-0 h-full">
+                  {editorMode === 'split' && (
+                    <div className="shrink-0 border-b border-outline-variant/60 bg-surface-container-low/50 px-5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                      Markdown Editor
+                    </div>
+                  )}
+                  <textarea
+                    ref={textareaRef}
+                    value={contentDraft}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setContentDraft(next);
+                      scheduleAutosave(titleDraft, next);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Tab') {
+                        e.preventDefault();
+                        insertAtCursor('  ');
+                        return;
+                      }
+                      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                        e.preventDefault();
+                        insertAtCursor('**', '**', 'bold');
+                        return;
+                      }
+                      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                        e.preventDefault();
+                        insertAtCursor('*', '*', 'italic');
+                        return;
+                      }
+                      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                        e.preventDefault();
+                        void commitUpdate({
+                          title: titleDraft,
+                          content: contentDraft,
+                        });
+                      }
+                    }}
+                    placeholder="Write Markdown notes, code blocks, or checklists..."
+                    className={`note-prose flex-1 h-full w-full resize-none bg-transparent p-6 lg:p-8 font-mono text-[14.5px] leading-relaxed focus:outline-none overflow-y-auto ${
+                      editorMode === 'write' ? 'max-w-4xl mx-auto' : ''
+                    }`}
+                  />
+                </div>
               )}
 
               {editorMode !== 'write' && (
-                <div className="note-prose min-h-[480px] overflow-y-auto p-6 sm:p-8 bg-surface-container-low/30">
-                  <NoteMarkdownPreview
-                    content={contentDraft}
-                    onToggleCheckbox={handleToggleCheckbox}
-                  />
+                <div className="flex flex-col min-h-0 h-full bg-surface-container-low/30">
+                  {editorMode === 'split' && (
+                    <div className="shrink-0 border-b border-outline-variant/60 bg-surface-container-low/50 px-5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-secondary">
+                      Live Preview
+                    </div>
+                  )}
+                  <div className="flex-1 overflow-y-auto p-6 lg:p-8">
+                    <div
+                      className={`note-prose ${
+                        editorMode === 'preview' ? 'max-w-4xl mx-auto' : ''
+                      }`}
+                    >
+                      <NoteMarkdownPreview
+                        content={contentDraft}
+                        onToggleCheckbox={handleToggleCheckbox}
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
