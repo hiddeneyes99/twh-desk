@@ -3,11 +3,14 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   nativeImage,
+  nativeTheme,
   net,
   Notification,
   protocol,
   shell,
+  Tray,
 } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -39,6 +42,7 @@ import { ensureCalendarSchema } from './db/migrations/ensure-calendar-schema';
 import {
   DEFAULT_APP_SETTINGS,
   type AppSettings,
+  type StorageBackupItem,
 } from '../shared/settings';
 import type {
   CreateCalendarEventInput,
@@ -84,6 +88,9 @@ const isDev = process.argv.includes('--dev');
 const DEV_SERVER_URL =
   process.env.VITE_DEV_SERVER_URL ?? (isDev ? 'http://localhost:5173' : undefined);
 let mainWindow: BrowserWindow | null = null;
+let appTray: Tray | null = null;
+let isQuitting = false;
+let cachedSettings: AppSettings = DEFAULT_APP_SETTINGS;
 let dbAdapter: DatabaseAdapter | null = null;
 let taskRepo: TaskRepository | null = null;
 let projectRepo: ProjectRepository | null = null;
@@ -158,7 +165,26 @@ function createMainWindow(): BrowserWindow {
     if (!appIcon.isEmpty() && process.platform === 'win32') {
       win.setIcon(appIcon);
     }
-    win.show();
+    const launchedMinimized =
+      process.argv.includes('--minimized') ||
+      (cachedSettings.general.startWithWindows &&
+        cachedSettings.general.launchMinimized &&
+        cachedSettings.general.minimizeToTray);
+    if (!launchedMinimized) {
+      win.show();
+    }
+  });
+
+  win.on('close', (event) => {
+    if (
+      !isQuitting &&
+      cachedSettings.general.minimizeToTray &&
+      cachedSettings.general.closeBehaviour === 'Minimize to Tray'
+    ) {
+      event.preventDefault();
+      win.hide();
+      ensureTray();
+    }
   });
 
   // Deny unexpected popup windows from renderer content
@@ -193,6 +219,143 @@ function createMainWindow(): BrowserWindow {
   });
 
   return win;
+}
+
+function ensureTray(): void {
+  if (appTray) return;
+  const icon = resolveWindowIcon();
+  appTray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
+  appTray.setToolTip('TWH Desk — Command Center');
+  const menu = Menu.buildFromTemplate([
+    {
+      label: 'Open TWH Desk',
+      click: () => {
+        if (mainWindow) {
+          if (mainWindow.isMinimized()) mainWindow.restore();
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'Exit TWH Desk',
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+  appTray.setContextMenu(menu);
+  appTray.on('double-click', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
+const SETTINGS_KEY = 'app.settings.v1';
+const PIN_KEY = 'app.security.pin.v1';
+
+function mergeSettings(raw: string | null): AppSettings {
+  const defaultNotesLoc = activeStorageConfig
+    ? path.join(activeStorageConfig.dataRoot, 'Notes Assets')
+    : '';
+  if (!raw) {
+    return {
+      ...DEFAULT_APP_SETTINGS,
+      notes: {
+        ...DEFAULT_APP_SETTINGS.notes,
+        storageLocation: defaultNotesLoc,
+      },
+    };
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    return {
+      general: { ...DEFAULT_APP_SETTINGS.general, ...parsed.general },
+      appearance: { ...DEFAULT_APP_SETTINGS.appearance, ...parsed.appearance },
+      dashboard: {
+        ...DEFAULT_APP_SETTINGS.dashboard,
+        ...parsed.dashboard,
+        bannerPresets:
+          parsed.dashboard?.bannerPresets ??
+          DEFAULT_APP_SETTINGS.dashboard.bannerPresets,
+        sectionImages:
+          parsed.dashboard?.sectionImages ??
+          DEFAULT_APP_SETTINGS.dashboard.sectionImages,
+        sectionOrder:
+          parsed.dashboard?.sectionOrder ??
+          DEFAULT_APP_SETTINGS.dashboard.sectionOrder,
+      },
+      tasks: { ...DEFAULT_APP_SETTINGS.tasks, ...parsed.tasks },
+      projects: { ...DEFAULT_APP_SETTINGS.projects, ...parsed.projects },
+      notes: {
+        ...DEFAULT_APP_SETTINGS.notes,
+        ...parsed.notes,
+        storageLocation: parsed.notes?.storageLocation || defaultNotesLoc,
+      },
+      calendar: {
+        ...DEFAULT_APP_SETTINGS.calendar,
+        ...parsed.calendar,
+        workingDays:
+          parsed.calendar?.workingDays ??
+          DEFAULT_APP_SETTINGS.calendar.workingDays,
+      },
+      notifications: {
+        ...DEFAULT_APP_SETTINGS.notifications,
+        ...parsed.notifications,
+        history:
+          parsed.notifications?.history ??
+          DEFAULT_APP_SETTINGS.notifications.history,
+      },
+      widgets: {
+        ...DEFAULT_APP_SETTINGS.widgets,
+        ...parsed.widgets,
+        global: {
+          ...DEFAULT_APP_SETTINGS.widgets.global,
+          ...parsed.widgets?.global,
+        },
+        savedLayouts: {
+          ...DEFAULT_APP_SETTINGS.widgets.savedLayouts,
+          ...parsed.widgets?.savedLayouts,
+        },
+      },
+      storage: { ...DEFAULT_APP_SETTINGS.storage, ...parsed.storage },
+      privacy: { ...DEFAULT_APP_SETTINGS.privacy, ...parsed.privacy },
+      integrations: {
+        ...DEFAULT_APP_SETTINGS.integrations,
+        ...parsed.integrations,
+        services:
+          parsed.integrations?.services ??
+          DEFAULT_APP_SETTINGS.integrations.services,
+      },
+    };
+  } catch {
+    return DEFAULT_APP_SETTINGS;
+  }
+}
+
+function applyOsSettings(s: AppSettings): void {
+  try {
+    if (process.platform === 'win32' || process.platform === 'darwin') {
+      app.setLoginItemSettings({
+        openAtLogin: s.general.startWithWindows,
+        args: s.general.launchMinimized ? ['--minimized'] : [],
+      });
+    }
+  } catch {
+    // Ignore in unpackaged dev mode if OS rejects login item registration
+  }
+  if (s.appearance.theme === 'dark') {
+    nativeTheme.themeSource = 'dark';
+  } else if (s.appearance.theme === 'light') {
+    nativeTheme.themeSource = 'light';
+  } else {
+    nativeTheme.themeSource = 'system';
+  }
 }
 
 function registerIpcHandlers(): void {
@@ -240,7 +403,16 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle(IPC_CHANNELS.WINDOW_CLOSE, () => {
-    mainWindow?.close();
+    if (
+      cachedSettings.general.minimizeToTray &&
+      cachedSettings.general.closeBehaviour === 'Minimize to Tray'
+    ) {
+      mainWindow?.hide();
+      ensureTray();
+    } else {
+      isQuitting = true;
+      mainWindow?.close();
+    }
   });
 
   ipcMain.handle(IPC_CHANNELS.WINDOW_IS_MAXIMIZED, () => {
@@ -771,39 +943,47 @@ function registerIpcHandlers(): void {
   );
 
   // Settings & Storage Management (Phase 8)
-  const SETTINGS_KEY = 'app.settings.v1';
-  const mergeSettings = (raw: string | null): AppSettings => {
-    if (!raw) return DEFAULT_APP_SETTINGS;
+  const getDirStats = async (
+    dirPath: string
+  ): Promise<{ bytes: number; count: number }> => {
     try {
-      const parsed = JSON.parse(raw) as Partial<AppSettings>;
-      return {
-        general: { ...DEFAULT_APP_SETTINGS.general, ...parsed.general },
-        appearance: { ...DEFAULT_APP_SETTINGS.appearance, ...parsed.appearance },
-        dashboard: { ...DEFAULT_APP_SETTINGS.dashboard, ...parsed.dashboard },
-        tasks: { ...DEFAULT_APP_SETTINGS.tasks, ...parsed.tasks },
-        projects: { ...DEFAULT_APP_SETTINGS.projects, ...parsed.projects },
-        notes: { ...DEFAULT_APP_SETTINGS.notes, ...parsed.notes },
-        calendar: { ...DEFAULT_APP_SETTINGS.calendar, ...parsed.calendar },
-        notifications: {
-          ...DEFAULT_APP_SETTINGS.notifications,
-          ...parsed.notifications,
-        },
-        privacy: { ...DEFAULT_APP_SETTINGS.privacy, ...parsed.privacy },
-        integrations: {
-          ...DEFAULT_APP_SETTINGS.integrations,
-          ...parsed.integrations,
-        },
-      };
+      const entries = await fs.readdir(dirPath, { withFileTypes: true });
+      let bytes = 0;
+      let count = 0;
+      for (const entry of entries) {
+        const full = path.join(dirPath, entry.name);
+        if (entry.isDirectory()) {
+          const sub = await getDirStats(full);
+          bytes += sub.bytes;
+          count += sub.count;
+        } else if (entry.isFile()) {
+          const st = await fs.stat(full).catch(() => null);
+          if (st) {
+            bytes += st.size;
+            count += 1;
+          }
+        }
+      }
+      return { bytes, count };
     } catch {
-      return DEFAULT_APP_SETTINGS;
+      return { bytes: 0, count: 0 };
     }
   };
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {
     if (!dbAdapter) return DEFAULT_APP_SETTINGS;
     const meta = new MetadataRepository(dbAdapter);
-    const rec = await meta.get(SETTINGS_KEY);
-    return mergeSettings(rec?.value ?? null);
+    const [rec, pinRec] = await Promise.all([
+      meta.get(SETTINGS_KEY),
+      meta.get(PIN_KEY),
+    ]);
+    const merged = mergeSettings(rec?.value ?? null);
+    merged.privacy.pinConfigured = Boolean(pinRec?.value);
+    if (!merged.privacy.pinConfigured) {
+      merged.privacy.appLockEnabled = false;
+    }
+    cachedSettings = merged;
+    return merged;
   });
 
   ipcMain.handle(
@@ -811,8 +991,15 @@ function registerIpcHandlers(): void {
     async (_e, next: AppSettings) => {
       if (!dbAdapter) throw new Error('Database is not initialized.');
       const meta = new MetadataRepository(dbAdapter);
+      const pinRec = await meta.get(PIN_KEY);
       const merged = mergeSettings(JSON.stringify(next));
+      merged.privacy.pinConfigured = Boolean(pinRec?.value);
+      if (!merged.privacy.pinConfigured) {
+        merged.privacy.appLockEnabled = false;
+      }
       await meta.set(SETTINGS_KEY, JSON.stringify(merged));
+      cachedSettings = merged;
+      applyOsSettings(merged);
       return merged;
     }
   );
@@ -820,8 +1007,13 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.SETTINGS_RESET, async () => {
     if (!dbAdapter) return DEFAULT_APP_SETTINGS;
     const meta = new MetadataRepository(dbAdapter);
-    await meta.set(SETTINGS_KEY, JSON.stringify(DEFAULT_APP_SETTINGS));
-    return DEFAULT_APP_SETTINGS;
+    const pinRec = await meta.get(PIN_KEY);
+    const reset = mergeSettings(null);
+    reset.privacy.pinConfigured = Boolean(pinRec?.value);
+    await meta.set(SETTINGS_KEY, JSON.stringify(reset));
+    cachedSettings = reset;
+    applyOsSettings(reset);
+    return reset;
   });
 
   ipcMain.handle(IPC_CHANNELS.STORAGE_GET_STATS, async () => {
@@ -829,17 +1021,41 @@ function registerIpcHandlers(): void {
       throw new Error('Storage or database unavailable.');
     }
     const backupsDir = path.join(activeStorageConfig.dataRoot, 'Backups');
-    const [health, dbStat, backupEntries] = await Promise.all([
-      dbAdapter.healthCheck(),
-      fs.stat(activeStorageConfig.databaseFile).catch(() => null),
-      fs.readdir(backupsDir).catch(() => []),
-    ]);
+    const notesAssetsDir = path.join(activeStorageConfig.dataRoot, 'Notes Assets');
+    const projectAssetsDir = path.join(
+      activeStorageConfig.dataRoot,
+      'Project Files',
+      'assets'
+    );
+    const cacheDir = path.join(app.getPath('userData'), 'Cache');
+
+    const [health, dbStat, backupEntries, notesStats, projStats, cacheStats] =
+      await Promise.all([
+        dbAdapter.healthCheck(),
+        fs.stat(activeStorageConfig.databaseFile).catch(() => null),
+        fs.readdir(backupsDir).catch(() => []),
+        getDirStats(notesAssetsDir),
+        getDirStats(projectAssetsDir),
+        getDirStats(cacheDir),
+      ]);
+
+    const dbBackups = backupEntries.filter((f) => f.endsWith('.db'));
+    let backupsBytes = 0;
+    for (const f of dbBackups) {
+      const st = await fs.stat(path.join(backupsDir, f)).catch(() => null);
+      if (st) backupsBytes += st.size;
+    }
+
     return {
       dataRoot: activeStorageConfig.dataRoot,
       databaseFile: activeStorageConfig.databaseFile,
       databaseBytes: dbStat?.size ?? 0,
+      attachmentsBytes: notesStats.bytes + projStats.bytes,
+      attachmentsCount: notesStats.count + projStats.count,
       backupsDir,
-      backupsCount: backupEntries.filter((f) => f.endsWith('.db')).length,
+      backupsCount: dbBackups.length,
+      backupsBytes,
+      cacheBytes: cacheStats.bytes,
       schemaVersion: health.schemaVersion,
       journalMode: health.journalMode,
       integrityOk: health.integrityOk,
@@ -847,7 +1063,8 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle(IPC_CHANNELS.STORAGE_CREATE_BACKUP, async () => {
-    if (!activeStorageConfig) throw new Error('Storage unavailable.');
+    if (!activeStorageConfig || !dbAdapter) throw new Error('Storage unavailable.');
+    await dbAdapter.exec('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
     const backupsDir = path.join(activeStorageConfig.dataRoot, 'Backups');
     await fs.mkdir(backupsDir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -855,6 +1072,88 @@ function registerIpcHandlers(): void {
     await fs.copyFile(activeStorageConfig.databaseFile, dest);
     return dest;
   });
+
+  ipcMain.handle(
+    IPC_CHANNELS.STORAGE_LIST_BACKUPS,
+    async (): Promise<StorageBackupItem[]> => {
+      if (!activeStorageConfig) return [];
+      const backupsDir = path.join(activeStorageConfig.dataRoot, 'Backups');
+      const entries = await fs.readdir(backupsDir).catch(() => []);
+      const items: StorageBackupItem[] = [];
+      for (const name of entries) {
+        if (!name.endsWith('.db')) continue;
+        const full = path.join(backupsDir, name);
+        const st = await fs.stat(full).catch(() => null);
+        if (!st) continue;
+        items.push({
+          name,
+          filePath: full,
+          sizeBytes: st.size,
+          createdAt: st.mtime.toISOString(),
+        });
+      }
+      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return items;
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.STORAGE_RESTORE_BACKUP,
+    async (_e, filePath: string) => {
+      if (!activeStorageConfig || !dbAdapter) {
+        throw new Error('Storage or database unavailable.');
+      }
+      const backupsDir = path.resolve(activeStorageConfig.dataRoot, 'Backups');
+      const resolved = path.resolve(filePath);
+      if (!resolved.startsWith(backupsDir) || !resolved.endsWith('.db')) {
+        throw new Error('Invalid backup file path.');
+      }
+      await fs.access(resolved);
+      const oldAdapter = dbAdapter;
+      dbAdapter = null;
+      await oldAdapter.close();
+      await fs.rm(`${activeStorageConfig.databaseFile}-wal`, { force: true }).catch(() => undefined);
+      await fs.rm(`${activeStorageConfig.databaseFile}-shm`, { force: true }).catch(() => undefined);
+      await fs.copyFile(resolved, activeStorageConfig.databaseFile);
+
+      const newAdapter = createDatabaseAdapter({
+        dialect: 'sqlite',
+        filePath: activeStorageConfig.databaseFile,
+      });
+      await newAdapter.initialize();
+      const runner = new MigrationRunner(newAdapter);
+      await runner.run();
+      await ensureProjectsSchema(newAdapter);
+      await ensureNotesSchema(newAdapter);
+      await ensureExplorerSchema(newAdapter);
+      await ensureCalendarSchema(newAdapter);
+
+      dbAdapter = newAdapter;
+      taskRepo = new TaskRepository(newAdapter);
+      projectRepo = new ProjectRepository(newAdapter);
+      noteRepo = new NoteRepository(newAdapter);
+      explorerRepo = new ExplorerRepository(newAdapter);
+      calendarRepo = new CalendarRepository(newAdapter);
+
+      const meta = new MetadataRepository(newAdapter);
+      const [rec, pinRec] = await Promise.all([
+        meta.get(SETTINGS_KEY),
+        meta.get(PIN_KEY),
+      ]);
+      const reloaded = mergeSettings(rec?.value ?? null);
+      reloaded.privacy.pinConfigured = Boolean(pinRec?.value);
+      if (!reloaded.privacy.pinConfigured) {
+        reloaded.privacy.appLockEnabled = false;
+      }
+      cachedSettings = reloaded;
+      applyOsSettings(reloaded);
+
+      return {
+        ok: true,
+        message: `Restored backup ${path.basename(resolved)} successfully.`,
+      };
+    }
+  );
 
   ipcMain.handle(IPC_CHANNELS.STORAGE_VERIFY_INTEGRITY, async () => {
     if (!dbAdapter) throw new Error('Database unavailable.');
@@ -867,9 +1166,31 @@ function registerIpcHandlers(): void {
     };
   });
 
+  ipcMain.handle(IPC_CHANNELS.STORAGE_CLEAR_CACHE, async () => {
+    const cacheDir = path.join(app.getPath('userData'), 'Cache');
+    const before = await getDirStats(cacheDir);
+    if (mainWindow) {
+      await mainWindow.webContents.session.clearCache().catch(() => undefined);
+    }
+    const after = await getDirStats(cacheDir);
+    return {
+      ok: true,
+      freedBytes: Math.max(0, before.bytes - after.bytes),
+    };
+  });
+
   ipcMain.handle(IPC_CHANNELS.STORAGE_OPEN_DATA_FOLDER, async () => {
     if (!activeStorageConfig) throw new Error('Storage unavailable.');
     await shell.openPath(activeStorageConfig.dataRoot);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STORAGE_PICK_DIRECTORY, async () => {
+    const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+      title: 'Select Attachment Storage Directory',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    return res.filePaths[0];
   });
 
   ipcMain.handle(IPC_CHANNELS.STORAGE_EXPORT_JSON, async () => {
@@ -910,13 +1231,145 @@ function registerIpcHandlers(): void {
     return res.filePath;
   });
 
-  ipcMain.handle(IPC_CHANNELS.NOTIFICATIONS_TEST, () => {
-    if (!Notification.isSupported()) return false;
-    new Notification({
-      title: 'TWH Desk',
-      body: 'Desktop notifications are active and working.',
-    }).show();
+  ipcMain.handle(IPC_CHANNELS.STORAGE_IMPORT_JSON, async () => {
+    if (!taskRepo || !noteRepo || !calendarRepo) {
+      throw new Error('Repositories not initialized.');
+    }
+    const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+      title: 'Import TWH Desk Workspace (JSON)',
+      properties: ['openFile'],
+      filters: [{ name: 'JSON Export', extensions: ['json'] }],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    const raw = await fs.readFile(res.filePaths[0], 'utf8');
+    const parsed = JSON.parse(raw) as {
+      tasks?: Array<{ title: string; priority?: string; notes?: string }>;
+      notes?: Array<{ title: string; content?: string }>;
+      calendarEvents?: Array<{
+        title: string;
+        eventDate: string;
+        startTime?: string;
+        endTime?: string;
+      }>;
+    };
+    let importedCount = 0;
+    if (Array.isArray(parsed.tasks)) {
+      for (const t of parsed.tasks.slice(0, 100)) {
+        if (t && typeof t.title === 'string' && t.title.trim()) {
+          await taskRepo.create({
+            title: t.title.trim(),
+            priority:
+              t.priority === 'urgent' ||
+              t.priority === 'high' ||
+              t.priority === 'medium' ||
+              t.priority === 'low'
+                ? t.priority
+                : 'medium',
+            description: typeof t.notes === 'string' ? t.notes : '',
+          });
+          importedCount += 1;
+        }
+      }
+    }
+    if (Array.isArray(parsed.notes)) {
+      for (const n of parsed.notes.slice(0, 100)) {
+        if (n && typeof n.title === 'string' && n.title.trim()) {
+          await noteRepo.create({
+            title: n.title.trim(),
+            content: typeof n.content === 'string' ? n.content : '',
+          });
+          importedCount += 1;
+        }
+      }
+    }
+    return {
+      ok: true,
+      message: `Imported ${importedCount} items from ${path.basename(res.filePaths[0])}.`,
+    };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PRIVACY_SET_PIN, async (_e, pin: string) => {
+    if (!dbAdapter) throw new Error('Database not initialized.');
+    if (!/^\d{4,8}$/.test(pin)) {
+      throw new Error('PIN must be 4 to 8 digits.');
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(pin, salt, 32).toString('hex');
+    const meta = new MetadataRepository(dbAdapter);
+    await meta.set(PIN_KEY, JSON.stringify({ salt, hash }));
     return true;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PRIVACY_VERIFY_PIN, async (_e, pin: string) => {
+    if (!dbAdapter) return false;
+    const meta = new MetadataRepository(dbAdapter);
+    const rec = await meta.get(PIN_KEY);
+    if (!rec?.value) return false;
+    try {
+      const { salt, hash } = JSON.parse(rec.value) as {
+        salt: string;
+        hash: string;
+      };
+      const derived = crypto.scryptSync(pin, salt, 32);
+      const expected = Buffer.from(hash, 'hex');
+      return (
+        derived.length === expected.length &&
+        crypto.timingSafeEqual(derived, expected)
+      );
+    } catch {
+      return false;
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.PRIVACY_CLEAR_PIN, async () => {
+    if (!dbAdapter) return false;
+    const meta = new MetadataRepository(dbAdapter);
+    await meta.delete(PIN_KEY);
+    return true;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.NOTIFICATIONS_TEST, () => {
+    if (!cachedSettings.notifications.enabled) {
+      return {
+        delivered: false,
+        reason: 'Notifications are disabled in Settings.',
+      };
+    }
+    if (cachedSettings.notifications.quietHours) {
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(
+        now.getMinutes()
+      ).padStart(2, '0')}`;
+      const start = cachedSettings.notifications.quietStart;
+      const end = cachedSettings.notifications.quietEnd;
+      const inQuiet =
+        start <= end
+          ? hhmm >= start && hhmm <= end
+          : hhmm >= start || hhmm <= end;
+      if (inQuiet) {
+        return {
+          delivered: false,
+          reason: `Suppressed during Quiet Hours (${start}–${end}).`,
+        };
+      }
+    }
+    if (
+      cachedSettings.notifications.desktopStyle === 'Windows Native Toast' &&
+      Notification.isSupported()
+    ) {
+      new Notification({
+        title: 'TWH Desk',
+        body: cachedSettings.privacy.hideSensitive
+          ? 'You have an active reminder.'
+          : 'Desktop notifications are active and working.',
+        silent: cachedSettings.notifications.sound === 'Silent',
+      }).show();
+      return { delivered: true };
+    }
+    return {
+      delivered: true,
+      reason: 'In-App Banner delivered.',
+    };
   });
 }
 
@@ -948,6 +1401,18 @@ async function initializeDatabaseFoundation(): Promise<void> {
   noteRepo = new NoteRepository(adapter);
   explorerRepo = new ExplorerRepository(adapter);
   calendarRepo = new CalendarRepository(adapter);
+
+  const meta = new MetadataRepository(adapter);
+  const [savedRec, pinRec] = await Promise.all([
+    meta.get(SETTINGS_KEY).catch(() => null),
+    meta.get(PIN_KEY).catch(() => null),
+  ]);
+  cachedSettings = mergeSettings(savedRec?.value ?? null);
+  cachedSettings.privacy.pinConfigured = Boolean(pinRec?.value);
+  if (!cachedSettings.privacy.pinConfigured) {
+    cachedSettings.privacy.appLockEnabled = false;
+  }
+  applyOsSettings(cachedSettings);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -956,6 +1421,7 @@ if (!gotSingleInstanceLock) {
 } else {
   app.on('second-instance', () => {
     if (mainWindow) {
+      if (!mainWindow.isVisible()) mainWindow.show();
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
@@ -1037,23 +1503,13 @@ if (!gotSingleInstanceLock) {
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        protocol.handle('twh-file', async (request) => {
-      try {
-        const url = new URL(request.url);
-        const rawPath = url.searchParams.get('path');
-        if (!rawPath) return new Response('Missing path', { status: 400 });
-        const resolved = path.resolve(rawPath);
-        const stat = await fs.stat(resolved);
-        if (!stat.isFile()) return new Response('Not a file', { status: 404 });
-        return net.fetch(pathToFileURL(resolved).toString());
-      } catch {
-        return new Response('File not found', { status: 404 });
+        mainWindow = createMainWindow();
       }
     });
+  });
 
-    mainWindow = createMainWindow();
-      }
-    });
+  app.on('before-quit', () => {
+    isQuitting = true;
   });
 
   app.on('will-quit', (event) => {
@@ -1061,9 +1517,28 @@ if (!gotSingleInstanceLock) {
       const adapterToClose = dbAdapter;
       dbAdapter = null;
       event.preventDefault();
-      void adapterToClose.close().finally(() => {
-        app.quit();
-      });
+      const doBackup =
+        cachedSettings.storage.autoBackup &&
+        cachedSettings.storage.backupFreq === 'On Application Exit' &&
+        activeStorageConfig;
+      const runCleanup = async () => {
+        if (doBackup && activeStorageConfig) {
+          await adapterToClose.exec('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+          const backupsDir = path.join(activeStorageConfig.dataRoot, 'Backups');
+          await fs.mkdir(backupsDir, { recursive: true });
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          await fs.copyFile(
+            activeStorageConfig.databaseFile,
+            path.join(backupsDir, `twh-desk-auto-${stamp}.db`)
+          );
+        }
+      };
+      void runCleanup()
+        .catch(() => undefined)
+        .finally(() => adapterToClose.close())
+        .finally(() => {
+          app.quit();
+        });
     }
   });
 

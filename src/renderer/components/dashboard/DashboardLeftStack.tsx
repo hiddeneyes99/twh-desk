@@ -11,6 +11,7 @@ interface DashboardLeftStackProps {
   onToggleTask: (id: string) => void;
   onToggleFocus: () => void;
   onNavigate: (route: AppRouteId) => void;
+  showProjects?: boolean;
 }
 
 function getPriorityClasses(priority: PriorityLevel): string {
@@ -45,6 +46,7 @@ export function DashboardLeftStack({
   onToggleTask,
   onToggleFocus,
   onNavigate,
+  showProjects = true,
 }: DashboardLeftStackProps) {
   return (
     <div className="col-span-12 md:col-span-7 flex flex-col gap-gutter-lg">
@@ -211,6 +213,7 @@ export function DashboardLeftStack({
       </article>
 
       {/* Active Projects */}
+      {showProjects && (
       <article
         data-component-id="card-elevated"
         data-component-type="card"
@@ -300,6 +303,7 @@ export function DashboardLeftStack({
           </button>
         </footer>
       </article>
+      )}
     </div>
   );
 }

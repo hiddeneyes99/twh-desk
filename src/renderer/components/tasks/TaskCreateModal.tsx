@@ -7,6 +7,7 @@ import type {
   TaskStatus,
 } from '../../../shared/tasks';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { DatePicker } from '../common/DatePicker';
 import {
   PRIORITY_OPTIONS,
@@ -40,9 +41,12 @@ export function TaskCreateModal({
   onClose,
   onCreate,
 }: TaskCreateModalProps) {
+  const { settings } = useAppSettings();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<TaskPriority>('medium');
+  const [priority, setPriority] = useState<TaskPriority>(
+    settings.tasks.defaultPriority ?? 'medium'
+  );
   const [status, setStatus] = useState<TaskStatus>(defaultStatus);
   const [category, setCategory] = useState('My Day');
   const [startDate, setStartDate] = useState(getTodayIso());
@@ -50,7 +54,12 @@ export function TaskCreateModal({
     defaultScheduledDate ?? getTodayIso()
   );
   const [dueDate, setDueDate] = useState('');
-  const [estDurationText, setEstDurationText] = useState('1h 00m');
+  const [estDurationText, setEstDurationText] = useState(() => {
+    const mins = settings.tasks.defaultDurationMinutes || 45;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+  });
   const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule>('none');
   const [projectId, setProjectId] = useState<string>(defaultProjectId ?? '');
   const [fetchedProjects, setFetchedProjects] = useState<ProjectRecord[]>([]);
@@ -79,6 +88,11 @@ export function TaskCreateModal({
   useEffect(() => {
     if (!open) return;
     setStatus(defaultStatus);
+    setPriority(settings.tasks.defaultPriority ?? 'medium');
+    const mins = settings.tasks.defaultDurationMinutes || 45;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    setEstDurationText(h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`);
     setProjectId(defaultProjectId ?? '');
     setScheduledDate(defaultScheduledDate ?? getTodayIso());
     if (defaultScheduledDate && !dueDate) {

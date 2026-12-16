@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AppInfo, DatabaseHealthSummary } from '../shared/ipc';
 import type { ExplorerLocation } from '../shared/explorer';
 import { AppShell } from './components/layout/AppShell';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { ModulePlaceholder } from './components/layout/ModulePlaceholder';
+import { useAppSettings } from './contexts/SettingsContext';
 import { APP_ROUTES, getRouteById, type AppRouteId } from './navigation/routes';
 
 interface NavEntry {
@@ -182,16 +183,81 @@ export function App() {
     });
   }, []);
 
+  const { settings, isLight, updateSettings, loading: settingsLoading } =
+    useAppSettings();
   const [searchQuery, setSearchQuery] = useState('');
-  const [isLight, setIsLight] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [dbHealth, setDbHealth] = useState<DatabaseHealthSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [locked, setLocked] = useState(false);
+  const [unlockPin, setUnlockPin] = useState('');
+  const [unlockError, setUnlockError] = useState('');
+  const appliedInitialSettingsRef = useRef(false);
 
+  // Apply default landing page and initial App Lock once settings finish loading
   useEffect(() => {
-    document.body.classList.toggle('theme-light', isLight);
-  }, [isLight]);
+    if (settingsLoading || appliedInitialSettingsRef.current) return;
+    appliedInitialSettingsRef.current = true;
+
+    const pageMap: Record<string, AppRouteId> = {
+      Dashboard: 'dashboard',
+      'My Tasks': 'tasks',
+      Projects: 'projects',
+      Notes: 'notes',
+      'File Explorer': 'explorer',
+      Calendar: 'calendar',
+    };
+    const targetRoute = pageMap[settings.general.defaultPage] ?? 'dashboard';
+    if (targetRoute !== 'dashboard') {
+      setNavHistory({
+        stack: [{ route: targetRoute, taskId: null, projectId: null, noteId: null }],
+        index: 0,
+      });
+    }
+    if (settings.privacy.appLockEnabled && settings.privacy.pinConfigured) {
+      setLocked(true);
+    }
+  }, [settingsLoading, settings.general.defaultPage, settings.privacy.appLockEnabled, settings.privacy.pinConfigured]);
+
+  // Inactivity auto-lock timer
+  useEffect(() => {
+    if (
+      !settings.privacy.appLockEnabled ||
+      !settings.privacy.pinConfigured ||
+      settings.privacy.autoLock === 'Never' ||
+      locked
+    ) {
+      return;
+    }
+    const minsMap: Record<string, number> = {
+      '5 minutes': 5,
+      '15 minutes': 15,
+      '30 minutes': 30,
+    };
+    const mins = minsMap[settings.privacy.autoLock];
+    if (!mins) return;
+    const ms = mins * 60_000;
+    let timer = window.setTimeout(() => setLocked(true), ms);
+    const resetTimer = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setLocked(true), ms);
+    };
+    window.addEventListener('mousemove', resetTimer);
+    window.addEventListener('keydown', resetTimer);
+    window.addEventListener('mousedown', resetTimer);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('mousemove', resetTimer);
+      window.removeEventListener('keydown', resetTimer);
+      window.removeEventListener('mousedown', resetTimer);
+    };
+  }, [
+    settings.privacy.appLockEnabled,
+    settings.privacy.pinConfigured,
+    settings.privacy.autoLock,
+    locked,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -206,16 +272,12 @@ export function App() {
       api.getAppInfo(),
       api.getDatabaseHealth(),
       api.isWindowMaximized(),
-      api.getSettings().catch(() => null),
     ])
-      .then(([info, health, maximized, savedSettings]) => {
+      .then(([info, health, maximized]) => {
         if (active) {
           setAppInfo(info);
           setDbHealth(health);
           setIsMaximized(maximized);
-          if (savedSettings?.appearance?.theme) {
-            setIsLight(savedSettings.appearance.theme === 'light');
-          }
         }
       })
       .catch((err: unknown) => {
@@ -297,7 +359,13 @@ export function App() {
       if (typeof docWithTransition.startViewTransition === 'function') {
         const transition = docWithTransition.startViewTransition(() => {
           document.body.classList.toggle('theme-light', nextLight);
-          setIsLight(nextLight);
+          updateSettings((prev) => ({
+            ...prev,
+            appearance: {
+              ...prev.appearance,
+              theme: nextLight ? 'light' : 'dark',
+            },
+          }));
         });
         transition.ready
           .then(() => {
@@ -320,11 +388,17 @@ export function App() {
             triggerThemeChoreography(x, y, nextLight);
           });
       } else {
-        setIsLight(nextLight);
+        updateSettings((prev) => ({
+          ...prev,
+          appearance: {
+            ...prev.appearance,
+            theme: nextLight ? 'light' : 'dark',
+          },
+        }));
         triggerThemeChoreography(x, y, nextLight);
       }
     },
-    [isLight]
+    [isLight, updateSettings]
   );
 
   const handleMinimizeWindow = useCallback(() => {
@@ -452,8 +526,6 @@ export function App() {
           }
         >
           <SettingsPage
-            isLight={isLight}
-            onSetLight={(light) => setIsLight(light)}
             appInfo={appInfo}
             dbHealth={dbHealth}
           />
@@ -466,6 +538,52 @@ export function App() {
           dbHealth={dbHealth}
           error={error}
         />
+      )}
+      {locked && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface/95 backdrop-blur-md p-4">
+          <form
+            onSubmit={async (e: FormEvent) => {
+              e.preventDefault();
+              const ok = await window.twhDesk?.verifyAppPin(unlockPin);
+              if (ok) {
+                setLocked(false);
+                setUnlockPin('');
+                setUnlockError('');
+              } else {
+                setUnlockError('Incorrect PIN. Please try again.');
+              }
+            }}
+            className="w-full max-w-sm rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4 text-center"
+          >
+            <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/20 text-secondary border border-primary/35">
+              <span className="material-symbols-outlined text-2xl">lock</span>
+            </span>
+            <div>
+              <h2 className="font-headline text-headline-md text-on-surface">
+                TWH Desk Locked
+              </h2>
+              <p className="font-body text-body-sm text-on-surface-variant mt-1">
+                Enter your local PIN to unlock your workspace.
+              </p>
+            </div>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              required
+              value={unlockPin}
+              onChange={(e) => setUnlockPin(e.target.value)}
+              placeholder="••••"
+              className="rounded-lg border border-outline bg-surface-container-low px-4 py-2.5 text-center font-mono text-lg tracking-widest text-on-surface focus:border-primary focus:outline-none"
+            />
+            {unlockError && (
+              <p className="font-body text-body-sm text-error">{unlockError}</p>
+            )}
+            <button type="submit" className="twh-btn twh-btn-primary w-full">
+              Unlock Workspace
+            </button>
+          </form>
+        </div>
       )}
     </AppShell>
   );

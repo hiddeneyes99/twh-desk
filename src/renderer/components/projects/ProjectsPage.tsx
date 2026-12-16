@@ -11,6 +11,7 @@ import type {
 } from '../../../shared/projects';
 import type { CreateTaskInput, TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import {
@@ -57,12 +58,19 @@ export function ProjectsPage({
   onSelectProjectId,
   onOpenTask,
 }: ProjectsPageProps) {
+  const { settings } = useAppSettings();
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [viewMode, setViewMode] = useState<ProjectViewMode>('grid');
+  const [viewMode, setViewMode] = useState<ProjectViewMode>(() =>
+    settings.projects.defaultView === 'List'
+      ? 'list'
+      : settings.projects.defaultView === 'Board'
+      ? 'board'
+      : 'grid'
+  );
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | 'all'>('all');
   const [localSearch, setLocalSearch] = useState('');
   const [draggedProjectId, setDraggedProjectId] = useState<string | null>(null);
@@ -351,18 +359,39 @@ export function ProjectsPage({
     .trim()
     .toLowerCase();
 
-  const visibleProjects = useMemo(
-    () =>
-      projects.filter((p) => {
-        if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-        if (combinedSearch) {
-          const hay = `${getProjectCode(p)} ${p.name} ${p.description}`.toLowerCase();
-          if (!hay.includes(combinedSearch)) return false;
-        }
-        return true;
-      }),
-    [projects, statusFilter, combinedSearch]
-  );
+  const visibleProjects = useMemo(() => {
+    const filtered = projects.filter((p) => {
+      if (statusFilter !== 'all' && p.status !== statusFilter) return false;
+      if (combinedSearch) {
+        const hay = `${getProjectCode(p)} ${p.name} ${p.description}`.toLowerCase();
+        if (!hay.includes(combinedSearch)) return false;
+      }
+      return true;
+    });
+    const prioOrder: Record<string, number> = {
+      urgent: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+      none: 4,
+    };
+    return [...filtered].sort((a, b) => {
+      const sort = settings.projects.defaultSort;
+      if (sort === 'Name (A–Z)') return a.name.localeCompare(b.name);
+      if (sort === 'Deadline') {
+        const da = a.targetDate || '9999-12-31';
+        const db = b.targetDate || '9999-12-31';
+        return da.localeCompare(db);
+      }
+      if (sort === 'Priority') {
+        return (prioOrder[a.priority] ?? 4) - (prioOrder[b.priority] ?? 4);
+      }
+      return (
+        computeProjectProgress(b, tasks).percent -
+        computeProjectProgress(a, tasks).percent
+      );
+    });
+  }, [projects, statusFilter, combinedSearch, settings.projects.defaultSort, tasks]);
 
   const activeCount = useMemo(
     () => projects.filter((p) => p.status === 'active').length,
@@ -594,31 +623,41 @@ export function ProjectsPage({
                 }}
                 className="group rounded-xl border border-outline-variant bg-surface-container overflow-hidden cursor-pointer transition-all duration-state-change hover:border-primary/60 hover:shadow-lg hover:shadow-primary/10 flex flex-col"
               >
-                <div className="relative">
-                  <ProjectCoverBanner
-                    coverImage={p.coverImage}
-                    coverSettings={p.coverSettings}
-                    className="h-24"
-                  />
-                  <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                    {p.isPinned && (
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-secondary backdrop-blur-sm">
-                        <span className="material-symbols-outlined text-xs" aria-hidden="true">
-                          push_pin
+                {settings.projects.coverVisibility && (
+                  <div className="relative">
+                    <ProjectCoverBanner
+                      coverImage={p.coverImage}
+                      coverSettings={p.coverSettings}
+                      className={
+                        settings.projects.cardAppearance === 'Compact'
+                          ? 'h-16'
+                          : 'h-24'
+                      }
+                    />
+                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                      {p.isPinned && (
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-secondary backdrop-blur-sm">
+                          <span className="material-symbols-outlined text-xs" aria-hidden="true">
+                            push_pin
+                          </span>
                         </span>
-                      </span>
-                    )}
-                    <span
-                      className={`rounded-full border px-2 py-0.5 font-label text-label-sm backdrop-blur-sm ${getProjectStatusBadgeClasses(
-                        p.status
-                      )}`}
-                    >
+                      )}
+                      <span
+                        className={`rounded-full border px-2 py-0.5 font-label text-label-sm backdrop-blur-sm ${getProjectStatusBadgeClasses(
+                          p.status
+                        )}`}
+                      >
                       {getProjectStatusLabel(p.status)}
                     </span>
                   </div>
                 </div>
+                )}
 
-                <div className="px-gutter-xl pb-gutter-xl -mt-5 relative flex-1 flex flex-col gap-3">
+                <div
+                  className={`px-gutter-xl pb-gutter-xl ${
+                    settings.projects.coverVisibility ? '-mt-5' : 'pt-4'
+                  } relative flex-1 flex flex-col gap-3`}
+                >
                   <div className="flex items-end justify-between gap-2">
                     <ProjectIconBadge
                       iconType={p.iconType}
@@ -941,6 +980,10 @@ export function ProjectsPage({
             onClick={() => {
               const target = contextMenu.project;
               setContextMenu(null);
+              if (!settings.general.confirmDelete) {
+                void handleDeleteProject(target.id);
+                return;
+              }
               setConfirmState({
                 title: 'Delete Project',
                 message: `Delete "${target.name}"? Linked tasks will remain in My Tasks without a project link.`,

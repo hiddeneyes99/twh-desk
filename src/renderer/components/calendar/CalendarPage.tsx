@@ -6,6 +6,7 @@ import type {
 import type { ProjectMilestoneRecord, ProjectRecord } from '../../../shared/projects';
 import type { TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
 import { TimePicker } from '../common/TimePicker';
@@ -148,21 +149,24 @@ export function CalendarPage({
   onNavigateTasks,
   onNavigateNotes,
 }: CalendarPageProps) {
+  const { settings } = useAppSettings();
   const today = useMemo(() => new Date(), []);
   const todayKey = toDateKey(today);
 
-  const [mode, setMode] = useState<CalendarMode>('month');
+  const [mode, setMode] = useState<CalendarMode>(
+    () => settings.calendar.defaultView ?? 'month'
+  );
   const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
   const [selectedDayKey, setSelectedDayKey] = useState<string>(todayKey);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState<number>(today.getFullYear());
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = useState(() => ({
     events: true,
     deadlines: true,
     scheduled: true,
-    milestones: true,
-  });
+    milestones: settings.calendar.showMilestones ?? true,
+  }));
 
   const [events, setEvents] = useState<CalendarEventRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
@@ -284,6 +288,9 @@ export function CalendarPage({
     }
 
     for (const t of tasks) {
+      if (!settings.calendar.showCompleted && t.status === 'completed') {
+        continue;
+      }
       if (
         q &&
         !`${t.title} ${t.description} ${t.category}`.toLowerCase().includes(q)
@@ -353,7 +360,7 @@ export function CalendarPage({
     }
 
     return list;
-  }, [events, tasks, projects, searchQuery, filters]);
+  }, [events, tasks, projects, searchQuery, filters, settings.calendar.showCompleted]);
 
   const itemsByDate = useMemo(() => {
     const map = new Map<string, UnifiedCalendarItem[]>();
@@ -453,12 +460,23 @@ export function CalendarPage({
       .slice(0, 6);
   }, [tasks, todayKey]);
 
+  const firstDayMonday = settings.calendar.firstDay === 'Monday';
+  const orderedWeekdays = useMemo(
+    () =>
+      firstDayMonday
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : WEEKDAYS,
+    [firstDayMonday]
+  );
+
   // Month Grid Cells (42 cells)
   const monthCells = useMemo(() => {
     const year = cursorDate.getFullYear();
     const month = cursorDate.getMonth();
     const firstDay = new Date(year, month, 1);
-    const startOffset = firstDay.getDay();
+    const startOffset = firstDayMonday
+      ? (firstDay.getDay() + 6) % 7
+      : firstDay.getDay();
     const gridStart = new Date(year, month, 1 - startOffset);
     return Array.from({ length: 42 }, (_, i) => {
       const d = addDays(gridStart, i);
@@ -468,16 +486,19 @@ export function CalendarPage({
         inMonth: d.getMonth() === month,
       };
     });
-  }, [cursorDate]);
+  }, [cursorDate, firstDayMonday]);
 
   // Week Columns
   const weekDays = useMemo(() => {
-    const start = addDays(cursorDate, -cursorDate.getDay());
+    const offset = firstDayMonday
+      ? (cursorDate.getDay() + 6) % 7
+      : cursorDate.getDay();
+    const start = addDays(cursorDate, -offset);
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(start, i);
       return { date: d, key: toDateKey(d) };
     });
-  }, [cursorDate]);
+  }, [cursorDate, firstDayMonday]);
 
   const periodTitle = useMemo(() => {
     if (mode === 'day') {
@@ -1024,7 +1045,7 @@ export function CalendarPage({
             ) : mode === 'month' ? (
               <div className="flex-1 flex flex-col gap-1.5">
                 <div className="grid grid-cols-7 gap-1.5 text-center font-label text-label-sm text-on-surface-variant pb-1">
-                  {WEEKDAYS.map((w) => (
+                  {orderedWeekdays.map((w) => (
                     <div key={w}>{w}</div>
                   ))}
                 </div>

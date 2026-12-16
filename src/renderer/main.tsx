@@ -11,6 +11,7 @@ import '@fontsource/spline-sans-mono/400.css';
 import '@fontsource/spline-sans-mono/500.css';
 import 'material-symbols/outlined.css';
 import { App } from './App';
+import { SettingsProvider } from './contexts/SettingsContext';
 import './styles.css';
 
 const rootEl = document.getElementById('root');
@@ -20,6 +21,8 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    <App />
+    <SettingsProvider>
+      <App />
+    </SettingsProvider>
   </StrictMode>
 );

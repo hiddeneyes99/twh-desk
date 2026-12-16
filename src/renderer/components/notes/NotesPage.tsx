@@ -7,6 +7,7 @@ import type {
 import type { ProjectRecord } from '../../../shared/projects';
 import type { TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import { getTaskCode } from '../tasks/task-utils';
@@ -38,6 +39,7 @@ export function NotesPage({
   selectedNoteId: controlledNoteId,
   onSelectNoteId,
 }: NotesPageProps) {
+  const { settings } = useAppSettings();
   const [notes, setNotes] = useState<NoteRecord[]>([]);
   const [folders, setFolders] = useState<NoteFolderRecord[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -47,7 +49,9 @@ export function NotesPage({
 
   const [smartNav, setSmartNav] = useState<SmartNav>('all');
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<NotesViewMode>('grid');
+  const [viewMode, setViewMode] = useState<NotesViewMode>(() =>
+    settings.notes.notesView === 'List' ? 'list' : 'grid'
+  );
   const [localSearch, setLocalSearch] = useState('');
 
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);

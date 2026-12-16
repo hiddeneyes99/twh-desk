@@ -10,6 +10,7 @@ import type { NoteRecord } from '../../../shared/notes';
 import type { ProjectRecord } from '../../../shared/projects';
 import type { SubtaskRecord, TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import { formatBytes } from '../notes/note-utils';
@@ -87,6 +88,7 @@ export function FileExplorerPage({
   onOpenTask,
   onOpenNote,
 }: FileExplorerPageProps) {
+  const { settings } = useAppSettings();
   const [snapshot, setSnapshot] = useState<ExplorerSnapshot>({
     folders: [],
     files: [],
@@ -97,7 +99,9 @@ export function FileExplorerPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [viewMode, setViewMode] = useState<ExplorerViewMode>('grid');
+  const [viewMode, setViewMode] = useState<ExplorerViewMode>(
+    () => settings.notes.explorerDefaultView ?? 'grid'
+  );
   const [localSearch, setLocalSearch] = useState('');
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const mainRef = useRef<HTMLElement | null>(null);

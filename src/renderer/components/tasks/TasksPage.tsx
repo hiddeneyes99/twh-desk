@@ -8,6 +8,7 @@ import type {
   UpdateTaskInput,
 } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import { TaskBoardView } from './TaskBoardView';
@@ -62,17 +63,32 @@ export function TasksPage({
   selectedTaskId: controlledTaskId,
   onSelectTaskId,
 }: TasksPageProps) {
+  const { settings } = useAppSettings();
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [categoryTab, setCategoryTab] = useState<TaskCategoryTab>('all');
-  const [viewMode, setViewMode] = useState<TaskViewMode>('list');
+  const [viewMode, setViewMode] = useState<TaskViewMode>(() =>
+    settings.tasks.defaultView === 'Board'
+      ? 'board'
+      : settings.tasks.defaultView === 'Calendar'
+      ? 'calendar'
+      : 'list'
+  );
   const [groupBy, setGroupBy] = useState<TaskGroupBy>('none');
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all');
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<TaskSortField>('priority');
+  const [sortBy, setSortBy] = useState<TaskSortField>(() =>
+    settings.tasks.defaultSort === 'Due Date'
+      ? 'dueDate'
+      : settings.tasks.defaultSort === 'Title (A–Z)'
+      ? 'alpha'
+      : settings.tasks.defaultSort === 'Created Date'
+      ? 'scheduledDate'
+      : 'priority'
+  );
   const [localSearch, setLocalSearch] = useState('');
 
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
@@ -95,7 +111,12 @@ export function TasksPage({
     open: boolean;
     status: TaskStatus;
     scheduledDate: string | null;
-  }>({ open: false, status: 'todo', scheduledDate: null });
+  }>({
+    open: false,
+    status:
+      settings.tasks.defaultStatus === 'in_progress' ? 'in_progress' : 'todo',
+    scheduledDate: null,
+  });
 
   const [contextMenu, setContextMenu] = useState<{
     task: TaskRecord;
@@ -325,18 +346,29 @@ export function TasksPage({
     [tasks, sortBy, manualOrder]
   );
 
-  const visibleTasks = useMemo(
-    () =>
-      filterAndSortTasks(orderedTasks, {
-        categoryTab,
-        statusFilter,
-        priorityFilter,
-        categoryFilter,
-        searchQuery: combinedSearch,
-        sortBy,
-      }),
-    [orderedTasks, categoryTab, statusFilter, priorityFilter, categoryFilter, combinedSearch, sortBy]
-  );
+  const visibleTasks = useMemo(() => {
+    const filtered = filterAndSortTasks(orderedTasks, {
+      categoryTab,
+      statusFilter,
+      priorityFilter,
+      categoryFilter,
+      searchQuery: combinedSearch,
+      sortBy,
+    });
+    if (settings.tasks.hideCompleted && categoryTab !== 'Completed') {
+      return filtered.filter((t) => t.status !== 'completed');
+    }
+    return filtered;
+  }, [
+    orderedTasks,
+    categoryTab,
+    statusFilter,
+    priorityFilter,
+    categoryFilter,
+    combinedSearch,
+    sortBy,
+    settings.tasks.hideCompleted,
+  ]);
 
   const todayIso = getTodayIso();
   const counts = useMemo(
@@ -1034,6 +1066,10 @@ export function TasksPage({
               type="button"
               onClick={() => {
                 setContextMenu(null);
+                if (!settings.general.confirmDelete) {
+                  void handleDelete(ctxTask.id);
+                  return;
+                }
                 setConfirmState({
                   title: 'Confirm Deletion',
                   message: `Are you sure you want to delete "${ctxTask.title}"? This action cannot be undone.`,

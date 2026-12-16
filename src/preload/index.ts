@@ -35,6 +35,7 @@ import type {
 } from '../shared/notes';
 import type {
   AppSettings,
+  StorageBackupItem,
   StorageStatsSummary,
 } from '../shared/settings';
 import type {
@@ -250,13 +251,30 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('storage:get-stats'),
   createDatabaseBackup: (): Promise<string> =>
     ipcRenderer.invoke('storage:create-backup'),
+  listDatabaseBackups: (): Promise<StorageBackupItem[]> =>
+    ipcRenderer.invoke('storage:list-backups'),
+  restoreDatabaseBackup: (
+    filePath: string
+  ): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('storage:restore-backup', filePath),
   verifyDatabaseIntegrity: (): Promise<{ ok: boolean; message: string }> =>
     ipcRenderer.invoke('storage:verify-integrity'),
+  clearAppCache: (): Promise<{ ok: boolean; freedBytes: number }> =>
+    ipcRenderer.invoke('storage:clear-cache'),
   openDataFolder: (): Promise<void> =>
     ipcRenderer.invoke('storage:open-data-folder'),
+  pickStorageDirectory: (): Promise<string | null> =>
+    ipcRenderer.invoke('storage:pick-directory'),
   exportWorkspaceJson: (): Promise<string | null> =>
     ipcRenderer.invoke('storage:export-json'),
-  sendTestNotification: (): Promise<boolean> =>
+  importWorkspaceJson: (): Promise<{ ok: boolean; message: string } | null> =>
+    ipcRenderer.invoke('storage:import-json'),
+  setAppPin: (pin: string): Promise<boolean> =>
+    ipcRenderer.invoke('privacy:set-pin', pin),
+  verifyAppPin: (pin: string): Promise<boolean> =>
+    ipcRenderer.invoke('privacy:verify-pin', pin),
+  clearAppPin: (): Promise<boolean> => ipcRenderer.invoke('privacy:clear-pin'),
+  sendTestNotification: (): Promise<{ delivered: boolean; reason?: string }> =>
     ipcRenderer.invoke('notifications:test'),
 };
 

@@ -1,5 +1,7 @@
 import bannerDarkUrl from '../../assets/banner_mountain_ref.jpg';
 import bannerLightUrl from '../../assets/banner_light_bloom.jpg';
+import { useAppSettings } from '../../contexts/SettingsContext';
+import { getBannerBackgroundStyle } from '../settings/SettingsPrimitives';
 
 interface GreetingBannerProps {
   now: Date;
@@ -11,37 +13,98 @@ function getGreetingLabel(hour: number): string {
   return 'Good Evening';
 }
 
-export function GreetingBanner({ now }: GreetingBannerProps) {
-  const greeting = getGreetingLabel(now.getHours());
-  const fullDate = now.toLocaleDateString('en-GB', {
+function formatBannerDate(
+  d: Date,
+  dateFormat: 'DD MMM YYYY' | 'YYYY-MM-DD' | 'MM/DD/YYYY'
+): string {
+  if (dateFormat === 'YYYY-MM-DD') {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  if (dateFormat === 'MM/DD/YYYY') {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${m}/${day}/${y}`;
+  }
+  return d.toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
+}
+
+export function GreetingBanner({ now }: GreetingBannerProps) {
+  const { settings, isLight } = useAppSettings();
+  const { dashboard, general } = settings;
+  const greeting = getGreetingLabel(now.getHours());
+  const fullDate = formatBannerDate(now, general.dateFormat);
   const shortTime = now.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: true,
+    hour12: general.timeFormat !== '24-hour',
   });
+  const heightCls =
+    dashboard.bannerHeight === 'Compact'
+      ? 'py-4 px-gutter-xl'
+      : dashboard.bannerHeight === 'Tall'
+      ? 'py-10 px-gutter-xl'
+      : 'p-gutter-xl';
+  const isPresetGradient = dashboard.bannerImage?.startsWith('preset:');
+  const customBannerStyle = isPresetGradient
+    ? getBannerBackgroundStyle(dashboard.bannerImage)
+    : '';
+  const customImgSrc =
+    !isPresetGradient &&
+    dashboard.bannerImage &&
+    (dashboard.bannerImage.startsWith('data:') ||
+      dashboard.bannerImage.startsWith('http') ||
+      dashboard.bannerImage.startsWith('twh-media://'))
+      ? dashboard.bannerImage
+      : null;
 
   return (
     <section
       aria-label="Greeting"
-      className="relative overflow-hidden rounded-lg border border-outline-variant bg-surface-container p-gutter-xl shadow-md"
+      className={`relative overflow-hidden rounded-lg border border-outline-variant bg-surface-container ${heightCls} shadow-md`}
     >
-      <img
-        id="greeting-banner-img"
-        src={bannerDarkUrl}
-        alt="Mountain peaks landscape"
-        className="theme-img-dark pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-      />
-      <img
-        src={bannerLightUrl}
-        alt=""
-        aria-hidden="true"
-        className="theme-img-light pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-      />
+      {customImgSrc ? (
+        <img
+          id="greeting-banner-img"
+          src={customImgSrc}
+          alt="Dashboard banner"
+          style={{ opacity: dashboard.bannerOpacity / 100 }}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+      ) : customBannerStyle ? (
+        <div
+          style={{
+            background: customBannerStyle,
+            opacity: dashboard.bannerOpacity / 100,
+          }}
+          className="pointer-events-none absolute inset-0"
+        />
+      ) : (
+        <>
+          <img
+            id="greeting-banner-img"
+            src={bannerDarkUrl}
+            alt="Mountain peaks landscape"
+            style={!isLight ? { opacity: dashboard.bannerOpacity / 100 } : undefined}
+            className="theme-img-dark pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <img
+            src={bannerLightUrl}
+            alt=""
+            aria-hidden="true"
+            style={isLight ? { opacity: dashboard.bannerOpacity / 100 } : undefined}
+            className="theme-img-light pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          />
+        </>
+      )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-surface-container via-surface-container/70 to-transparent" />
 
       <div className="relative z-10 flex items-end justify-between gap-gutter-lg">
@@ -50,7 +113,13 @@ export function GreetingBanner({ now }: GreetingBannerProps) {
             data-design-text-token="display-md"
             className="font-headline text-display-md text-on-surface"
           >
-            {greeting}, <span className="text-secondary">Afsar!</span>{' '}
+            {dashboard.greeting?.trim() ? (
+              dashboard.greeting
+            ) : (
+              <>
+                {greeting}, <span className="text-secondary">Afsar!</span>{' '}
+              </>
+            )}
             <span
               className="material-symbols-outlined text-warning align-middle"
               aria-hidden="true"

@@ -8,6 +8,7 @@ import type {
 import type { ProjectRecord } from '../../../shared/projects';
 import type { TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { getTaskCode } from '../tasks/task-utils';
 import { NoteMarkdownPreview } from './NoteMarkdownPreview';
@@ -62,6 +63,7 @@ export function NoteEditorPage({
   onOpenNote,
   onNotify,
 }: NoteEditorPageProps) {
+  const { settings } = useAppSettings();
   const [titleDraft, setTitleDraft] = useState(note.title);
   const [contentDraft, setContentDraft] = useState(note.content);
   const [tagsDraft, setTagsDraft] = useState(note.tags.join(', '));
@@ -72,7 +74,13 @@ export function NoteEditorPage({
   const [focusMode, setFocusMode] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
-  const [exportFmt, setExportFmt] = useState<NoteExportFormat>('md');
+  const [exportFmt, setExportFmt] = useState<NoteExportFormat>(() =>
+    settings.notes.exportFormat === 'HTML (.html)'
+      ? 'html'
+      : settings.notes.exportFormat === 'PDF (.pdf)'
+      ? 'pdf'
+      : 'md'
+  );
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -109,6 +117,7 @@ export function NoteEditorPage({
   };
 
   const scheduleAutosave = (nextTitle: string, nextContent: string) => {
+    if (!settings.notes.autoSave) return;
     if (autosaveTimerRef.current) {
       window.clearTimeout(autosaveTimerRef.current);
     }
@@ -309,9 +318,11 @@ export function NoteEditorPage({
             </span>
           </span>
 
-          <span className="hidden sm:inline-flex items-center rounded-full border border-outline-variant bg-surface-container-low px-2.5 py-1 font-mono text-mono-sm text-on-surface-variant">
-            {wordCount} words
-          </span>
+          {settings.notes.wordCountVisible && (
+            <span className="hidden sm:inline-flex items-center rounded-full border border-outline-variant bg-surface-container-low px-2.5 py-1 font-mono text-mono-sm text-on-surface-variant">
+              {wordCount} words
+            </span>
+          )}
           <span className="hidden md:inline font-mono text-mono-sm text-on-surface-variant">
             Last saved {formatSavedTime(note.updatedAt)}
           </span>
@@ -760,6 +771,7 @@ export function NoteEditorPage({
                   <textarea
                     ref={textareaRef}
                     value={contentDraft}
+                    spellCheck={settings.notes.spellcheck}
                     onChange={(e) => {
                       const next = e.target.value;
                       setContentDraft(next);

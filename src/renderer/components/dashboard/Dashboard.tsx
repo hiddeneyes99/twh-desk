@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppRouteId } from '../../navigation/routes';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { DashboardLeftStack } from './DashboardLeftStack';
 import { DashboardMiddleStack } from './DashboardMiddleStack';
 import { DashboardRightRail } from './DashboardRightRail';
@@ -23,6 +24,7 @@ interface DashboardProps {
 const FOCUS_DURATION_SECONDS = 25 * 60;
 
 export function Dashboard({ searchQuery, onNavigate }: DashboardProps) {
+  const { settings } = useAppSettings();
   const [tasks, setTasks] = useState<DashboardTask[]>(INITIAL_TASKS);
   const [projects, setProjects] = useState<DashboardProject[]>(INITIAL_PROJECTS);
   const [quickNote, setQuickNote] = useState<QuickNoteItem>(INITIAL_QUICK_NOTE);
@@ -130,13 +132,22 @@ export function Dashboard({ searchQuery, onNavigate }: DashboardProps) {
     captureInputRef.current?.focus();
   }, []);
 
-  return (
-    <div className="col-span-12 grid grid-cols-12 gap-gutter-lg items-stretch">
-      {/* Left & Center Workspace (9 cols) */}
-      <div className="col-span-12 lg:col-span-9 flex flex-col gap-gutter-lg">
-        <GreetingBanner now={now} />
+  const gapCls =
+    settings.dashboard.layout === 'Compact Overview'
+      ? 'gap-gutter-md'
+      : 'gap-gutter-lg';
+  const mainColsCls =
+    settings.dashboard.layout === 'Focus Split'
+      ? 'col-span-12 lg:col-span-8'
+      : 'col-span-12 lg:col-span-9';
 
-        <div className="flex-1 grid grid-cols-12 gap-gutter-lg items-stretch">
+  return (
+    <div className={`col-span-12 grid grid-cols-12 ${gapCls} items-stretch`}>
+      {/* Left & Center Workspace */}
+      <div className={`${mainColsCls} flex flex-col ${gapCls}`}>
+        {settings.dashboard.showBanner && <GreetingBanner now={now} />}
+
+        <div className={`flex-1 grid grid-cols-12 ${gapCls} items-stretch`}>
           <DashboardLeftStack
             tasks={visibleTasks}
             projects={visibleProjects}
@@ -147,6 +158,7 @@ export function Dashboard({ searchQuery, onNavigate }: DashboardProps) {
             onToggleTask={handleToggleTask}
             onToggleFocus={handleToggleFocus}
             onNavigate={onNavigate}
+            showProjects={settings.dashboard.showProjects}
           />
 
           <DashboardMiddleStack
@@ -160,6 +172,9 @@ export function Dashboard({ searchQuery, onNavigate }: DashboardProps) {
             onChangeCaptureTab={setActiveCaptureTab}
             onQuickCaptureSubmit={handleQuickCaptureSubmit}
             onNavigate={onNavigate}
+            showUpcoming={settings.dashboard.showUpcoming}
+            showSummary={settings.dashboard.showSummary}
+            showNotes={settings.dashboard.showNotes}
           />
         </div>
       </div>

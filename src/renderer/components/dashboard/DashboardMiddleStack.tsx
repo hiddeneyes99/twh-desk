@@ -18,6 +18,9 @@ interface DashboardMiddleStackProps {
   onChangeCaptureTab: (tab: CaptureTab) => void;
   onQuickCaptureSubmit: (tab: CaptureTab, text: string) => void;
   onNavigate: (route: AppRouteId) => void;
+  showUpcoming?: boolean;
+  showSummary?: boolean;
+  showNotes?: boolean;
 }
 
 const RING_CIRCUMFERENCE = 251.2;
@@ -48,6 +51,9 @@ export function DashboardMiddleStack({
   onChangeCaptureTab,
   onQuickCaptureSubmit,
   onNavigate,
+  showUpcoming = true,
+  showSummary = true,
+  showNotes = true,
 }: DashboardMiddleStackProps) {
   const [captureText, setCaptureText] = useState('');
 
@@ -65,6 +71,7 @@ export function DashboardMiddleStack({
   return (
     <div className="col-span-12 md:col-span-5 flex flex-col gap-gutter-lg">
       {/* Upcoming */}
+      {showUpcoming && (
       <article
         data-component-id="card-elevated"
         data-component-type="card"
@@ -144,8 +151,10 @@ export function DashboardMiddleStack({
           ))}
         </ul>
       </article>
+      )}
 
       {/* Daily Progress (Centered Ring) */}
+      {showSummary && (
       <article
         data-component-id="card-elevated"
         data-component-type="card"
@@ -217,8 +226,10 @@ export function DashboardMiddleStack({
           {completedTasksCount} of {totalTasksCount} tasks done
         </span>
       </article>
+      )}
 
       {/* Quick Capture + Quick Note */}
+      {showNotes && (
       <article
         data-component-id="card-action"
         data-component-type="card"
@@ -323,6 +334,7 @@ export function DashboardMiddleStack({
           </p>
         </div>
       </article>
+      )}
     </div>
   );
 }

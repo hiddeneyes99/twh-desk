@@ -777,3 +777,175 @@ body.theme-light .note-prose h1 {
 body.theme-light .note-prose h2 {
   color: #4c1d95;
 }
+
+/* ================================================================ */
+/* SETTINGS, ACCESSIBILITY & DESKTOP WIDGETS (STITCH PARITY)        */
+/* ================================================================ */
+:root {
+  --twh-accent: #7545f5;
+  --twh-radius: 12px;
+}
+
+body.reduce-animations *,
+body.reduce-animations *::before,
+body.reduce-animations *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+body.enhanced-contrast .border-outline-variant {
+  border-color: #3a4c73 !important;
+}
+
+body.enhanced-contrast .text-on-surface-variant {
+  color: #b4bfd6 !important;
+}
+
+body.density-compact main {
+  gap: 0.75rem !important;
+}
+
+body.bg-subtle-grid main {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+body.bg-night-peaks main {
+  background-image: radial-gradient(
+    ellipse at 85% 0%,
+    rgba(117, 69, 245, 0.14) 0%,
+    rgba(54, 197, 240, 0.06) 40%,
+    transparent 70%
+  );
+}
+
+input[type='range'].twh-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #1e2c4a;
+  outline: none;
+  cursor: pointer;
+}
+input[type='range'].twh-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #7545f5;
+  border: 2px solid #e8deff;
+  box-shadow: 0 0 10px rgba(117, 69, 245, 0.55);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+input[type='range'].twh-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type='checkbox'].twh-chk {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-width: 1.125rem;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1.5px solid #2c3957;
+  background-color: #0c1224;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+input[type='checkbox'].twh-chk:checked {
+  background-color: #7545f5;
+  border-color: #a78bfa;
+}
+input[type='checkbox'].twh-chk:checked::after {
+  content: '';
+  width: 0.55rem;
+  height: 0.3rem;
+  border-left: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.clock-3d-shell {
+  position: relative;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 30% 25%, #243359 0%, #0d1428 62%, #070b16 100%);
+  box-shadow:
+    0 14px 32px rgba(4, 8, 20, 0.8),
+    0 0 22px rgba(117, 69, 245, 0.28),
+    inset 0 2px 3px rgba(255, 255, 255, 0.16),
+    inset 0 -6px 12px rgba(4, 8, 20, 0.85);
+  border: 2px solid rgba(167, 139, 250, 0.38);
+  padding: 6px;
+}
+.clock-3d-dial {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 45%, #141e38 0%, #080d1b 85%);
+  border: 1px solid rgba(54, 197, 240, 0.25);
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.8);
+}
+.clock-glass-sheen {
+  position: absolute;
+  inset: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.02) 45%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+.desktop-canvas-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.desktop-widget-node {
+  position: absolute;
+  user-select: none;
+  transition: box-shadow 150ms ease, border-color 150ms ease;
+}
+.desktop-widget-node.is-dragging {
+  z-index: 40 !important;
+  box-shadow: 0 24px 48px rgba(4, 8, 20, 0.85), 0 0 0 2px #7545f5 !important;
+  cursor: grabbing !important;
+}
+
+/* Sidebar & Card Appearance Settings */
+body.sidebar-elevated-glass aside#app-sidebar {
+  background: linear-gradient(180deg, rgba(17, 26, 46, 0.88) 0%, rgba(12, 18, 36, 0.94) 100%) !important;
+  backdrop-filter: blur(18px);
+  box-shadow: 4px 0 24px rgba(4, 8, 20, 0.45);
+}
+body.sidebar-minimal aside#app-sidebar {
+  background-color: transparent !important;
+  border-right-color: rgba(44, 57, 87, 0.45) !important;
+}
+body.card-elevated main article,
+body.card-elevated main section {
+  box-shadow: 0 10px 28px rgba(4, 8, 20, 0.42);
+}
+body.card-glassmorphic main article,
+body.card-glassmorphic main section {
+  background-color: rgba(17, 26, 46, 0.65) !important;
+  backdrop-filter: blur(14px);
+}
+body.theme-light.card-glassmorphic main article,
+body.theme-light.card-glassmorphic main section {
+  background-color: rgba(255, 255, 255, 0.78) !important;
+}

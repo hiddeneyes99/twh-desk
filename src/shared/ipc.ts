@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  StorageBackupItem,
   StorageStatsSummary,
 } from './settings';
 import type {
@@ -122,9 +123,17 @@ export const IPC_CHANNELS = {
   SETTINGS_RESET: 'settings:reset',
   STORAGE_GET_STATS: 'storage:get-stats',
   STORAGE_CREATE_BACKUP: 'storage:create-backup',
+  STORAGE_LIST_BACKUPS: 'storage:list-backups',
+  STORAGE_RESTORE_BACKUP: 'storage:restore-backup',
   STORAGE_VERIFY_INTEGRITY: 'storage:verify-integrity',
+  STORAGE_CLEAR_CACHE: 'storage:clear-cache',
   STORAGE_OPEN_DATA_FOLDER: 'storage:open-data-folder',
+  STORAGE_PICK_DIRECTORY: 'storage:pick-directory',
   STORAGE_EXPORT_JSON: 'storage:export-json',
+  STORAGE_IMPORT_JSON: 'storage:import-json',
+  PRIVACY_SET_PIN: 'privacy:set-pin',
+  PRIVACY_VERIFY_PIN: 'privacy:verify-pin',
+  PRIVACY_CLEAR_PIN: 'privacy:clear-pin',
   NOTIFICATIONS_TEST: 'notifications:test',
 } as const;
 
@@ -258,8 +267,16 @@ export interface TwhDeskApi {
   resetSettings: () => Promise<AppSettings>;
   getStorageStats: () => Promise<StorageStatsSummary>;
   createDatabaseBackup: () => Promise<string>;
+  listDatabaseBackups: () => Promise<StorageBackupItem[]>;
+  restoreDatabaseBackup: (filePath: string) => Promise<{ ok: boolean; message: string }>;
   verifyDatabaseIntegrity: () => Promise<{ ok: boolean; message: string }>;
+  clearAppCache: () => Promise<{ ok: boolean; freedBytes: number }>;
   openDataFolder: () => Promise<void>;
+  pickStorageDirectory: () => Promise<string | null>;
   exportWorkspaceJson: () => Promise<string | null>;
-  sendTestNotification: () => Promise<boolean>;
+  importWorkspaceJson: () => Promise<{ ok: boolean; message: string } | null>;
+  setAppPin: (pin: string) => Promise<boolean>;
+  verifyAppPin: (pin: string) => Promise<boolean>;
+  clearAppPin: () => Promise<boolean>;
+  sendTestNotification: () => Promise<{ delivered: boolean; reason?: string }>;
 }
