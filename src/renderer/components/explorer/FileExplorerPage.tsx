@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   ExplorerLocation,
   ExplorerSnapshot,
@@ -98,7 +99,7 @@ export function FileExplorerPage({
 
   const [viewMode, setViewMode] = useState<ExplorerViewMode>('grid');
   const [localSearch, setLocalSearch] = useState('');
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
 
   // Modals & Menus
   const [newFolderOpen, setNewFolderOpen] = useState(false);
@@ -176,21 +177,39 @@ export function FileExplorerPage({
   }, [loadAll]);
 
   useEffect(() => {
-    const onDocClick = () => setCtxMenu(null);
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (e.button === 0) {
+        setCtxMenu(null);
+      }
+    };
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setCtxMenu(null);
     };
-    document.addEventListener('mousedown', onDocClick);
+    const onWinDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) {
+        e.preventDefault();
+      }
+    };
+    const onWinDrop = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
     window.addEventListener('keydown', onEsc);
+    window.addEventListener('dragover', onWinDragOver);
+    window.addEventListener('drop', onWinDrop);
     return () => {
-      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('mousedown', onDocMouseDown);
       window.removeEventListener('keydown', onEsc);
+      window.removeEventListener('dragover', onWinDragOver);
+      window.removeEventListener('drop', onWinDrop);
     };
   }, []);
 
   const navigateTo = useCallback(
     (nextLoc: ExplorerLocation, nextPreviewKey: string | null = null) => {
-      setSelectedKey(null);
+      setSelectedKeys(new Set());
       onNavigateExplorer(nextLoc, nextPreviewKey);
     },
     [onNavigateExplorer]
@@ -553,11 +572,23 @@ export function FileExplorerPage({
     );
   }, [rawRows, combinedSearch]);
 
-  const handleSelectRow = (row: UnifiedRow) => {
-    setSelectedKey(row.key);
+  const toggleSelectRow = (rowKey: string) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) {
+        next.delete(rowKey);
+      } else {
+        next.add(rowKey);
+      }
+      return next;
+    });
   };
 
-  const handleOpenRow = (row: UnifiedRow) => {
+  const handleOpenRow = (row: UnifiedRow, isModifierClick = false) => {
+    if (isModifierClick || selectedKeys.size > 0) {
+      toggleSelectRow(row.key);
+      return;
+    }
     if (row.kind === 'projects-root') {
       navigateTo({ kind: 'projects-root' });
     } else if (row.kind === 'project' && row.project) {
@@ -616,17 +647,22 @@ export function FileExplorerPage({
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
-          e.dataTransfer.dropEffect = e.shiftKey ? 'copy' : 'link';
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = 'copy';
           setDragOver(true);
         }
       }}
       onDragLeave={(e) => {
-        if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) {
+        if (
+          e.currentTarget === e.target ||
+          !e.currentTarget.contains(e.relatedTarget as Node)
+        ) {
           setDragOver(false);
         }
       }}
       onDrop={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         setDragOver(false);
         const files = Array.from(e.dataTransfer.files);
         const paths = files
@@ -959,12 +995,89 @@ export function FileExplorerPage({
           />
         ) : (
         <main
-          className={`flex-1 min-w-0 w-full rounded-xl border bg-surface-container p-4 min-h-[540px] flex flex-col justify-between transition-colors ${
+          className={`relative flex-1 min-w-0 w-full rounded-xl border bg-surface-container p-4 min-h-[540px] flex flex-col justify-between transition-colors ${
             dragOver
               ? 'border-secondary ring-2 ring-secondary/40 bg-secondary/5'
               : 'border-outline-variant'
           }`}
         >
+          {dragOver && (
+            <div className="pointer-events-none mb-3 rounded-lg border border-dashed border-secondary bg-secondary/10 px-4 py-2.5 text-center font-label text-label-sm text-secondary">
+              Drop files anywhere here to Link from PC (hold Shift to Copy into Workspace)
+            </div>
+          )}
+
+          {selectedKeys.size > 0 && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3.5 py-2">
+              <span className="font-label text-label-sm text-secondary">
+                {selectedKeys.size} {selectedKeys.size === 1 ? 'item' : 'items'} selected
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedKeys(new Set(visibleRows.map((r) => r.key)))
+                  }
+                  className="twh-btn twh-btn-secondary h-7 px-2.5 text-xs"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selectedRows = visibleRows.filter(
+                      (r) =>
+                        selectedKeys.has(r.key) &&
+                        (r.kind === 'file' || r.kind === 'folder')
+                    );
+                    if (selectedRows.length === 0) {
+                      pushToast('Only folders and files can be deleted here.', 'info');
+                      return;
+                    }
+                    setConfirmState({
+                      title: `Delete ${selectedRows.length} Selected`,
+                      message: `Remove ${selectedRows.length} selected item(s) from TWH File Explorer? (Linked PC files are never deleted from disk.)`,
+                      onConfirm: async () => {
+                        for (const r of selectedRows) {
+                          if (r.kind === 'folder' && r.folder) {
+                            await window.twhDesk?.deleteWorkspaceFolder(r.folder.id);
+                          } else if (r.kind === 'file' && r.file) {
+                            await window.twhDesk?.deleteWorkspaceFile(r.file.id);
+                          }
+                        }
+                        const deletedFolderIds = new Set(
+                          selectedRows.map((r) => r.folder?.id).filter(Boolean)
+                        );
+                        const deletedFileIds = new Set(
+                          selectedRows.map((r) => r.file?.id).filter(Boolean)
+                        );
+                        setSnapshot((prev) => ({
+                          folders: prev.folders.filter(
+                            (f) => !deletedFolderIds.has(f.id)
+                          ),
+                          files: prev.files.filter(
+                            (f) => !deletedFileIds.has(f.id)
+                          ),
+                        }));
+                        setSelectedKeys(new Set());
+                        pushToast(`Removed ${selectedRows.length} item(s)`);
+                      },
+                    });
+                  }}
+                  className="twh-btn twh-btn-danger h-7 px-2.5 text-xs"
+                >
+                  Delete Selected
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKeys(new Set())}
+                  className="twh-btn twh-btn-ghost h-7 px-2.5 text-xs"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
           {loading ? (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[1, 2, 3, 4].map((k) => (
@@ -989,27 +1102,33 @@ export function FileExplorerPage({
           ) : viewMode === 'grid' ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3.5">
               {visibleRows.map((row) => {
-                const isSel = selectedKey === row.key;
+                const isSel = selectedKeys.has(row.key);
                 return (
                   <div
                     key={row.key}
-                    onClick={() => handleOpenRow(row)}
+                    onClick={(e) => handleOpenRow(row, e.ctrlKey || e.metaKey)}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      handleSelectRow(row);
                       setCtxMenu({
                         row,
-                        left: Math.min(e.clientX, window.innerWidth - 220),
-                        top: Math.min(e.clientY, window.innerHeight - 240),
+                        left: Math.min(e.clientX, window.innerWidth - 230),
+                        top: Math.min(e.clientY, window.innerHeight - 280),
                       });
                     }}
-                    className={`group rounded-xl border p-3.5 cursor-pointer select-none transition-all flex flex-col items-center text-center gap-2.5 ${
+                    className={`relative group rounded-xl border p-3.5 cursor-pointer select-none transition-all flex flex-col items-center text-center gap-2.5 ${
                       isSel
-                        ? 'border-primary bg-primary/15 ring-1 ring-primary/40'
+                        ? 'border-primary bg-primary/15 ring-2 ring-primary/50'
                         : 'border-outline-variant/70 bg-surface-container-low/70 hover:border-primary/60 hover:bg-surface-container-high/50 hover:-translate-y-0.5'
                     }`}
                   >
+                    {isSel && (
+                      <span className="absolute top-2 right-2 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-on-primary shadow">
+                        <span className="material-symbols-outlined text-xs">
+                          check
+                        </span>
+                      </span>
+                    )}
                     <ExplorerItemIcon
                       kind={row.kind}
                       extension={row.extension}
@@ -1035,19 +1154,18 @@ export function FileExplorerPage({
           ) : viewMode === 'list' ? (
             <ul className="divide-y divide-outline-variant">
               {visibleRows.map((row) => {
-                const isSel = selectedKey === row.key;
+                const isSel = selectedKeys.has(row.key);
                 return (
                   <li
                     key={row.key}
-                    onClick={() => handleOpenRow(row)}
+                    onClick={(e) => handleOpenRow(row, e.ctrlKey || e.metaKey)}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      handleSelectRow(row);
                       setCtxMenu({
                         row,
-                        left: Math.min(e.clientX, window.innerWidth - 220),
-                        top: Math.min(e.clientY, window.innerHeight - 240),
+                        left: Math.min(e.clientX, window.innerWidth - 230),
+                        top: Math.min(e.clientY, window.innerHeight - 280),
                       });
                     }}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer select-none transition-colors ${
@@ -1089,19 +1207,18 @@ export function FileExplorerPage({
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
                   {visibleRows.map((row) => {
-                    const isSel = selectedKey === row.key;
+                    const isSel = selectedKeys.has(row.key);
                     return (
                       <tr
                         key={row.key}
-                        onClick={() => handleOpenRow(row)}
+                        onClick={(e) => handleOpenRow(row, e.ctrlKey || e.metaKey)}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          handleSelectRow(row);
                           setCtxMenu({
                             row,
-                            left: Math.min(e.clientX, window.innerWidth - 220),
-                            top: Math.min(e.clientY, window.innerHeight - 240),
+                            left: Math.min(e.clientX, window.innerWidth - 230),
+                            top: Math.min(e.clientY, window.innerHeight - 280),
                           });
                         }}
                         className={`cursor-pointer select-none transition-colors ${
@@ -1398,24 +1515,49 @@ export function FileExplorerPage({
         </div>
       )}
 
-      {/* Right-Click Context Menu */}
-      {ctxMenu && (
-        <div
-          onMouseDown={(e) => e.stopPropagation()}
-          className="animate-modal-enter fixed z-50 w-56 rounded-lg border border-outline bg-surface-container p-1 shadow-xl"
-          style={{ left: `${ctxMenu.left}px`, top: `${ctxMenu.top}px` }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              const r = ctxMenu.row;
-              setCtxMenu(null);
-              handleOpenRow(r);
-            }}
-            className="twh-dd-option"
+      {/* Right-Click Context Menu (Portaled to document.body for exact cursor coords) */}
+      {ctxMenu &&
+        createPortal(
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            className="animate-modal-enter fixed z-[90] w-56 rounded-lg border border-outline bg-surface-container p-1 shadow-2xl"
+            style={{ left: `${ctxMenu.left}px`, top: `${ctxMenu.top}px` }}
           >
-            Open
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                const r = ctxMenu.row;
+                setCtxMenu(null);
+                setSelectedKeys(new Set());
+                handleOpenRow(r, false);
+              }}
+              className="twh-dd-option"
+            >
+              Open
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const key = ctxMenu.row.key;
+                setCtxMenu(null);
+                toggleSelectRow(key);
+              }}
+              className="twh-dd-option"
+            >
+              {selectedKeys.has(ctxMenu.row.key) ? 'Deselect' : 'Select'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCtxMenu(null);
+                setSelectedKeys(new Set(visibleRows.map((r) => r.key)));
+              }}
+              className="twh-dd-option"
+            >
+              Select All
+            </button>
 
           {ctxMenu.row.kind === 'project' && ctxMenu.row.project && (
             <button
@@ -1538,8 +1680,9 @@ export function FileExplorerPage({
               </button>
             </>
           )}
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       <ConfirmDialog
         open={confirmState !== null}
