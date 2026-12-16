@@ -221,4 +221,5 @@ export interface TwhDeskApi {
   revealInWindowsExplorer: (filePath: string) => Promise<void>;
   readWorkspaceTextPreview: (filePath: string) => Promise<string>;
   writeWorkspaceTextFile: (filePath: string, content: string) => Promise<void>;
+  getPathForDroppedFile: (file: File) => string;
 }

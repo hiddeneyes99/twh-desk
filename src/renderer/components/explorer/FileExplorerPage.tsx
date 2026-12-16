@@ -107,7 +107,6 @@ export function FileExplorerPage({
   const [newTextName, setNewTextName] = useState('');
   const [newTextBody, setNewTextBody] = useState('');
 
-  const [droppedPaths, setDroppedPaths] = useState<string[] | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
   const [renameState, setRenameState] = useState<{
@@ -617,21 +616,30 @@ export function FileExplorerPage({
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
+          e.dataTransfer.dropEffect = e.shiftKey ? 'copy' : 'link';
           setDragOver(true);
         }
       }}
-      onDragLeave={() => setDragOver(false)}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) {
+          setDragOver(false);
+        }
+      }}
       onDrop={(e) => {
         e.preventDefault();
         setDragOver(false);
-        const files = Array.from(e.dataTransfer.files) as (File & {
-          path?: string;
-        })[];
+        const files = Array.from(e.dataTransfer.files);
         const paths = files
-          .map((f) => f.path)
+          .map((f) => {
+            const viaBridge = window.twhDesk?.getPathForDroppedFile(f);
+            if (viaBridge) return viaBridge;
+            return (f as File & { path?: string }).path ?? '';
+          })
           .filter((p): p is string => Boolean(p));
         if (paths.length > 0) {
-          setDroppedPaths(paths);
+          void handleImportFiles(e.shiftKey ? 'copy' : 'link', paths);
+        } else {
+          pushToast('Could not read dropped file path from Windows.', 'error');
         }
       }}
     >
@@ -1005,9 +1013,11 @@ export function FileExplorerPage({
                     <ExplorerItemIcon
                       kind={row.kind}
                       extension={row.extension}
+                      filePath={row.file?.filePath}
                       projectIconType={row.project?.iconType}
                       projectIconValue={row.project?.iconValue}
                       isCompleted={row.isCompleted}
+                      showThumbnail
                       size="lg"
                     />
                     <div className="min-w-0 w-full">
@@ -1138,66 +1148,12 @@ export function FileExplorerPage({
               {visibleRows.length === 1 ? 'item' : 'items'}
             </span>
             <span>
-              Click to open · Right-click for options · Drag &amp; drop files from PC
+              Click to open · Drag &amp; drop to Link (hold Shift to Copy) · Right-click to Move
             </span>
           </div>
         </main>
         )}
       </div>
-
-      {/* Drag & Drop Choice Modal (Copy vs Link) */}
-      {droppedPaths && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDroppedPaths(null);
-          }}
-        >
-          <div className="animate-modal-enter w-full max-w-md rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4">
-            <h2 className="font-headline text-title-lg text-on-surface">
-              Add {droppedPaths.length} Dropped{' '}
-              {droppedPaths.length === 1 ? 'File' : 'Files'}
-            </h2>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Choose <strong>Copy into Workspace</strong> for docs/images, or{' '}
-              <strong>Link from PC</strong> for large YouTube videos so disk space isn&apos;t duplicated.
-            </p>
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const p = droppedPaths;
-                  setDroppedPaths(null);
-                  void handleImportFiles('copy', p);
-                }}
-                className="twh-btn twh-btn-secondary w-full"
-              >
-                Copy into Workspace
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const p = droppedPaths;
-                  setDroppedPaths(null);
-                  void handleImportFiles('link', p);
-                }}
-                className="twh-btn twh-btn-primary w-full"
-              >
-                Link from PC (No Duplicate)
-              </button>
-              <button
-                type="button"
-                onClick={() => setDroppedPaths(null)}
-                className="twh-btn twh-btn-ghost w-full"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* New Folder Modal */}
       {newFolderOpen && (

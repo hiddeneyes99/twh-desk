@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { AppInfo, DatabaseHealthSummary, TwhDeskApi } from '../shared/ipc';
 import type {
   CompleteTaskResult,
@@ -213,6 +213,13 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('explorer:read-text', filePath),
   writeWorkspaceTextFile: (filePath: string, content: string): Promise<void> =>
     ipcRenderer.invoke('explorer:write-text', filePath, content),
+  getPathForDroppedFile: (file: File): string => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return '';
+    }
+  },
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);
