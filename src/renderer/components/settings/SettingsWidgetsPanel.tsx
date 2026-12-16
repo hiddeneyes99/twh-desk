@@ -427,6 +427,13 @@ export function SettingsWidgetsPanel({
         },
       },
     }));
+    if (typeof window.twhDesk?.syncDesktopWidgets !== 'function') {
+      onPushToast(
+        'Restart TWH Desk once (pnpm run dev) to activate Windows Desktop Widgets.',
+        'error'
+      );
+      return;
+    }
     onPushToast(`Launched ${cat?.name ?? type} on Windows Desktop`);
   };
 

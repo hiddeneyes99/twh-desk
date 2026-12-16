@@ -110,6 +110,7 @@ export class DesktopWidgetManager {
       win.once('ready-to-show', () => {
         if (!win.isDestroyed()) {
           win.showInactive();
+          win.moveTop();
         }
       });
 
