@@ -1,4 +1,8 @@
 import type { ReactNode } from 'react';
+import bannerAuroraUrl from '../../assets/banner_aurora_nebula.jpg';
+import bannerCyberUrl from '../../assets/banner_cyber_peaks.jpg';
+import bannerLightUrl from '../../assets/banner_light_bloom.jpg';
+import bannerMountainUrl from '../../assets/banner_mountain_ref.jpg';
 
 export function SettingGroup({
   title,
@@ -128,6 +132,28 @@ export function SliderControl({
       </span>
     </div>
   );
+}
+
+export function resolveBannerImageUrl(src: string): string | null {
+  switch (src) {
+    case 'preset:night-peaks-glow':
+      return bannerMountainUrl;
+    case 'preset:cyber-horizon':
+      return bannerCyberUrl;
+    case 'preset:aurora-ridge':
+      return bannerAuroraUrl;
+    case 'preset:light-bloom':
+      return bannerLightUrl;
+    default:
+      if (
+        src.startsWith('data:') ||
+        src.startsWith('http') ||
+        src.startsWith('twh-media://')
+      ) {
+        return src;
+      }
+      return null;
+  }
 }
 
 export function getBannerBackgroundStyle(src: string): string {

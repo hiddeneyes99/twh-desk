@@ -13,6 +13,7 @@ import { ToastStack, type ToastItem } from '../common/ToastStack';
 import { formatBytes } from '../notes/note-utils';
 import {
   getBannerBackgroundStyle,
+  resolveBannerImageUrl,
   SettingGroup,
   SettingRow,
   SliderControl,
@@ -1082,22 +1083,28 @@ export function SettingsPage({ appInfo, dbHealth }: SettingsPageProps) {
                           : 'h-32'
                       } w-full overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low flex items-center justify-between px-6`}
                     >
-                      {d.bannerImage.startsWith('preset:') ? (
-                        <div
-                          className="absolute inset-0 pointer-events-none"
-                          style={{
-                            background: getBannerBackgroundStyle(d.bannerImage),
-                            opacity: d.bannerOpacity / 100,
-                          }}
-                        />
-                      ) : (
-                        <img
-                          src={d.bannerImage}
-                          alt="Dashboard Banner Preview"
-                          className="absolute inset-0 h-full w-full object-cover pointer-events-none"
-                          style={{ opacity: d.bannerOpacity / 100 }}
-                        />
-                      )}
+                      {(() => {
+                        const previewUrl = resolveBannerImageUrl(d.bannerImage);
+                        if (previewUrl) {
+                          return (
+                            <img
+                              src={previewUrl}
+                              alt="Dashboard Banner Preview"
+                              className="absolute inset-0 h-full w-full object-cover pointer-events-none"
+                              style={{ opacity: d.bannerOpacity / 100 }}
+                            />
+                          );
+                        }
+                        return (
+                          <div
+                            className="absolute inset-0 pointer-events-none"
+                            style={{
+                              background: getBannerBackgroundStyle(d.bannerImage),
+                              opacity: d.bannerOpacity / 100,
+                            }}
+                          />
+                        );
+                      })()}
                       <div className="relative z-10 flex flex-col gap-1">
                         <span className="font-headline text-headline-md text-on-surface">
                           {d.greeting}
@@ -1202,8 +1209,14 @@ export function SettingsPage({ appInfo, dbHealth }: SettingsPageProps) {
                         Banner Presets &amp; Custom Upload
                       </span>
                       <p className="font-body text-body-sm text-on-surface-variant">
-                        Pick a built-in TWH Desk banner or upload your own image.
+                        Pick a pre-made TWH Desk banner or upload your own wide photo.
                       </p>
+                      <span className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-secondary/30 bg-secondary/10 px-2.5 py-0.5 font-mono text-[11px] text-secondary">
+                        <span className="material-symbols-outlined text-xs">
+                          aspect_ratio
+                        </span>
+                        Best size: 1600 × 240 px (5:1 – 6:1 wide landscape, JPG/PNG/WebP)
+                      </span>
                     </div>
                     <label className="twh-btn twh-btn-secondary cursor-pointer">
                       <span className="material-symbols-outlined text-base text-secondary">
@@ -1262,18 +1275,26 @@ export function SettingsPage({ appInfo, dbHealth }: SettingsPageProps) {
                               : 'border-outline-variant hover:border-secondary/60'
                           }`}
                         >
-                          {bp.src.startsWith('preset:') ? (
-                            <div
-                              className="h-14 w-full"
-                              style={{ background: getBannerBackgroundStyle(bp.src) }}
-                            />
-                          ) : (
-                            <img
-                              src={bp.src}
-                              alt={bp.name}
-                              className="h-14 w-full object-cover"
-                            />
-                          )}
+                          {(() => {
+                            const thumbUrl = resolveBannerImageUrl(bp.src);
+                            if (thumbUrl) {
+                              return (
+                                <img
+                                  src={thumbUrl}
+                                  alt={bp.name}
+                                  className="h-14 w-full object-cover"
+                                />
+                              );
+                            }
+                            return (
+                              <div
+                                className="h-14 w-full"
+                                style={{
+                                  background: getBannerBackgroundStyle(bp.src),
+                                }}
+                              />
+                            );
+                          })()}
                           <div className="bg-surface-container-low px-2 py-1 flex items-center justify-between gap-1">
                             <span className="font-label text-[11px] text-on-surface truncate">
                               {bp.name}

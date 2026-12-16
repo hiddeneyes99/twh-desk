@@ -1,7 +1,10 @@
 import bannerDarkUrl from '../../assets/banner_mountain_ref.jpg';
 import bannerLightUrl from '../../assets/banner_light_bloom.jpg';
 import { useAppSettings } from '../../contexts/SettingsContext';
-import { getBannerBackgroundStyle } from '../settings/SettingsPrimitives';
+import {
+  getBannerBackgroundStyle,
+  resolveBannerImageUrl,
+} from '../settings/SettingsPrimitives';
 
 interface GreetingBannerProps {
   now: Date;
@@ -53,18 +56,13 @@ export function GreetingBanner({ now }: GreetingBannerProps) {
       : dashboard.bannerHeight === 'Tall'
       ? 'py-10 px-gutter-xl'
       : 'p-gutter-xl';
-  const isPresetGradient = dashboard.bannerImage?.startsWith('preset:');
+  const resolvedBannerImg = resolveBannerImageUrl(dashboard.bannerImage ?? '');
+  const isPresetGradient =
+    !resolvedBannerImg && dashboard.bannerImage?.startsWith('preset:');
   const customBannerStyle = isPresetGradient
     ? getBannerBackgroundStyle(dashboard.bannerImage)
     : '';
-  const customImgSrc =
-    !isPresetGradient &&
-    dashboard.bannerImage &&
-    (dashboard.bannerImage.startsWith('data:') ||
-      dashboard.bannerImage.startsWith('http') ||
-      dashboard.bannerImage.startsWith('twh-media://'))
-      ? dashboard.bannerImage
-      : null;
+  const customImgSrc = resolvedBannerImg;
 
   return (
     <section
