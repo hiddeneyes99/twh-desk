@@ -9,6 +9,7 @@ interface NavEntry {
   route: AppRouteId;
   taskId: string | null;
   projectId: string | null;
+  noteId: string | null;
 }
 
 interface NavHistoryState {
@@ -64,7 +65,7 @@ function triggerThemeChoreography(x: number, y: number, nextLight: boolean): voi
 
 export function App() {
   const [navHistory, setNavHistory] = useState<NavHistoryState>({
-    stack: [{ route: 'dashboard', taskId: null, projectId: null }],
+    stack: [{ route: 'dashboard', taskId: null, projectId: null, noteId: null }],
     index: 0,
   });
   const lastNavCommandAtRef = useRef(0);
@@ -72,6 +73,7 @@ export function App() {
     route: 'dashboard' as AppRouteId,
     taskId: null,
     projectId: null,
+    noteId: null,
   };
   const activeRoute = currentNav.route;
 
@@ -79,7 +81,8 @@ export function App() {
     (
       route: AppRouteId,
       taskId: string | null = null,
-      projectId: string | null = null
+      projectId: string | null = null,
+      noteId: string | null = null
     ) => {
       setNavHistory((prev) => {
         const curr = prev.stack[prev.index];
@@ -87,13 +90,14 @@ export function App() {
           curr &&
           curr.route === route &&
           curr.taskId === taskId &&
-          curr.projectId === projectId
+          curr.projectId === projectId &&
+          curr.noteId === noteId
         ) {
           return prev;
         }
         const nextStack = [
           ...prev.stack.slice(0, prev.index + 1),
-          { route, taskId, projectId },
+          { route, taskId, projectId, noteId },
         ];
         return { stack: nextStack, index: nextStack.length - 1 };
       });
@@ -103,21 +107,28 @@ export function App() {
 
   const handleSelectRoute = useCallback(
     (route: AppRouteId) => {
-      navigateTo(route, null, null);
+      navigateTo(route, null, null, null);
     },
     [navigateTo]
   );
 
   const handleSelectTaskId = useCallback(
     (taskId: string | null) => {
-      navigateTo('tasks', taskId, null);
+      navigateTo('tasks', taskId, null, null);
     },
     [navigateTo]
   );
 
   const handleSelectProjectId = useCallback(
     (projectId: string | null) => {
-      navigateTo('projects', null, projectId);
+      navigateTo('projects', null, projectId, null);
+    },
+    [navigateTo]
+  );
+
+  const handleSelectNoteId = useCallback(
+    (noteId: string | null) => {
+      navigateTo('notes', null, null, noteId);
     },
     [navigateTo]
   );
@@ -349,7 +360,11 @@ export function App() {
             </div>
           }
         >
-          <NotesPage searchQuery={searchQuery} />
+          <NotesPage
+            searchQuery={searchQuery}
+            selectedNoteId={currentNav.noteId}
+            onSelectNoteId={handleSelectNoteId}
+          />
         </Suspense>
       ) : (
         <ModulePlaceholder
