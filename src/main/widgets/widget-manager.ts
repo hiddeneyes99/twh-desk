@@ -142,12 +142,16 @@ export class DesktopWidgetManager {
         if (!win.isVisible()) {
           win.showInactive();
         }
-        // Temporarily raise above the main TWH Desk window on launch so the user
-        // immediately sees the widget, then restore configured alwaysOnTop state.
+        // Temporarily raise above the main TWH Desk window on launch so Windows DWM
+        // composites it in front, then restore configured alwaysOnTop state.
         win.setAlwaysOnTop(true);
         win.moveTop();
         if (!keepOnTop) {
-          win.setAlwaysOnTop(false);
+          setTimeout(() => {
+            if (!win.isDestroyed()) {
+              win.setAlwaysOnTop(false);
+            }
+          }, 250);
         }
       };
 
