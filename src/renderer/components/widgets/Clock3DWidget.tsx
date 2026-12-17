@@ -1,23 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-
-export type Clock3DDesignId =
-  | 'obsidian'
-  | 'tourbillon'
-  | 'aurora'
-  | 'minimal'
-  | 'orbitron';
-
-export const CLOCK_3D_DESIGNS: {
-  id: Clock3DDesignId;
-  label: string;
-  tagline: string;
-}[] = [
-  { id: 'obsidian', label: 'Obsidian', tagline: '3D Chrome & Date Window' },
-  { id: 'tourbillon', label: 'Tourbillon', tagline: 'Skeleton Gears & HUD' },
-  { id: 'aurora', label: 'Aurora', tagline: 'Frosted Glass & Day Arc' },
-  { id: 'minimal', label: 'Ceramic', tagline: 'Matte Tactile Minimal' },
-  { id: 'orbitron', label: 'Orbitron', tagline: '3D Orbital Rings' },
-];
+import { useEffect, useId, useMemo, useState } from 'react';
 
 interface Clock3DWidgetProps {
   initialStyle?: string;
@@ -26,41 +7,123 @@ interface Clock3DWidgetProps {
   interactive?: boolean;
 }
 
-function mapStyleToDesign(style?: string): Clock3DDesignId {
-  const s = (style ?? '').toLowerCase();
-  if (s.includes('aurora')) return 'aurora';
-  if (s.includes('cyber') || s.includes('tourbillon') || s.includes('hud')) {
-    return 'tourbillon';
-  }
-  if (s.includes('minimal') || s.includes('ceramic')) return 'minimal';
-  if (s.includes('orbit') || s.includes('midnight')) return 'orbitron';
-  return 'obsidian';
+type DayPhase = 'Sunrise' | 'Daylight' | 'Sunset' | 'Night';
+
+interface SkyTheme {
+  phase: DayPhase;
+  skyTop: string;
+  skyMid: string;
+  skyHorizon: string;
+  mtnFar: string;
+  mtnMid: string;
+  mtnNear: string;
+  celestialColor: string;
+  celestialGlow: string;
+  isNight: boolean;
+  celestialX: number; // 15..105 in 120x120 viewBox
+  celestialY: number; // 18..68
 }
 
+function computeSkyTheme(date: Date): SkyTheme {
+  const hourFloat = date.getHours() + date.getMinutes() / 60;
+
+  // Sunrise: 05:00 - 07:30
+  if (hourFloat >= 5 && hourFloat < 7.5) {
+    const t = (hourFloat - 5) / 2.5; // 0..1
+    return {
+      phase: 'Sunrise',
+      skyTop: '#1E1B4B',
+      skyMid: '#9D174D',
+      skyHorizon: '#F59E0B',
+      mtnFar: '#4C1D95',
+      mtnMid: '#2E1065',
+      mtnNear: '#140A2B',
+      celestialColor: '#FDE68A',
+      celestialGlow: 'rgba(251, 191, 36, 0.75)',
+      isNight: false,
+      celestialX: 24 + t * 20,
+      celestialY: 64 - t * 24,
+    };
+  }
+
+  // Daylight: 07:30 - 16:30
+  if (hourFloat >= 7.5 && hourFloat < 16.5) {
+    const t = (hourFloat - 7.5) / 9; // 0..1
+    const arcY = 20 + Math.pow((t - 0.5) * 2, 2) * 22;
+    return {
+      phase: 'Daylight',
+      skyTop: '#0284C7',
+      skyMid: '#38BDF8',
+      skyHorizon: '#BAE6FD',
+      mtnFar: '#1E3A8A',
+      mtnMid: '#1E293B',
+      mtnNear: '#0F172A',
+      celestialColor: '#FEF08A',
+      celestialGlow: 'rgba(253, 224, 71, 0.75)',
+      isNight: false,
+      celestialX: 25 + t * 70,
+      celestialY: arcY,
+    };
+  }
+
+  // Sunset: 16:30 - 19:30
+  if (hourFloat >= 16.5 && hourFloat < 19.5) {
+    const t = (hourFloat - 16.5) / 3; // 0..1
+    return {
+      phase: 'Sunset',
+      skyTop: '#1E1B4B',
+      skyMid: '#7C2D12',
+      skyHorizon: '#FB7185',
+      mtnFar: '#4C1D95',
+      mtnMid: '#2E1065',
+      mtnNear: '#0D081D',
+      celestialColor: '#FDBA74',
+      celestialGlow: 'rgba(251, 113, 133, 0.8)',
+      isNight: false,
+      celestialX: 78 + t * 20,
+      celestialY: 42 + t * 22,
+    };
+  }
+
+  // Night: 19:30 - 05:00
+  const nightT =
+    hourFloat >= 19.5 ? (hourFloat - 19.5) / 9.5 : (hourFloat + 4.5) / 9.5;
+  const moonArcY = 22 + Math.pow((nightT - 0.5) * 2, 2) * 20;
+  return {
+    phase: 'Night',
+    skyTop: '#030712',
+    skyMid: '#0F172A',
+    skyHorizon: '#312E81',
+    mtnFar: '#1E1B4B',
+    mtnMid: '#0F172A',
+    mtnNear: '#050814',
+    celestialColor: '#E2E8F0',
+    celestialGlow: 'rgba(196, 181, 253, 0.65)',
+    isNight: true,
+    celestialX: 26 + nightT * 68,
+    celestialY: moonArcY,
+  };
+}
+
+const CLOCK_NUMERALS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const NIGHT_STARS = [
+  { x: 26, y: 24, r: 0.9 },
+  { x: 42, y: 18, r: 1.1 },
+  { x: 58, y: 28, r: 0.8 },
+  { x: 76, y: 20, r: 1.2 },
+  { x: 92, y: 31, r: 0.9 },
+  { x: 34, y: 38, r: 0.7 },
+  { x: 84, y: 42, r: 0.8 },
+];
+
 export function Clock3DWidget({
-  initialStyle,
   accent = '#7545F5',
   compact = false,
-  interactive = true,
 }: Clock3DWidgetProps) {
-  const [design, setDesign] = useState<Clock3DDesignId>(() =>
-    mapStyleToDesign(initialStyle)
-  );
-  const [smoothSweep, setSmoothSweep] = useState(true);
+  const uid = useId().replace(/:/g, '');
   const [now, setNow] = useState(() => new Date());
-  const [stopwatchRunning, setStopwatchRunning] = useState(false);
-  const [stopwatchSec, setStopwatchSec] = useState(0);
-  const [showStopwatch, setShowStopwatch] = useState(false);
 
   useEffect(() => {
-    setDesign(mapStyleToDesign(initialStyle));
-  }, [initialStyle]);
-
-  useEffect(() => {
-    if (!smoothSweep) {
-      const t = window.setInterval(() => setNow(new Date()), 1000);
-      return () => window.clearInterval(t);
-    }
     let rafId = 0;
     const tick = () => {
       setNow(new Date());
@@ -68,23 +131,20 @@ export function Clock3DWidget({
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [smoothSweep]);
+  }, []);
 
-  useEffect(() => {
-    if (!stopwatchRunning) return;
-    const t = window.setInterval(() => setStopwatchSec((s) => s + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [stopwatchRunning]);
+  const sky = useMemo(() => computeSkyTheme(now), [
+    now.getHours(),
+    Math.floor(now.getMinutes() / 5),
+  ]);
 
-  const ms = smoothSweep ? now.getMilliseconds() : 0;
-  const seconds = now.getSeconds() + ms / 1000;
+  const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
   const minutes = now.getMinutes() + seconds / 60;
   const hours = (now.getHours() % 12) + minutes / 60;
 
   const secDeg = seconds * 6;
   const minDeg = minutes * 6;
   const hourDeg = hours * 30;
-  const gearDeg = (seconds * 12) % 360;
 
   const h12 = now.getHours() % 12 || 12;
   const timeStr = `${String(h12).padStart(2, '0')}:${String(
@@ -92,427 +152,215 @@ export function Clock3DWidget({
   ).padStart(2, '0')}`;
   const secStr = String(now.getSeconds()).padStart(2, '0');
   const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
-  const weekdayShort = now
-    .toLocaleDateString('en-US', { weekday: 'short' })
-    .toUpperCase();
-  const dayNum = now.getDate();
-  const dayProgressPct = Math.round(
-    ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100
-  );
+  const dateLabel = now.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 
-  const dialSize = compact ? 'h-24 w-24' : 'h-32 w-32';
-  const noDragStyle = { WebkitAppRegion: 'no-drag' } as CSSProperties;
+  const dialSize = compact ? 'h-32 w-32' : 'h-40 w-40';
 
   return (
-    <div className="flex flex-col gap-2 w-full">
-      <div className="flex items-center justify-center gap-3.5">
-        {/* STYLE 1: CHRONO OBSIDIAN (3D Chrome & Date Window) */}
-        {design === 'obsidian' && (
-          <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[5px]`}
-            style={{
-              background:
-                'conic-gradient(from 215deg, #475569, #E2E8F0 18%, #1E293B 40%, #7545F5 62%, #36C5F0 78%, #0F172A 92%, #475569)',
-              boxShadow:
-                '0 14px 28px rgba(0,0,0,0.72), 0 0 22px rgba(117,69,245,0.32), inset 0 2px 3px rgba(255,255,255,0.4)',
-            }}
-          >
-            <div
-              className="relative w-full h-full rounded-full overflow-hidden border border-white/15"
-              style={{
-                background:
-                  'radial-gradient(circle at 32% 28%, #1E294B 0%, #0B1124 62%, #050814 100%)',
-                boxShadow: 'inset 0 6px 14px rgba(0,0,0,0.85)',
-              }}
-            >
-              <svg viewBox="0 0 120 120" className="w-full h-full">
-                {Array.from({ length: 60 }, (_, i) => {
-                  const isH = i % 5 === 0;
-                  return (
-                    <line
-                      key={i}
-                      x1="60"
-                      y1={isH ? '6' : '8'}
-                      x2="60"
-                      y2={isH ? '13' : '10.5'}
-                      stroke={isH ? '#E2E8F0' : 'rgba(148,163,184,0.4)'}
-                      strokeWidth={isH ? '2' : '0.8'}
-                      strokeLinecap="round"
-                      transform={`rotate(${i * 6} 60 60)`}
-                    />
-                  );
-                })}
-                {/* Date Window at 3 o'clock */}
-                <rect
-                  x="77"
-                  y="54"
-                  width="18"
-                  height="12"
-                  rx="2.5"
-                  fill="#0F172A"
-                  stroke="#36C5F0"
-                  strokeOpacity="0.55"
-                  strokeWidth="0.9"
-                />
-                <text
-                  x="86"
-                  y="62.5"
-                  textAnchor="middle"
-                  fill="#F8FAFC"
-                  fontSize="7.5"
-                  fontWeight="700"
-                  fontFamily="monospace"
-                >
-                  {dayNum}
-                </text>
-                {/* Hands */}
-                <g transform={`rotate(${hourDeg} 60 60)`}>
-                  <polygon points="57.6,65 58.6,30 61.4,30 62.4,65" fill="#F8FAFC" />
-                </g>
-                <g transform={`rotate(${minDeg} 60 60)`}>
-                  <polygon points="58.3,67 59.1,19 60.9,19 61.7,67" fill="#C4B5FD" />
-                </g>
-                <g transform={`rotate(${secDeg} 60 60)`}>
-                  <line
-                    x1="60"
-                    y1="72"
-                    x2="60"
-                    y2="14"
-                    stroke="#36C5F0"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </g>
-                <circle cx="60" cy="60" r="4.5" fill={accent} stroke="#36C5F0" strokeWidth="1.4" />
-              </svg>
-              <div
-                className="pointer-events-none absolute inset-0 rounded-full"
-                style={{
-                  background:
-                    'linear-gradient(150deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.02) 42%, transparent 55%)',
-                }}
-              />
-            </div>
-          </div>
-        )}
+    <div className="flex items-center justify-center gap-4 w-full">
+      {/* 3D Mountain Time-of-Day Analog Clock */}
+      <div
+        className={`relative ${dialSize} rounded-full shrink-0 p-[6px]`}
+        style={{
+          background: `conic-gradient(from 215deg, #475569, #E2E8F0 18%, #1E293B 42%, ${accent} 65%, #36C5F0 82%, #0F172A 94%, #475569)`,
+          boxShadow:
+            '0 16px 32px rgba(0,0,0,0.72), 0 0 24px rgba(117,69,245,0.32), inset 0 2px 3px rgba(255,255,255,0.4)',
+        }}
+      >
+        <div
+          className="relative w-full h-full rounded-full overflow-hidden border border-white/20"
+          style={{
+            boxShadow: 'inset 0 6px 14px rgba(0,0,0,0.65)',
+          }}
+        >
+          <svg viewBox="0 0 120 120" className="w-full h-full">
+            <defs>
+              <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={sky.skyTop} />
+                <stop offset="55%" stopColor={sky.skyMid} />
+                <stop offset="100%" stopColor={sky.skyHorizon} />
+              </linearGradient>
+              <radialGradient id={`${uid}-glow`} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor={sky.celestialGlow} />
+                <stop offset="100%" stopColor="transparent" />
+              </radialGradient>
+              <clipPath id={`${uid}-dial-clip`}>
+                <circle cx="60" cy="60" r="59" />
+              </clipPath>
+            </defs>
 
-        {/* STYLE 2: CYBER TOURBILLON (Skeleton Mechanical Gears & HUD) */}
-        {design === 'tourbillon' && (
-          <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[4px]`}
-            style={{
-              background:
-                'conic-gradient(from 90deg, #0EA5E9, #7545F5, #06B6D4, #3B0764, #0EA5E9)',
-              boxShadow: '0 0 24px rgba(54,197,240,0.4), inset 0 0 8px rgba(0,0,0,0.8)',
-            }}
-          >
-            <div className="relative w-full h-full rounded-full bg-[#050A18] overflow-hidden">
-              <svg viewBox="0 0 120 120" className="w-full h-full">
-                {/* Outer HUD Ring */}
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="53"
-                  fill="none"
-                  stroke="#36C5F0"
-                  strokeOpacity="0.35"
-                  strokeDasharray="3 3"
-                  strokeWidth="1.5"
-                />
-                {/* Skeleton Rotating Gear */}
-                <g transform={`rotate(${gearDeg} 60 60)`} opacity="0.48">
-                  <circle cx="60" cy="60" r="26" fill="none" stroke="#A78BFA" strokeWidth="2.5" strokeDasharray="6 4" />
-                  <line x1="34" y1="60" x2="86" y2="60" stroke="#7545F5" strokeWidth="1.8" />
-                  <line x1="60" y1="34" x2="60" y2="86" stroke="#7545F5" strokeWidth="1.8" />
-                </g>
-                {/* Secondary Counter-Gear */}
-                <g transform={`rotate(${-gearDeg * 1.5} 60 79)`} opacity="0.6">
-                  <circle cx="60" cy="79" r="11" fill="none" stroke="#36C5F0" strokeWidth="2" strokeDasharray="3 2.5" />
-                </g>
-                {/* Cardinal HUD Ticks */}
-                {[0, 90, 180, 270].map((deg) => (
-                  <rect
-                    key={deg}
-                    x="58.5"
-                    y="6"
-                    width="3"
-                    height="9"
-                    rx="1"
-                    fill="#36C5F0"
-                    transform={`rotate(${deg} 60 60)`}
-                  />
-                ))}
-                {/* Hands */}
-                <g transform={`rotate(${hourDeg} 60 60)`}>
-                  <polygon points="57.5,64 59,30 61,30 62.5,64" fill="#E0F2FE" />
-                </g>
-                <g transform={`rotate(${minDeg} 60 60)`}>
-                  <polygon points="58.4,66 59.3,18 60.7,18 61.6,66" fill="#36C5F0" />
-                </g>
-                <g transform={`rotate(${secDeg} 60 60)`}>
-                  <line x1="60" y1="73" x2="60" y2="12" stroke="#F472B6" strokeWidth="1.5" strokeLinecap="round" />
-                </g>
-                <circle cx="60" cy="60" r="4.5" fill="#0EA5E9" stroke="#F8FAFC" strokeWidth="1.2" />
-              </svg>
-            </div>
-          </div>
-        )}
+            <g clipPath={`url(#${uid}-dial-clip)`}>
+              {/* Dynamic Sky */}
+              <rect x="0" y="0" width="120" height="120" fill={`url(#${uid}-sky)`} />
 
-        {/* STYLE 3: AURORA FROSTED (Apple/Fluent Glass + Day Progress Arc) */}
-        {design === 'aurora' && (
-          <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[4px]`}
-            style={{
-              background:
-                'linear-gradient(135deg, rgba(167,139,250,0.8), rgba(54,197,240,0.8))',
-              boxShadow: '0 12px 30px rgba(117,69,245,0.35)',
-            }}
-          >
-            <div
-              className="relative w-full h-full rounded-full overflow-hidden"
-              style={{
-                background:
-                  'radial-gradient(circle at 25% 20%, rgba(167,139,250,0.28), rgba(15,23,42,0.92) 70%)',
-              }}
-            >
-              <svg viewBox="0 0 120 120" className="w-full h-full">
-                {/* Day Progress Arc */}
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="52"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.12)"
-                  strokeWidth="3.5"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="52"
-                  fill="none"
-                  stroke="#36C5F0"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  strokeDasharray={`${(dayProgressPct / 100) * 326.7} 326.7`}
-                  transform="rotate(-90 60 60)"
-                />
-                {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((d) => (
+              {/* Night Stars */}
+              {sky.isNight &&
+                NIGHT_STARS.map((st, idx) => (
                   <circle
-                    key={d}
-                    cx="60"
-                    cy="15"
-                    r={d % 90 === 0 ? '2' : '1.1'}
-                    fill="rgba(255,255,255,0.7)"
-                    transform={`rotate(${d} 60 60)`}
+                    key={idx}
+                    cx={st.x}
+                    cy={st.y}
+                    r={st.r}
+                    fill="#FFFFFF"
+                    opacity={0.75}
                   />
                 ))}
-                <g transform={`rotate(${hourDeg} 60 60)`}>
-                  <line x1="60" y1="64" x2="60" y2="33" stroke="#FFFFFF" strokeWidth="4.2" strokeLinecap="round" />
-                </g>
-                <g transform={`rotate(${minDeg} 60 60)`}>
-                  <line x1="60" y1="66" x2="60" y2="21" stroke="#DDD6FE" strokeWidth="2.8" strokeLinecap="round" />
-                </g>
-                <g transform={`rotate(${secDeg} 60 60)`}>
-                  <line x1="60" y1="70" x2="60" y2="16" stroke="#36C5F0" strokeWidth="1.4" strokeLinecap="round" />
-                </g>
-                <circle cx="60" cy="60" r="4" fill="#FFFFFF" />
-              </svg>
-            </div>
-          </div>
-        )}
 
-        {/* STYLE 4: TACTILE CERAMIC MINIMAL (Dieter Rams Inspired) */}
-        {design === 'minimal' && (
-          <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[6px]`}
-            style={{
-              background: 'linear-gradient(145deg, #27272A, #09090B)',
-              boxShadow:
-                '0 14px 26px rgba(0,0,0,0.75), inset 0 1px 2px rgba(255,255,255,0.2)',
-            }}
-          >
-            <div className="relative w-full h-full rounded-full bg-[#11131C] border border-white/10">
-              <svg viewBox="0 0 120 120" className="w-full h-full">
-                {Array.from({ length: 12 }, (_, i) => (
-                  <line
-                    key={i}
-                    x1="60"
-                    y1="8"
-                    x2="60"
-                    y2="15"
-                    stroke={i % 3 === 0 ? '#F8FAFC' : '#64748B'}
-                    strokeWidth={i % 3 === 0 ? '2.6' : '1.4'}
-                    transform={`rotate(${i * 30} 60 60)`}
-                  />
-                ))}
-                <text x="60" y="27" textAnchor="middle" fill="#F8FAFC" fontSize="9" fontWeight="800">12</text>
-                <text x="98" y="63" textAnchor="middle" fill="#94A3B8" fontSize="8" fontWeight="700">3</text>
-                <text x="60" y="100" textAnchor="middle" fill="#94A3B8" fontSize="8" fontWeight="700">6</text>
-                <text x="22" y="63" textAnchor="middle" fill="#94A3B8" fontSize="8" fontWeight="700">9</text>
-                <g transform={`rotate(${hourDeg} 60 60)`}>
-                  <line x1="60" y1="64" x2="60" y2="34" stroke="#F8FAFC" strokeWidth="4.4" strokeLinecap="round" />
-                </g>
-                <g transform={`rotate(${minDeg} 60 60)`}>
-                  <line x1="60" y1="66" x2="60" y2="20" stroke="#CBD5E1" strokeWidth="2.6" strokeLinecap="round" />
-                </g>
-                <g transform={`rotate(${secDeg} 60 60)`}>
-                  <line x1="60" y1="72" x2="60" y2="15" stroke="#F59E0B" strokeWidth="1.6" strokeLinecap="round" />
-                </g>
-                <circle cx="60" cy="60" r="4" fill="#F59E0B" />
-              </svg>
-            </div>
-          </div>
-        )}
+              {/* Sun / Moon + Atmospheric Halo */}
+              <circle
+                cx={sky.celestialX}
+                cy={sky.celestialY}
+                r="18"
+                fill={`url(#${uid}-glow)`}
+              />
+              <circle
+                cx={sky.celestialX}
+                cy={sky.celestialY}
+                r={sky.isNight ? '6' : '7.5'}
+                fill={sky.celestialColor}
+              />
 
-        {/* STYLE 5: ORBITRON 3D ORBITAL RINGS */}
-        {design === 'orbitron' && (
+              {/* 3 Layered 3D Mountain Ridges */}
+              <path
+                d="M0,78 L18,62 L36,72 L58,52 L82,69 L102,57 L120,74 L120,120 L0,120 Z"
+                fill={sky.mtnFar}
+                opacity="0.9"
+              />
+              <path
+                d="M0,88 L24,69 L46,82 L72,62 L94,79 L120,66 L120,120 L0,120 Z"
+                fill={sky.mtnMid}
+              />
+              <path
+                d="M0,98 L16,84 L38,94 L62,75 L88,92 L110,82 L120,90 L120,120 L0,120 Z"
+                fill={sky.mtnNear}
+              />
+
+              {/* Subtle Glass Vignette for Numeral Readability */}
+              <circle
+                cx="60"
+                cy="60"
+                r="58"
+                fill="none"
+                stroke="rgba(0,0,0,0.28)"
+                strokeWidth="12"
+              />
+            </g>
+
+            {/* 60 Minute Tick Marks */}
+            {Array.from({ length: 60 }, (_, i) => {
+              const isH = i % 5 === 0;
+              return (
+                <line
+                  key={i}
+                  x1="60"
+                  y1="3.5"
+                  x2="60"
+                  y2={isH ? '7.5' : '5.5'}
+                  stroke={isH ? '#FFFFFF' : 'rgba(255,255,255,0.45)'}
+                  strokeWidth={isH ? '1.4' : '0.7'}
+                  strokeLinecap="round"
+                  transform={`rotate(${i * 6} 60 60)`}
+                />
+              );
+            })}
+
+            {/* Full 1–12 Numerals */}
+            {CLOCK_NUMERALS.map((num, idx) => {
+              const angleRad = ((idx * 30 - 90) * Math.PI) / 180;
+              const radius = 44.5;
+              const nx = 60 + Math.cos(angleRad) * radius;
+              const ny = 60 + Math.sin(angleRad) * radius + 3;
+              return (
+                <text
+                  key={num}
+                  x={nx}
+                  y={ny}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontSize="8.5"
+                  fontWeight="800"
+                  fontFamily="Mulish, sans-serif"
+                  style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
+                >
+                  {num}
+                </text>
+              );
+            })}
+
+            {/* 3D Hour Hand */}
+            <g transform={`rotate(${hourDeg} 60 60)`}>
+              <polygon
+                points="57.6,65 58.6,31 61.4,31 62.4,65"
+                fill="#FFFFFF"
+                style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.85))' }}
+              />
+            </g>
+
+            {/* 3D Minute Hand */}
+            <g transform={`rotate(${minDeg} 60 60)`}>
+              <polygon
+                points="58.4,67 59.1,19 60.9,19 61.6,67"
+                fill="#E2E8F0"
+                style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.85))' }}
+              />
+            </g>
+
+            {/* Smooth Second Hand */}
+            <g transform={`rotate(${secDeg} 60 60)`}>
+              <line
+                x1="60"
+                y1="72"
+                x2="60"
+                y2="13"
+                stroke="#36C5F0"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Center 3D Jewel */}
+            <circle
+              cx="60"
+              cy="60"
+              r="4.2"
+              fill={accent}
+              stroke="#FFFFFF"
+              strokeWidth="1.4"
+            />
+          </svg>
+
+          {/* Top Glass Specular Sheen */}
           <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[4px]`}
+            className="pointer-events-none absolute inset-0 rounded-full"
             style={{
               background:
-                'radial-gradient(circle at 30% 30%, #3B0764, #050814 80%)',
-              boxShadow: '0 0 26px rgba(117,69,245,0.45)',
-              border: '1px solid rgba(167,139,250,0.45)',
+                'linear-gradient(150deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.03) 40%, transparent 56%)',
             }}
-          >
-            <svg viewBox="0 0 120 120" className="w-full h-full">
-              {/* Outer Minutes Track */}
-              <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(167,139,250,0.22)" strokeWidth="4" />
-              <circle
-                cx="60"
-                cy="60"
-                r="52"
-                fill="none"
-                stroke="#A78BFA"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeDasharray={`${(minutes / 60) * 326.7} 326.7`}
-                transform="rotate(-90 60 60)"
-              />
-              {/* Inner Hours Track */}
-              <circle cx="60" cy="60" r="39" fill="none" stroke="rgba(54,197,240,0.2)" strokeWidth="4" />
-              <circle
-                cx="60"
-                cy="60"
-                r="39"
-                fill="none"
-                stroke="#36C5F0"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeDasharray={`${(hours / 12) * 245} 245`}
-                transform="rotate(-90 60 60)"
-              />
-              {/* Orbiting Seconds Planet */}
-              <g transform={`rotate(${secDeg} 60 60)`}>
-                <circle cx="60" cy="8" r="4.2" fill="#36C5F0" />
-                <circle cx="60" cy="8" r="2" fill="#FFFFFF" />
-              </g>
-              {/* Core Digital Readout */}
-              <text x="60" y="58" textAnchor="middle" fill="#F8FAFC" fontSize="13" fontWeight="800" fontFamily="monospace">
-                {timeStr}
-              </text>
-              <text x="60" y="70" textAnchor="middle" fill="#36C5F0" fontSize="8" fontWeight="700" fontFamily="monospace">
-                :{secStr} {ampm}
-              </text>
-            </svg>
-          </div>
-        )}
-
-        {/* Right Side Digital + Stopwatch + Day Stats */}
-        <div className="flex flex-col gap-1 min-w-0">
-          {showStopwatch ? (
-            <div className="flex flex-col gap-1" style={noDragStyle}>
-              <span className="text-[10px] font-mono uppercase text-cyan-300">
-                Stopwatch
-              </span>
-              <div className="font-mono text-xl font-bold text-white tabular-nums">
-                {String(Math.floor(stopwatchSec / 60)).padStart(2, '0')}:
-                {String(stopwatchSec % 60).padStart(2, '0')}
-              </div>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setStopwatchRunning((v) => !v)}
-                  className="px-2 py-0.5 rounded bg-violet-600 text-[10px] font-semibold text-white"
-                >
-                  {stopwatchRunning ? 'Pause' : 'Start'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStopwatchRunning(false);
-                    setStopwatchSec(0);
-                  }}
-                  className="px-2 py-0.5 rounded bg-white/10 text-[10px] text-slate-200"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="font-mono text-xl font-bold tracking-tight text-white tabular-nums leading-none">
-                {timeStr}
-                <span className="text-xs text-cyan-300">:{secStr}</span>
-              </div>
-              <div className="text-[11px] font-mono text-slate-300">
-                {ampm} · {weekdayShort} {dayNum}
-              </div>
-              <div className="text-[10px] font-mono text-violet-300">
-                Day {dayProgressPct}% done
-              </div>
-            </>
-          )}
-
-          {interactive && (
-            <div className="flex items-center gap-1 pt-0.5" style={noDragStyle}>
-              <button
-                type="button"
-                onClick={() => setSmoothSweep((v) => !v)}
-                className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[9px] font-mono text-slate-200"
-                title="Toggle 60fps smooth sweep vs 1s tick"
-              >
-                {smoothSweep ? '60fps' : '1s'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowStopwatch((v) => !v)}
-                className={`px-1.5 py-0.5 rounded text-[9px] font-mono ${
-                  showStopwatch
-                    ? 'bg-cyan-500/30 text-cyan-200'
-                    : 'bg-white/10 hover:bg-white/20 text-slate-200'
-                }`}
-              >
-                {showStopwatch ? 'Clock' : 'Timer'}
-              </button>
-            </div>
-          )}
+          />
         </div>
       </div>
 
-      {/* 5-Design Switcher Pills */}
-      {interactive && (
-        <div
-          className="flex flex-wrap items-center justify-center gap-1 pt-1"
-          style={noDragStyle}
-        >
-          {CLOCK_3D_DESIGNS.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => setDesign(d.id)}
-              title={d.tagline}
-              className={`px-2 py-0.5 rounded-full text-[9px] font-mono transition-colors ${
-                design === d.id
-                  ? 'bg-violet-600 text-white shadow'
-                  : 'bg-white/10 text-slate-300 hover:bg-white/20'
-              }`}
-            >
-              {d.label}
-            </button>
-          ))}
+      {/* Live Digital Readout & Time-of-Day Phase */}
+      <div className="flex flex-col gap-1 min-w-0">
+        <span className="inline-flex items-center gap-1 self-start rounded-full border border-white/15 bg-white/10 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: sky.celestialColor }}
+          />
+          {sky.phase}
+        </span>
+        <div className="font-mono text-2xl font-bold tracking-tight text-white tabular-nums leading-none">
+          {timeStr}
+          <span className="text-xs text-cyan-300">:{secStr}</span>
         </div>
-      )}
+        <div className="text-xs font-mono text-slate-300">
+          {ampm} · {dateLabel}
+        </div>
+      </div>
     </div>
   );
 }
