@@ -41,6 +41,11 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const [noteSaved, setNoteSaved] = useState(false);
   const [resizeMode, setResizeMode] = useState(false);
   const resizeTimerRef = useRef<number | null>(null);
+  const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+    active: false,
+    lastX: 0,
+    lastY: 0,
+  });
 
   const activateResizeBorder = useCallback(() => {
     setResizeMode(true);
@@ -278,11 +283,6 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   }
 
   const accent = inst.accent || '#7545F5';
-  const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
-    active: false,
-    lastX: 0,
-    lastY: 0,
-  });
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !inst || inst.lock) return;
