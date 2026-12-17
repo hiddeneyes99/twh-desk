@@ -7,6 +7,7 @@ import {
   type WidgetSize,
 } from '../../../shared/settings';
 import { CustomDropdown } from '../common/CustomDropdown';
+import { Clock3DWidget } from '../widgets/Clock3DWidget';
 import { SettingGroup, SettingRow, SliderControl, ToggleSwitch } from './SettingsPrimitives';
 
 interface WidgetCatalogItem {
@@ -30,7 +31,7 @@ export const WIDGET_CATALOG: WidgetCatalogItem[] = [
   { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: 'Upcoming events and task deadlines for today and the next 7 days.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
   { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: 'Live active projects with real task completion progress bars.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Frosted Glass', 'Cyber HUD', 'Minimal'] },
   { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
-  { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: 'Metallic-glass 3D dial with live hands & digital date readout.', sizes: ['S', 'M', 'L', 'W'], styles: ['3D Chrome', 'Neon Glass', 'Aurora', 'Midnight'] },
+  { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: '5 live 3D designs (Obsidian, Tourbillon, Aurora, Ceramic, Orbitron) with 60fps sweep & timer.', sizes: ['S', 'M', 'L', 'W'], styles: ['Obsidian', 'Tourbillon', 'Aurora', 'Ceramic', 'Orbitron'] },
   { type: 'neonclock', name: 'Digital Clock', category: 'Time & Calendar', desc: 'Clean live digital clock with seconds, AM/PM, weekday & date.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Cyber HUD', 'Aurora', 'Minimal'] },
   { type: 'sysmon', name: 'System Monitor', category: 'Projects & Development', desc: 'Live Windows CPU & RAM usage telemetry.', sizes: ['S', 'M', 'L', 'W'], styles: ['Cyber HUD', 'Terminal', 'Neon Glass', '3D Chrome'] },
 ];
@@ -133,42 +134,17 @@ function WidgetVisualPreview({
   };
 
   if (type === 'clock3d') {
-    const hDeg = ((hh % 12) + mm / 60) * 30;
-    const mDeg = (mm + ss / 60) * 6;
-    const sDeg = ss * 6;
-    const dialSize = size === 'S' ? 68 : size === 'L' ? 96 : 82;
     return (
       <div
         style={containerStyle}
-        className={`${padCls} ${widthCls} ${fontCls} flex ${
-          size === 'S' ? 'flex-col items-center text-center gap-2' : 'items-center gap-3'
-        }`}
+        className={`${padCls} ${widthCls} ${fontCls} flex flex-col justify-center`}
       >
-        <div
-          className="clock-3d-shell shrink-0"
-          style={{ width: dialSize, height: dialSize, borderColor: `${accent}88` }}
-        >
-          <div className="clock-3d-dial">
-            <svg viewBox="0 0 100 100" className="w-full h-full">
-              <circle cx="50" cy="50" r="45" fill="none" stroke={accent} strokeOpacity="0.28" strokeWidth="1" />
-              <line x1="50" y1="52" x2="50" y2="26" stroke="#F1F3FA" strokeWidth="3" strokeLinecap="round" transform={`rotate(${hDeg} 50 50)`} />
-              <line x1="50" y1="54" x2="50" y2="18" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" transform={`rotate(${mDeg} 50 50)`} />
-              <line x1="50" y1="58" x2="50" y2="14" stroke="#36C5F0" strokeWidth="1.2" strokeLinecap="round" transform={`rotate(${sDeg} 50 50)`} />
-              <circle cx="50" cy="50" r="3.5" fill={accent} stroke="#36C5F0" strokeWidth="1" />
-            </svg>
-          </div>
-          <div className="clock-glass-sheen" />
-        </div>
-        <div className="flex flex-col min-w-0">
-          <span className="font-mono text-[10px] uppercase" style={{ color: accent }}>{styleName}</span>
-          <div className="flex items-baseline gap-1">
-            <span className="font-display text-lg font-bold tabular-nums">{timeStr}</span>
-            {!is24 && <span className="font-mono text-[11px] text-secondary">{ampm}</span>}
-          </div>
-          <span className="text-xs" style={{ color: preset.muted }}>
-            {now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
-          </span>
-        </div>
+        <Clock3DWidget
+          initialStyle={styleName}
+          accent={accent}
+          compact
+          interactive
+        />
       </div>
     );
   }

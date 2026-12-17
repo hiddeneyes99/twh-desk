@@ -4,6 +4,7 @@ import type { ProjectRecord } from '../../../shared/projects';
 import type { DesktopWidgetInstance } from '../../../shared/settings';
 import type { TaskRecord } from '../../../shared/tasks';
 import { computeProjectProgress } from '../projects/project-utils';
+import { Clock3DWidget } from './Clock3DWidget';
 
 interface DesktopWidgetHostProps {
   widgetId: string;
@@ -285,50 +286,12 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             )}
           </div>
         ) : inst.type === 'clock3d' ? (
-          <div className="flex items-center justify-center gap-3">
-            <svg viewBox="0 0 100 100" className="h-24 w-24 shrink-0">
-              <circle
-                cx="50"
-                cy="50"
-                r="45"
-                fill="#0A1022"
-                stroke={accent}
-                strokeWidth="3"
-              />
-              <g
-                transform={`rotate(${((now.getHours() % 12) + now.getMinutes() / 60) * 30} 50 50)`}
-              >
-                <polygon points="48,53 48.8,26 51.2,26 52,53" fill="#F8FAFC" />
-              </g>
-              <g transform={`rotate(${now.getMinutes() * 6} 50 50)`}>
-                <polygon points="48.5,54 49.2,16 50.8,16 51.5,54" fill="#C4B5FD" />
-              </g>
-              <g transform={`rotate(${now.getSeconds() * 6} 50 50)`}>
-                <line
-                  x1="50"
-                  y1="56"
-                  x2="50"
-                  y2="12"
-                  stroke="#36C5F0"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </g>
-              <circle cx="50" cy="50" r="3.5" fill={accent} />
-            </svg>
-            <div>
-              <div className="font-mono text-2xl font-bold">
-                {timeStr} <span className="text-xs text-cyan-300">{ampm}</span>
-              </div>
-              <div className="text-xs text-slate-300">
-                {now.toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
-                })}
-              </div>
-            </div>
-          </div>
+          <Clock3DWidget
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            interactive
+          />
         ) : inst.type === 'neonclock' ? (
           <div className="text-center">
             <div className="font-mono text-4xl font-bold tracking-tight tabular-nums">
