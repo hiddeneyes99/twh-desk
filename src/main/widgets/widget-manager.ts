@@ -132,6 +132,8 @@ export class DesktopWidgetManager {
           nodeIntegration: false,
           webSecurity: true,
           allowRunningInsecureContent: false,
+          backgroundThrottling: true,
+          spellcheck: false,
         },
       });
 
@@ -235,7 +237,12 @@ export class DesktopWidgetManager {
       Math.min(workArea.y + workArea.height - bounds.height, Math.round(bounds.y + dy))
     );
     if (dx !== 0 || dy !== 0) {
-      win.setPosition(nextX, nextY);
+      win.setBounds({
+        x: nextX,
+        y: nextY,
+        width: bounds.width,
+        height: bounds.height,
+      });
     }
     return {
       x: Math.max(0, nextX - workArea.x),

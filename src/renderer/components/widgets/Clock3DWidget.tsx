@@ -200,14 +200,12 @@ export function Clock3DWidget({
     setWatchface(mapStyleToWatchface(initialStyle));
   }, [initialStyle]);
 
+  // 1s tick instead of 60fps requestAnimationFrame to keep idle CPU near 0%
   useEffect(() => {
-    let rafId = 0;
-    const tick = () => {
+    const timer = window.setInterval(() => {
       setNow(new Date());
-      rafId = window.requestAnimationFrame(tick);
-    };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    }, 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const sky = useMemo(

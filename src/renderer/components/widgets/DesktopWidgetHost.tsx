@@ -160,28 +160,40 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     return () => unsub();
   }, [widgetId]);
 
-  // 1s clock / timer tick
+  // Smart clock/timer tick: only 1s when widget displays seconds/active timer; 60s otherwise
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(new Date());
-      setFocusSec((prev) => {
-        if (!focusRunning) return prev;
-        if (prev <= 1) {
-          setFocusRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [focusRunning]);
+    const needs1s =
+      inst?.type === 'neonclock' ||
+      inst?.type === 'flipclock' ||
+      (inst?.type === 'focus' && focusRunning);
+    if (inst?.type === 'clock3d') return;
 
-  // Live SQLite & OS telemetry refresh
+    const timer = window.setInterval(
+      () => {
+        if (document.hidden && !focusRunning) return;
+        setNow(new Date());
+        if (focusRunning) {
+          setFocusSec((prev) => {
+            if (prev <= 1) {
+              setFocusRunning(false);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }
+      },
+      needs1s ? 1000 : 60000
+    );
+    return () => window.clearInterval(timer);
+  }, [inst?.type, focusRunning]);
+
+  // Live SQLite & OS telemetry refresh (paused when hidden to save CPU/RAM)
   useEffect(() => {
     const api = window.twhDesk;
     if (!api || !inst) return;
 
     const load = () => {
+      if (document.hidden) return;
       if (
         ['briefing', 'tasks', 'priority', 'upcoming', 'agenda', 'project', 'projstack'].includes(
           inst.type
@@ -202,7 +214,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     load();
     const interval = window.setInterval(
       load,
-      ['sysmon', 'netmon'].includes(inst.type) ? 3000 : 15000
+      ['sysmon', 'netmon'].includes(inst.type) ? 5000 : 30000
     );
     return () => window.clearInterval(interval);
   }, [inst?.type]);
@@ -266,7 +278,13 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   }
 
   const accent = inst.accent || '#7545F5';
-  const startWidgetDrag = (e: React.MouseEvent) => {
+  const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+    active: false,
+    lastX: 0,
+    lastY: 0,
+  });
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !inst || inst.lock) return;
     const target = e.target as HTMLElement | null;
     if (
@@ -277,27 +295,36 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
       return;
     }
     e.preventDefault();
-    let lastX = e.screenX;
-    let lastY = e.screenY;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
+    dragRef.current = { active: true, lastX: e.screenX, lastY: e.screenY };
+  };
 
-    const onMove = (ev: MouseEvent) => {
-      const dx = ev.screenX - lastX;
-      const dy = ev.screenY - lastY;
-      lastX = ev.screenX;
-      lastY = ev.screenY;
-      if (dx !== 0 || dy !== 0) {
-        window.twhDesk?.moveDesktopWidget(inst.id, dx, dy, false);
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active || !inst) return;
+    const dx = Math.round(e.screenX - dragRef.current.lastX);
+    const dy = Math.round(e.screenY - dragRef.current.lastY);
+    if (dx !== 0 || dy !== 0) {
+      dragRef.current.lastX += dx;
+      dragRef.current.lastY += dy;
+      window.twhDesk?.moveDesktopWidget(inst.id, dx, dy, false);
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active || !inst) return;
+    dragRef.current.active = false;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
       }
-    };
-
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      window.twhDesk?.moveDesktopWidget(inst.id, 0, 0, true);
-    };
-
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    } catch {
+      // Ignore
+    }
+    window.twhDesk?.moveDesktopWidget(inst.id, 0, 0, true);
   };
 
   const noDragStyle = {} as CSSProperties;
@@ -326,7 +353,10 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
 
   return (
     <div
-      onMouseDown={startWidgetDrag}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       onContextMenu={(e) => {
         e.preventDefault();
         if (!inst.lock) {
