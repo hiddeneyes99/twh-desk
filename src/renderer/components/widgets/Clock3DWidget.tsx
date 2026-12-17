@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 export type WatchfaceId =
   | 'fuji'
@@ -176,6 +176,27 @@ export function Clock3DWidget({
   );
   const [now, setNow] = useState(() => new Date());
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number }>({
+    w: compact ? 220 : 310,
+    h: compact ? 190 : 200,
+  });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setBox({ w: rect.width, h: rect.height });
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     setWatchface(mapStyleToWatchface(initialStyle));
   }, [initialStyle]);
@@ -192,7 +213,7 @@ export function Clock3DWidget({
 
   const sky = useMemo(
     () => computeFujiSky(now),
-    [now.getHours(), Math.floor(now.getMinutes() / 5)]
+    [now.getHours(), now.getMinutes()]
   );
 
   const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
@@ -211,26 +232,45 @@ export function Clock3DWidget({
   const secStr = String(now.getSeconds()).padStart(2, '0');
   const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
   const dayNum = now.getDate();
-  const dateLabel = now.toLocaleDateString('en-US', {
-    weekday: 'short',
+  const weekdayShort = now.toLocaleDateString('en-US', { weekday: 'short' });
+  const monthDayYear = now.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+    year: 'numeric',
   });
   const dayProgressPct = Math.round(
     ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100
   );
 
-  const dialSize = compact ? 'h-32 w-32' : 'h-40 w-40';
+  const isStacked = box.w < 255 || box.h > box.w * 1.15;
+  const dialPx = Math.round(
+    isStacked
+      ? Math.max(92, Math.min(box.w - 16, Math.max(104, box.h - 86), 210))
+      : Math.max(96, Math.min(box.w * 0.45, Math.max(112, box.h - 24), 220))
+  );
+  const scale = dialPx / 150;
+  const timeFontPx = Math.round(Math.max(16, Math.min(34, 23 * scale)));
+  const secFontPx = Math.round(Math.max(10, Math.min(18, 12 * scale)));
+  const dateFontPx = Math.round(Math.max(10, Math.min(15, 11.5 * scale)));
+  const dialStyle: CSSProperties = { width: `${dialPx}px`, height: `${dialPx}px` };
   const noDragStyle = { WebkitAppRegion: 'no-drag' } as CSSProperties;
 
   return (
-    <div className="group relative flex flex-col gap-2 w-full">
-      <div className="flex items-center justify-center gap-3.5">
+    <div
+      ref={containerRef}
+      className="group relative flex flex-col justify-center gap-2 w-full h-full min-w-0 overflow-hidden"
+    >
+      <div
+        className={`flex items-center justify-center ${
+          isStacked ? 'flex-col gap-2 text-center' : 'flex-row gap-3.5 text-left'
+        } min-w-0 w-full`}
+      >
         {/* WATCHFACE 1: ANIME MT. FUJI SKY + LAKE REFLECTION */}
         {watchface === 'fuji' && (
           <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[5px]`}
+            className="relative rounded-full shrink-0 p-[5px]"
             style={{
+              ...dialStyle,
               background: `conic-gradient(from 215deg, #475569, #F8FAFC 18%, #1E293B 42%, ${accent} 65%, #36C5F0 82%, #0F172A 94%, #475569)`,
               boxShadow:
                 '0 16px 32px rgba(0,0,0,0.72), 0 0 24px rgba(117,69,245,0.32), inset 0 2px 3px rgba(255,255,255,0.4)',
@@ -421,8 +461,9 @@ export function Clock3DWidget({
         {/* WATCHFACE 2: CHRONO OBSIDIAN */}
         {watchface === 'obsidian' && (
           <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[5px]`}
+            className="relative rounded-full shrink-0 p-[5px]"
             style={{
+              ...dialStyle,
               background:
                 'conic-gradient(from 215deg, #475569, #E2E8F0 18%, #1E293B 40%, #7545F5 62%, #36C5F0 78%, #0F172A 92%, #475569)',
               boxShadow: '0 14px 28px rgba(0,0,0,0.72), 0 0 22px rgba(117,69,245,0.32)',
@@ -462,8 +503,9 @@ export function Clock3DWidget({
         {/* WATCHFACE 3: CYBER TOURBILLON */}
         {watchface === 'tourbillon' && (
           <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[4px]`}
+            className="relative rounded-full shrink-0 p-[4px]"
             style={{
+              ...dialStyle,
               background: 'conic-gradient(from 90deg, #0EA5E9, #7545F5, #06B6D4, #3B0764, #0EA5E9)',
               boxShadow: '0 0 24px rgba(54,197,240,0.4)',
             }}
@@ -491,8 +533,9 @@ export function Clock3DWidget({
         {/* WATCHFACE 4: AURORA FROSTED */}
         {watchface === 'aurora' && (
           <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[4px]`}
+            className="relative rounded-full shrink-0 p-[4px]"
             style={{
+              ...dialStyle,
               background: 'linear-gradient(135deg, rgba(167,139,250,0.8), rgba(54,197,240,0.8))',
               boxShadow: '0 12px 30px rgba(117,69,245,0.35)',
             }}
@@ -518,8 +561,9 @@ export function Clock3DWidget({
         {/* WATCHFACE 5: CERAMIC MINIMAL */}
         {watchface === 'minimal' && (
           <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[6px]`}
+            className="relative rounded-full shrink-0 p-[6px]"
             style={{
+              ...dialStyle,
               background: 'linear-gradient(145deg, #27272A, #09090B)',
               boxShadow: '0 14px 26px rgba(0,0,0,0.75)',
             }}
@@ -545,8 +589,9 @@ export function Clock3DWidget({
         {/* WATCHFACE 6: ORBITRON RINGS */}
         {watchface === 'orbitron' && (
           <div
-            className={`relative ${dialSize} rounded-full shrink-0 p-[4px]`}
+            className="relative rounded-full shrink-0 p-[4px]"
             style={{
+              ...dialStyle,
               background: 'radial-gradient(circle at 30% 30%, #3B0764, #050814 80%)',
               boxShadow: '0 0 26px rgba(117,69,245,0.45)',
               border: '1px solid rgba(167,139,250,0.45)',
@@ -567,20 +612,38 @@ export function Clock3DWidget({
           </div>
         )}
 
-        {/* Live Digital Readout & Phase */}
-        <div className="flex flex-col gap-1 min-w-0">
+        {/* Live Digital Readout & Full Date (Time, Day, Month, Year) */}
+        <div
+          className={`flex flex-col gap-1 min-w-0 ${
+            isStacked ? 'items-center w-full' : 'items-start flex-1'
+          }`}
+        >
           {watchface === 'fuji' && (
-            <span className="inline-flex items-center gap-1 self-start rounded-full border border-white/15 bg-white/10 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: sky.celColor }} />
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 font-mono text-[10px] text-cyan-200 max-w-full truncate">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: sky.celColor }} />
               {sky.phase}
             </span>
           )}
-          <div className="font-mono text-2xl font-bold tracking-tight text-white tabular-nums leading-none">
+          <div
+            className="font-mono font-bold tracking-tight text-white tabular-nums leading-none whitespace-nowrap"
+            style={{ fontSize: `${timeFontPx}px` }}
+          >
             {timeStr}
-            <span className="text-xs text-cyan-300">:{secStr}</span>
+            <span className="text-cyan-300" style={{ fontSize: `${secFontPx}px` }}>
+              :{secStr}
+            </span>
+            <span
+              className="ml-1.5 font-semibold text-slate-300 align-middle"
+              style={{ fontSize: `${Math.max(9, secFontPx - 1)}px` }}
+            >
+              {ampm}
+            </span>
           </div>
-          <div className="text-xs font-mono text-slate-300">
-            {ampm} · {dateLabel}
+          <div
+            className="font-mono text-slate-300 leading-tight break-words max-w-full"
+            style={{ fontSize: `${dateFontPx}px` }}
+          >
+            {weekdayShort} · {monthDayYear}
           </div>
         </div>
       </div>
@@ -588,7 +651,7 @@ export function Clock3DWidget({
       {/* Hover-Only Watchface Switcher (Clean face when idle!) */}
       {interactive && (
         <div
-          className="opacity-0 group-hover:opacity-100 transition-opacity flex flex-wrap items-center justify-center gap-1"
+          className="pointer-events-none group-hover:pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity flex flex-wrap items-center justify-center gap-1"
           style={noDragStyle}
         >
           {WATCHFACES.map((wf) => (
