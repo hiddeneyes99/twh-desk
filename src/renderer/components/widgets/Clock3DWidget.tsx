@@ -256,7 +256,7 @@ export function Clock3DWidget({
   return (
     <div
       ref={containerRef}
-      className="relative flex items-center justify-center w-full h-full min-w-0 overflow-hidden"
+      className="relative flex items-center justify-center w-full h-full min-w-0 bg-transparent"
     >
       <div
         className={`flex items-center justify-center ${
@@ -271,7 +271,7 @@ export function Clock3DWidget({
               ...dialStyle,
               background: `conic-gradient(from 215deg, #475569, #F8FAFC 18%, #1E293B 42%, ${accent} 65%, #36C5F0 82%, #0F172A 94%, #475569)`,
               boxShadow:
-                '0 16px 32px rgba(0,0,0,0.72), 0 0 24px rgba(117,69,245,0.32), inset 0 2px 3px rgba(255,255,255,0.4)',
+                '0 6px 14px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.4)',
             }}
           >
             <div
@@ -464,7 +464,7 @@ export function Clock3DWidget({
               ...dialStyle,
               background:
                 'conic-gradient(from 215deg, #475569, #E2E8F0 18%, #1E293B 40%, #7545F5 62%, #36C5F0 78%, #0F172A 92%, #475569)',
-              boxShadow: '0 14px 28px rgba(0,0,0,0.72), 0 0 22px rgba(117,69,245,0.32)',
+              boxShadow: '0 6px 14px rgba(0,0,0,0.55)',
             }}
           >
             <div
@@ -505,7 +505,7 @@ export function Clock3DWidget({
             style={{
               ...dialStyle,
               background: 'conic-gradient(from 90deg, #0EA5E9, #7545F5, #06B6D4, #3B0764, #0EA5E9)',
-              boxShadow: '0 0 24px rgba(54,197,240,0.4)',
+              boxShadow: '0 6px 14px rgba(0,0,0,0.55)',
             }}
           >
             <div className="relative w-full h-full rounded-full bg-[#050A18] overflow-hidden">
@@ -535,7 +535,7 @@ export function Clock3DWidget({
             style={{
               ...dialStyle,
               background: 'linear-gradient(135deg, rgba(167,139,250,0.8), rgba(54,197,240,0.8))',
-              boxShadow: '0 12px 30px rgba(117,69,245,0.35)',
+              boxShadow: '0 6px 14px rgba(0,0,0,0.55)',
             }}
           >
             <div
@@ -563,7 +563,7 @@ export function Clock3DWidget({
             style={{
               ...dialStyle,
               background: 'linear-gradient(145deg, #27272A, #09090B)',
-              boxShadow: '0 14px 26px rgba(0,0,0,0.75)',
+              boxShadow: '0 6px 14px rgba(0,0,0,0.55)',
             }}
           >
             <div className="relative w-full h-full rounded-full bg-[#11131C] border border-white/10">
@@ -591,7 +591,7 @@ export function Clock3DWidget({
             style={{
               ...dialStyle,
               background: 'radial-gradient(circle at 30% 30%, #3B0764, #050814 80%)',
-              boxShadow: '0 0 26px rgba(117,69,245,0.45)',
+              boxShadow: '0 6px 14px rgba(0,0,0,0.55)',
               border: '1px solid rgba(167,139,250,0.45)',
             }}
           >

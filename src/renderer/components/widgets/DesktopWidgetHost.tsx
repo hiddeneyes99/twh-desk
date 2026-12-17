@@ -45,6 +45,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
     document.body.style.overflow = 'hidden';
+    const rootEl = document.getElementById('root');
+    if (rootEl) rootEl.style.background = 'transparent';
   }, []);
 
   useEffect(() => {
@@ -171,20 +173,6 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   }
 
   const accent = inst.accent || '#7545F5';
-  const alpha = Math.max(0.25, Math.min(0.98, inst.opacity / 100));
-  const styleBg =
-    inst.style === 'Aurora'
-      ? `linear-gradient(135deg, rgba(16,24,48,${alpha}), rgba(117,69,245,${
-          alpha * 0.45
-        }))`
-      : inst.style === 'Cyber HUD'
-      ? `linear-gradient(145deg, rgba(6,12,26,${alpha}), rgba(14,42,68,${
-          alpha * 0.9
-        }))`
-      : inst.style === 'Minimal'
-      ? `rgba(15, 22, 41, ${alpha * 0.85})`
-      : `rgba(12, 18, 36, ${alpha})`;
-
   const dragStyle = { WebkitAppRegion: 'drag' } as CSSProperties;
   const noDragStyle = { WebkitAppRegion: 'no-drag' } as CSSProperties;
 
@@ -214,11 +202,10 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     <div
       style={{
         ...dragStyle,
-        background: styleBg,
-        borderRadius: `${inst.radius}px`,
-        borderColor: `${accent}66`,
+        background: 'transparent',
+        textShadow: '0 2px 8px rgba(0,0,0,0.85), 0 1px 2px rgba(0,0,0,0.95)',
       }}
-      className="group relative h-screen w-screen overflow-hidden border backdrop-blur-xl p-3.5 text-slate-100 flex flex-col justify-between shadow-2xl select-none"
+      className="group relative h-screen w-screen overflow-hidden bg-transparent p-2.5 text-slate-100 flex flex-col justify-between select-none"
     >
       {/* Top Bar (Clean overlay close button for 3D Clock; full header for other widgets) */}
       {isCleanClock ? (
