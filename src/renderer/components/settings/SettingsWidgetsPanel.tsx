@@ -367,26 +367,37 @@ export function SettingsWidgetsPanel({
       extra: customOverride?.extra ?? false,
       pinnedToDesktop: true,
     };
-    updateSettings((prev) => ({
-      ...prev,
-      widgets: {
-        ...prev.widgets,
-        global: {
-          ...prev.widgets.global,
-          widgetsEnabled: true,
+    updateSettings((prev) => {
+      const currentList =
+        prev.widgets.savedLayouts[prev.widgets.activeLayoutName] ?? [];
+      const wasDisabled = !prev.widgets.global.widgetsEnabled;
+      // Remove duplicate pinned instances of the same widget type so only the
+      // newly selected style & size appears on desktop; if widgets were disabled,
+      // also unpin stale widgets from earlier sessions.
+      const cleanedList = currentList
+        .filter((item) => !(item.type === type && item.pinnedToDesktop))
+        .map((item) =>
+          wasDisabled ? { ...item, pinnedToDesktop: false } : item
+        );
+
+      return {
+        ...prev,
+        widgets: {
+          ...prev.widgets,
+          global: {
+            ...prev.widgets.global,
+            widgetsEnabled: true,
+          },
+          recentlyUsed: prev.widgets.recentlyUsed.includes(type)
+            ? prev.widgets.recentlyUsed
+            : [type, ...prev.widgets.recentlyUsed].slice(0, 8),
+          savedLayouts: {
+            ...prev.widgets.savedLayouts,
+            [prev.widgets.activeLayoutName]: [...cleanedList, newInst],
+          },
         },
-        recentlyUsed: prev.widgets.recentlyUsed.includes(type)
-          ? prev.widgets.recentlyUsed
-          : [type, ...prev.widgets.recentlyUsed].slice(0, 8),
-        savedLayouts: {
-          ...prev.widgets.savedLayouts,
-          [prev.widgets.activeLayoutName]: [
-            ...(prev.widgets.savedLayouts[prev.widgets.activeLayoutName] ?? []),
-            newInst,
-          ],
-        },
-      },
-    }));
+      };
+    });
     if (typeof window.twhDesk?.syncDesktopWidgets !== 'function') {
       onPushToast(
         'Restart TWH Desk once (pnpm run dev) to activate Windows Desktop Widgets.',
