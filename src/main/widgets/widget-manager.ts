@@ -10,6 +10,23 @@ const SIZE_MAP: Record<WidgetSize, { width: number; height: number }> = {
   W: { width: 490, height: 205 },
 };
 
+const CLOCK3D_SIZE_MAP: Record<WidgetSize, { width: number; height: number }> = {
+  S: { width: 290, height: 155 },
+  M: { width: 360, height: 190 },
+  L: { width: 440, height: 230 },
+  W: { width: 500, height: 205 },
+};
+
+function getWidgetDimensions(inst: DesktopWidgetInstance): {
+  width: number;
+  height: number;
+} {
+  if (inst.type === 'clock3d') {
+    return CLOCK3D_SIZE_MAP[inst.size] ?? CLOCK3D_SIZE_MAP.M;
+  }
+  return SIZE_MAP[inst.size] ?? SIZE_MAP.M;
+}
+
 export interface SystemTelemetrySnapshot {
   cpuPercent: number;
   ramUsedGb: number;
@@ -53,7 +70,7 @@ export class DesktopWidgetManager {
     const workArea = screen.getPrimaryDisplay().workArea;
 
     widgets.forEach((inst, idx) => {
-      const dims = SIZE_MAP[inst.size] ?? SIZE_MAP.M;
+      const dims = getWidgetDimensions(inst);
       const existing = this.windows.get(inst.id);
 
       if (existing && !existing.isDestroyed()) {

@@ -168,7 +168,6 @@ export function Clock3DWidget({
   initialStyle,
   accent = '#7545F5',
   compact = false,
-  interactive = true,
 }: Clock3DWidgetProps) {
   const uid = useId().replace(/:/g, '');
   const [watchface, setWatchface] = useState<WatchfaceId>(() =>
@@ -242,27 +241,26 @@ export function Clock3DWidget({
     ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100
   );
 
-  const isStacked = box.w < 255 || box.h > box.w * 1.15;
+  const isStacked = box.w < 230 || box.h > box.w * 1.25;
   const dialPx = Math.round(
     isStacked
-      ? Math.max(92, Math.min(box.w - 16, Math.max(104, box.h - 86), 210))
-      : Math.max(96, Math.min(box.w * 0.45, Math.max(112, box.h - 24), 220))
+      ? Math.max(88, Math.min(box.w - 16, Math.max(100, box.h - 72), 200))
+      : Math.max(104, Math.min(box.w * 0.44, Math.max(116, box.h - 16), 210))
   );
-  const scale = dialPx / 150;
-  const timeFontPx = Math.round(Math.max(16, Math.min(34, 23 * scale)));
-  const secFontPx = Math.round(Math.max(10, Math.min(18, 12 * scale)));
+  const scale = dialPx / 148;
+  const timeFontPx = Math.round(Math.max(17, Math.min(34, 24 * scale)));
+  const secFontPx = Math.round(Math.max(10, Math.min(18, 12.5 * scale)));
   const dateFontPx = Math.round(Math.max(10, Math.min(15, 11.5 * scale)));
   const dialStyle: CSSProperties = { width: `${dialPx}px`, height: `${dialPx}px` };
-  const noDragStyle = { WebkitAppRegion: 'no-drag' } as CSSProperties;
 
   return (
     <div
       ref={containerRef}
-      className="group relative flex flex-col justify-center gap-2 w-full h-full min-w-0 overflow-hidden"
+      className="relative flex items-center justify-center w-full h-full min-w-0 overflow-hidden"
     >
       <div
         className={`flex items-center justify-center ${
-          isStacked ? 'flex-col gap-2 text-center' : 'flex-row gap-3.5 text-left'
+          isStacked ? 'flex-col gap-2 text-center' : 'flex-row gap-4 text-left'
         } min-w-0 w-full`}
       >
         {/* WATCHFACE 1: ANIME MT. FUJI SKY + LAKE REFLECTION */}
@@ -647,29 +645,6 @@ export function Clock3DWidget({
           </div>
         </div>
       </div>
-
-      {/* Hover-Only Watchface Switcher (Clean face when idle!) */}
-      {interactive && (
-        <div
-          className="pointer-events-none group-hover:pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity flex flex-wrap items-center justify-center gap-1"
-          style={noDragStyle}
-        >
-          {WATCHFACES.map((wf) => (
-            <button
-              key={wf.id}
-              type="button"
-              onClick={() => setWatchface(wf.id)}
-              className={`px-2 py-0.5 rounded-full text-[9px] font-mono transition-colors ${
-                watchface === wf.id
-                  ? 'bg-violet-600 text-white'
-                  : 'bg-white/10 text-slate-300 hover:bg-white/20'
-              }`}
-            >
-              {wf.label}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

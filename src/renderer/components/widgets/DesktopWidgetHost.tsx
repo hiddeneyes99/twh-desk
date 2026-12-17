@@ -208,6 +208,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     sysmon: 'System Monitor',
   };
 
+  const isCleanClock = inst.type === 'clock3d';
+
   return (
     <div
       style={{
@@ -216,29 +218,41 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
         borderRadius: `${inst.radius}px`,
         borderColor: `${accent}66`,
       }}
-      className="h-screen w-screen overflow-hidden border backdrop-blur-xl p-3.5 text-slate-100 flex flex-col justify-between shadow-2xl select-none"
+      className="group relative h-screen w-screen overflow-hidden border backdrop-blur-xl p-3.5 text-slate-100 flex flex-col justify-between shadow-2xl select-none"
     >
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded"
-          style={{ backgroundColor: `${accent}33`, color: '#E9D5FF' }}
-        >
-          {labelMap[inst.type] ?? inst.type}
-        </span>
+      {/* Top Bar (Clean overlay close button for 3D Clock; full header for other widgets) */}
+      {isCleanClock ? (
         <button
           type="button"
           style={noDragStyle}
           title="Hide from Desktop"
           onClick={() => void window.twhDesk?.closeDesktopWidget(inst.id)}
-          className="h-5 w-5 rounded-full bg-white/10 hover:bg-rose-500/80 text-white/80 hover:text-white flex items-center justify-center text-xs transition-colors"
+          className="absolute top-2.5 right-2.5 z-20 h-5 w-5 rounded-full bg-white/10 hover:bg-rose-500/80 text-white/80 hover:text-white flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
         >
           ×
         </button>
-      </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded"
+            style={{ backgroundColor: `${accent}33`, color: '#E9D5FF' }}
+          >
+            {labelMap[inst.type] ?? inst.type}
+          </span>
+          <button
+            type="button"
+            style={noDragStyle}
+            title="Hide from Desktop"
+            onClick={() => void window.twhDesk?.closeDesktopWidget(inst.id)}
+            className="h-5 w-5 rounded-full bg-white/10 hover:bg-rose-500/80 text-white/80 hover:text-white flex items-center justify-center text-xs transition-colors"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Widget Body */}
-      <div className="flex-1 flex flex-col justify-center min-h-0 py-1.5">
+      <div className={`flex-1 flex flex-col justify-center min-h-0 ${isCleanClock ? 'py-0' : 'py-1.5'}`}>
         {inst.type === 'briefing' ? (
           <div className="flex flex-col gap-2 min-h-0">
             <div className="flex items-center justify-between">
@@ -470,11 +484,13 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
         )}
       </div>
 
-      {/* Footer */}
-      <div className="text-[10px] font-mono text-slate-400 flex justify-between">
-        <span>TWH Desk</span>
-        <span>{inst.lock ? 'Locked' : 'Drag to move'}</span>
-      </div>
+      {/* Footer (hidden on clean 3D Clock) */}
+      {!isCleanClock && (
+        <div className="text-[10px] font-mono text-slate-400 flex justify-between">
+          <span>TWH Desk</span>
+          <span>{inst.lock ? 'Locked' : 'Drag to move'}</span>
+        </div>
+      )}
     </div>
   );
 }
