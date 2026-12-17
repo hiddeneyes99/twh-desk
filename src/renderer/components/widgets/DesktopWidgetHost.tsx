@@ -1,10 +1,24 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import type { CalendarEventRecord } from '../../../shared/calendar';
+import type { ProjectRecord } from '../../../shared/projects';
 import type { DesktopWidgetInstance } from '../../../shared/settings';
 import type { TaskRecord } from '../../../shared/tasks';
-import type { ProjectRecord } from '../../../shared/projects';
+import { computeProjectProgress } from '../projects/project-utils';
 
 interface DesktopWidgetHostProps {
   widgetId: string;
+}
+
+function getTodayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function getGreeting(hour: number): string {
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
 }
 
 export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
@@ -12,12 +26,14 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const [now, setNow] = useState(() => new Date());
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [events, setEvents] = useState<CalendarEventRecord[]>([]);
   const [telemetry, setTelemetry] = useState({
     cpuPercent: 14,
     ramUsedGb: 6.2,
     ramTotalGb: 16,
     ramPercent: 39,
   });
+  const [focusMinutes, setFocusMinutes] = useState<25 | 45>(25);
   const [focusSec, setFocusSec] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
   const [quickNote, setQuickNote] = useState('');
@@ -64,17 +80,21 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     return () => window.clearInterval(timer);
   }, [focusRunning]);
 
-  // Data refresh every 15s (or 3s for sysmon)
+  // Live SQLite & OS telemetry refresh
   useEffect(() => {
     const api = window.twhDesk;
     if (!api || !inst) return;
+
     const load = () => {
       if (
-        ['tasks', 'priority', 'upcoming', 'rings', 'briefing'].includes(
+        ['briefing', 'tasks', 'priority', 'upcoming', 'agenda', 'project', 'projstack'].includes(
           inst.type
         )
       ) {
         void api.listTasks().then(setTasks).catch(() => undefined);
+      }
+      if (['briefing', 'agenda'].includes(inst.type)) {
+        void api.listCalendarEvents().then(setEvents).catch(() => undefined);
       }
       if (['project', 'projstack', 'milestone'].includes(inst.type)) {
         void api.listProjects().then(setProjects).catch(() => undefined);
@@ -90,6 +110,56 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     );
     return () => window.clearInterval(interval);
   }, [inst?.type]);
+
+  const todayKey = useMemo(() => getTodayKey(now), [now]);
+
+  const briefingData = useMemo(() => {
+    const active = tasks.filter((t) => t.status !== 'completed');
+    const dueToday = active.filter(
+      (t) =>
+        t.dueDate?.slice(0, 10) === todayKey ||
+        t.scheduledDate?.slice(0, 10) === todayKey
+    );
+    const overdue = active.filter(
+      (t) => t.dueDate && t.dueDate.slice(0, 10) < todayKey
+    );
+    const todayEvents = events.filter((e) => e.eventDate === todayKey);
+    const topTasks = (dueToday.length > 0 ? dueToday : active).slice(0, 3);
+    return {
+      dueTodayCount: dueToday.length,
+      overdueCount: overdue.length,
+      todayEventsCount: todayEvents.length,
+      nextEvent: todayEvents[0] ?? null,
+      topTasks,
+    };
+  }, [tasks, events, todayKey]);
+
+  const agendaItems = useMemo(() => {
+    const rows: { id: string; date: string; title: string; tag: string }[] = [];
+    for (const ev of events) {
+      if (ev.eventDate >= todayKey) {
+        rows.push({
+          id: `ev-${ev.id}`,
+          date: ev.eventDate,
+          title: ev.title,
+          tag: ev.isAllDay ? 'All day' : ev.startTime ?? 'Event',
+        });
+      }
+    }
+    for (const t of tasks) {
+      if (t.status === 'completed') continue;
+      const d = t.scheduledDate?.slice(0, 10) ?? t.dueDate?.slice(0, 10);
+      if (d && d >= todayKey) {
+        rows.push({
+          id: `t-${t.id}`,
+          date: d,
+          title: t.title,
+          tag: t.dueDate?.slice(0, 10) === d ? 'Due' : 'Scheduled',
+        });
+      }
+    }
+    return rows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+  }, [events, tasks, todayKey]);
 
   if (!inst) {
     return (
@@ -125,6 +195,18 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
   const activeTasks = tasks.filter((t) => t.status !== 'completed');
 
+  const labelMap: Record<string, string> = {
+    briefing: "Today's Briefing",
+    tasks: "Today's Tasks",
+    focus: 'Focus Timer',
+    agenda: 'Agenda & Schedule',
+    project: 'Project Progress',
+    notes: 'Quick Notes',
+    clock3d: '3D Clock',
+    neonclock: 'Digital Clock',
+    sysmon: 'System Monitor',
+  };
+
   return (
     <div
       style={{
@@ -138,10 +220,10 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <span
-          className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded"
+          className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded"
           style={{ backgroundColor: `${accent}33`, color: '#E9D5FF' }}
         >
-          {inst.type}
+          {labelMap[inst.type] ?? inst.type}
         </span>
         <button
           type="button"
@@ -155,8 +237,54 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
       </div>
 
       {/* Widget Body */}
-      <div className="flex-1 flex flex-col justify-center min-h-0 py-1">
-        {inst.type === 'clock3d' ? (
+      <div className="flex-1 flex flex-col justify-center min-h-0 py-1.5">
+        {inst.type === 'briefing' ? (
+          <div className="flex flex-col gap-2 min-h-0">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-semibold text-white">
+                {getGreeting(now.getHours())} — Today&apos;s Plan
+              </div>
+              <div className="flex items-center gap-1.5 font-mono text-[10px]">
+                <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">
+                  {briefingData.dueTodayCount} today
+                </span>
+                {briefingData.overdueCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">
+                    {briefingData.overdueCount} overdue
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1 overflow-y-auto" style={noDragStyle}>
+              {briefingData.topTasks.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={async () => {
+                    await window.twhDesk?.completeTask(t.id);
+                    setTasks((prev) => prev.filter((x) => x.id !== t.id));
+                  }}
+                  className="w-full text-left rounded bg-white/5 hover:bg-white/10 px-2 py-1 text-xs flex items-center gap-2"
+                >
+                  <span className="h-3 w-3 rounded border border-cyan-400 shrink-0" />
+                  <span className="truncate">{t.title}</span>
+                </button>
+              ))}
+              {briefingData.topTasks.length === 0 && (
+                <span className="text-xs text-emerald-300">
+                  All caught up for today!
+                </span>
+              )}
+            </div>
+
+            {briefingData.nextEvent && (
+              <div className="text-[11px] text-slate-300 truncate border-t border-white/10 pt-1">
+                Next: {briefingData.nextEvent.title}
+              </div>
+            )}
+          </div>
+        ) : inst.type === 'clock3d' ? (
           <div className="flex items-center justify-center gap-3">
             <svg viewBox="0 0 100 100" className="h-24 w-24 shrink-0">
               <circle
@@ -167,36 +295,25 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
                 stroke={accent}
                 strokeWidth="3"
               />
-              <line
-                x1="50"
-                y1="52"
-                x2="50"
-                y2="26"
-                stroke="#F8FAFC"
-                strokeWidth="3.5"
-                strokeLinecap="round"
+              <g
                 transform={`rotate(${((now.getHours() % 12) + now.getMinutes() / 60) * 30} 50 50)`}
-              />
-              <line
-                x1="50"
-                y1="52"
-                x2="50"
-                y2="16"
-                stroke="#C4B5FD"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                transform={`rotate(${now.getMinutes() * 6} 50 50)`}
-              />
-              <line
-                x1="50"
-                y1="56"
-                x2="50"
-                y2="12"
-                stroke="#36C5F0"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-                transform={`rotate(${now.getSeconds() * 6} 50 50)`}
-              />
+              >
+                <polygon points="48,53 48.8,26 51.2,26 52,53" fill="#F8FAFC" />
+              </g>
+              <g transform={`rotate(${now.getMinutes() * 6} 50 50)`}>
+                <polygon points="48.5,54 49.2,16 50.8,16 51.5,54" fill="#C4B5FD" />
+              </g>
+              <g transform={`rotate(${now.getSeconds() * 6} 50 50)`}>
+                <line
+                  x1="50"
+                  y1="56"
+                  x2="50"
+                  y2="12"
+                  stroke="#36C5F0"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </g>
               <circle cx="50" cy="50" r="3.5" fill={accent} />
             </svg>
             <div>
@@ -212,7 +329,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
               </div>
             </div>
           </div>
-        ) : ['flipclock', 'neonclock', 'worldclock'].includes(inst.type) ? (
+        ) : inst.type === 'neonclock' ? (
           <div className="text-center">
             <div className="font-mono text-4xl font-bold tracking-tight tabular-nums">
               {timeStr}
@@ -233,7 +350,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
               {String(Math.floor(focusSec / 60)).padStart(2, '0')}:
               {String(focusSec % 60).padStart(2, '0')}
             </div>
-            <div className="flex gap-2" style={noDragStyle}>
+            <div className="flex items-center gap-1.5" style={noDragStyle}>
               <button
                 type="button"
                 onClick={() => setFocusRunning((v) => !v)}
@@ -244,14 +361,45 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
               <button
                 type="button"
                 onClick={() => {
+                  const nextMin = focusMinutes === 25 ? 45 : 25;
+                  setFocusMinutes(nextMin);
                   setFocusRunning(false);
-                  setFocusSec(25 * 60);
+                  setFocusSec(nextMin * 60);
                 }}
-                className="px-3 py-1 rounded bg-white/10 hover:bg-white/20 text-xs"
+                className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-mono"
+              >
+                {focusMinutes}m
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusRunning(false);
+                  setFocusSec(focusMinutes * 60);
+                }}
+                className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs"
               >
                 Reset
               </button>
             </div>
+          </div>
+        ) : inst.type === 'agenda' ? (
+          <div className="flex flex-col gap-1.5 overflow-y-auto">
+            {agendaItems.map((item) => (
+              <div
+                key={item.id}
+                className="rounded bg-white/5 px-2.5 py-1.5 flex items-center justify-between text-xs gap-2"
+              >
+                <span className="truncate font-medium">{item.title}</span>
+                <span className="font-mono text-[10px] text-cyan-300 shrink-0">
+                  {item.date.slice(5)} · {item.tag}
+                </span>
+              </div>
+            ))}
+            {agendaItems.length === 0 && (
+              <span className="text-xs text-slate-400">
+                No upcoming events or deadlines.
+              </span>
+            )}
           </div>
         ) : inst.type === 'notes' ? (
           <div className="flex flex-col gap-1.5 h-full" style={noDragStyle}>
@@ -278,7 +426,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
               {noteSaved ? 'Saved!' : 'Save to Notes'}
             </button>
           </div>
-        ) : ['sysmon', 'netmon'].includes(inst.type) ? (
+        ) : inst.type === 'sysmon' ? (
           <div className="flex flex-col gap-2 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-300">CPU Load</span>
@@ -306,19 +454,27 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
               />
             </div>
           </div>
-        ) : ['project', 'projstack', 'milestone'].includes(inst.type) ? (
-          <div className="flex flex-col gap-1.5 overflow-y-auto">
-            {projects.slice(0, 3).map((p) => (
-              <div
-                key={p.id}
-                className="rounded bg-white/5 px-2.5 py-1.5 flex items-center justify-between text-xs"
-              >
-                <span className="truncate font-medium">{p.name}</span>
-                <span className="font-mono text-[10px] text-cyan-300 shrink-0">
-                  {p.status}
-                </span>
-              </div>
-            ))}
+        ) : inst.type === 'project' ? (
+          <div className="flex flex-col gap-2 overflow-y-auto">
+            {projects.slice(0, 3).map((p) => {
+              const stats = computeProjectProgress(p, tasks);
+              return (
+                <div key={p.id} className="rounded bg-white/5 px-2.5 py-1.5 flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="truncate font-medium">{p.name}</span>
+                    <span className="font-mono text-[10px] text-cyan-300 shrink-0">
+                      {stats.percent}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-violet-500 to-cyan-400"
+                      style={{ width: `${stats.percent}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
             {projects.length === 0 && (
               <span className="text-xs text-slate-400">No active projects</span>
             )}

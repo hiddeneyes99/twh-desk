@@ -276,12 +276,12 @@ export const DEFAULT_WIDGET_LAYOUTS: Record<string, DesktopWidgetInstance[]> = {
     },
     {
       id: 'w-sysmon',
-      type: 'sysmon',
+      type: 'briefing',
       x: 310,
       y: 28,
       size: 'M',
-      style: 'Cyber HUD',
-      opacity: 90,
+      style: 'Aurora',
+      opacity: 92,
       bgColor: '#0B1120',
       accent: '#36C5F0',
       radius: 14,
@@ -335,7 +335,7 @@ export const DEFAULT_WIDGET_LAYOUTS: Record<string, DesktopWidgetInstance[]> = {
     },
     {
       id: 'w-minical',
-      type: 'minical',
+      type: 'agenda',
       x: 310,
       y: 32,
       size: 'M',
@@ -375,7 +375,7 @@ export const DEFAULT_WIDGET_LAYOUTS: Record<string, DesktopWidgetInstance[]> = {
   'Creator Workspace': [
     {
       id: 'w-pipe',
-      type: 'pipeline',
+      type: 'project',
       x: 28,
       y: 32,
       size: 'M',
@@ -413,7 +413,7 @@ export const DEFAULT_WIDGET_LAYOUTS: Record<string, DesktopWidgetInstance[]> = {
     },
     {
       id: 'w-sched',
-      type: 'schedule',
+      type: 'agenda',
       x: 600,
       y: 32,
       size: 'M',

@@ -24,41 +24,24 @@ interface WidgetCatalogItem {
 }
 
 export const WIDGET_CATALOG: WidgetCatalogItem[] = [
-  { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: 'Metallic-glass 3D dial with animated hands, depth sheen & digital readout.', sizes: ['S', 'M', 'L', 'W'], styles: ['3D Chrome', 'Neon Glass', 'Aurora', 'Midnight'] },
-  { type: 'flipclock', name: 'Flip Clock', category: 'Time & Calendar', desc: 'Split-flap mechanical digits with crisp meridian & date strip.', sizes: ['S', 'M', 'L', 'W'], styles: ['Retro Flip', 'Minimal', 'Midnight', 'Monochrome'] },
-  { type: 'neonclock', name: 'Neon Digital Clock', category: 'Time & Calendar', desc: 'Luminous command-center digital time, seconds, week number & timezone.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Cyber HUD', 'Aurora', 'Minimal'] },
-  { type: 'worldclock', name: 'World Clock', category: 'Time & Calendar', desc: 'Multi-city live timezones (SF, London, Tokyo, IST) with day/night badges.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Cyber HUD', 'Midnight'] },
-  { type: 'minical', name: 'Mini Calendar', category: 'Time & Calendar', desc: 'Compact month grid with today highlight, task & event dots.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Neon Glass', 'Aurora'] },
-  { type: 'countdown', name: 'Countdown Widget', category: 'Time & Calendar', desc: 'Days, hours & minutes remaining to your next major launch or deadline.', sizes: ['S', 'M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Cyber HUD', 'Minimal'] },
-  { type: 'agenda', name: 'Agenda Timeline', category: 'Time & Calendar', desc: 'Chronological schedule blocks with live now-indicator & meeting tags.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
-  { type: 'tasks', name: "Today's Tasks", category: 'Productivity', desc: 'Interactive task checklist with priority indicators, progress bar & quick add.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
-  { type: 'rings', name: 'Daily Progress Rings', category: 'Productivity', desc: 'Triple concentric rings tracking Tasks, Focus Hours & Deep Work.', sizes: ['S', 'M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Cyber HUD', 'Minimal'] },
-  { type: 'focus', name: 'Focus Timer', category: 'Productivity', desc: 'Circular countdown ring with Start, Pause, Reset & active task binding.', sizes: ['S', 'M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Minimal', 'Midnight'] },
-  { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Sticky-note desktop scratchpad with instant Save Note to Vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
-  { type: 'upcoming', name: 'Upcoming Tasks', category: 'Productivity', desc: 'Next 7 days task queue grouped by due date and priority.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Neon Glass', 'Midnight'] },
-  { type: 'briefing', name: 'Daily Briefing', category: 'Productivity', desc: 'Morning command summary: tasks due, meetings ahead & focus target.', sizes: ['M', 'L', 'W'], styles: ['Aurora', 'Frosted Glass', 'Neon Glass', 'Minimal'] },
-  { type: 'priority', name: 'Priority Tasks', category: 'Productivity', desc: 'High-impact urgent & high-priority tasks pinned front and center.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Cyber HUD', 'Minimal', 'Midnight'] },
-  { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: 'Live project completion bar, milestone status & sprint task ratio.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Frosted Glass', 'Cyber HUD', 'Minimal'] },
-  { type: 'projstack', name: 'Project Stack', category: 'Projects & Development', desc: 'Multi-project health stack with active progress bars & owners.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
-  { type: 'milestone', name: 'Milestone Countdown', category: 'Projects & Development', desc: 'Release gate tracker with days left and blocker count.', sizes: ['S', 'M', 'L', 'W'], styles: ['Cyber HUD', 'Aurora', 'Neon Glass', 'Minimal'] },
-  { type: 'github', name: 'GitHub Activity', category: 'Projects & Development', desc: 'Commits, open PRs & review queue. Requires GitHub integration.', sizes: ['M', 'L', 'W'], styles: ['Terminal', 'Cyber HUD', 'Neon Glass', 'Midnight'], integrationReq: 'GitHub' },
-  { type: 'sysmon', name: 'CPU/RAM/GPU Monitor', category: 'Projects & Development', desc: 'Real-time Windows hardware telemetry gauges & thermal readout.', sizes: ['S', 'M', 'L', 'W'], styles: ['Cyber HUD', 'Terminal', 'Neon Glass', '3D Chrome'] },
-  { type: 'netmon', name: 'Network Speed Monitor', category: 'Projects & Development', desc: 'Live upload/download throughput, ping latency & active adapter.', sizes: ['S', 'M', 'L', 'W'], styles: ['Cyber HUD', 'Terminal', 'Neon Glass', 'Minimal'] },
-  { type: 'storage', name: 'Storage Monitor', category: 'Projects & Development', desc: 'NVMe & Vault disk usage bars with free space alerts.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Cyber HUD', 'Terminal', 'Minimal'] },
-  { type: 'pipeline', name: 'Content Pipeline', category: 'Creator Workspace', desc: 'Editorial stage pills: Idea, Script, Recording, Editing & Ready.', sizes: ['M', 'L', 'W'], styles: ['Neon Glass', 'Aurora', 'Frosted Glass', 'Minimal'] },
-  { type: 'youtube', name: 'YouTube Analytics', category: 'Creator Workspace', desc: 'Channel views, watch time & subscriber delta. Requires YouTube integration.', sizes: ['M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Frosted Glass', 'Midnight'], integrationReq: 'YouTube' },
-  { type: 'uploads', name: 'Upcoming Uploads', category: 'Creator Workspace', desc: 'Queued video & post drops with thumbnail readiness & publish date.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Aurora', 'Neon Glass', 'Minimal'] },
-  { type: 'ideas', name: 'Content Ideas', category: 'Creator Workspace', desc: 'Rapid hook & topic capture board tagged by format and score.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Aurora', 'Monochrome'] },
-  { type: 'schedule', name: 'Publishing Schedule', category: 'Creator Workspace', desc: 'Weekly release cadence across YouTube, Shorts & Newsletter.', sizes: ['M', 'L', 'W'], styles: ['Aurora', 'Frosted Glass', 'Neon Glass', 'Minimal'] },
+  { type: 'briefing', name: "Today's Briefing", category: 'Productivity', desc: 'Morning command summary: today’s tasks, overdue count & next events at a glance.', sizes: ['M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Frosted Glass', 'Midnight'] },
+  { type: 'tasks', name: "Today's Tasks", category: 'Productivity', desc: 'Interactive checklist of today’s due & scheduled tasks with 1-click completion.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
+  { type: 'focus', name: 'Focus Timer', category: 'Productivity', desc: '25m / 45m Pomodoro countdown with Start, Pause & Reset controls.', sizes: ['S', 'M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Minimal', 'Midnight'] },
+  { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: 'Upcoming events and task deadlines for today and the next 7 days.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
+  { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: 'Live active projects with real task completion progress bars.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Frosted Glass', 'Cyber HUD', 'Minimal'] },
+  { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
+  { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: 'Metallic-glass 3D dial with live hands & digital date readout.', sizes: ['S', 'M', 'L', 'W'], styles: ['3D Chrome', 'Neon Glass', 'Aurora', 'Midnight'] },
+  { type: 'neonclock', name: 'Digital Clock', category: 'Time & Calendar', desc: 'Clean live digital clock with seconds, AM/PM, weekday & date.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Cyber HUD', 'Aurora', 'Minimal'] },
+  { type: 'sysmon', name: 'System Monitor', category: 'Projects & Development', desc: 'Live Windows CPU & RAM usage telemetry.', sizes: ['S', 'M', 'L', 'W'], styles: ['Cyber HUD', 'Terminal', 'Neon Glass', '3D Chrome'] },
 ];
 
 const DESKTOP_LAYOUT_META: Record<string, { tag: string; desc: string }> = {
-  'TWH Cyber Desk': { tag: 'Signature', desc: "3D Analog Clock, CPU/RAM/GPU Monitor & Today's Tasks with neon glass depth." },
-  'Deep Work': { tag: 'Focus', desc: "Focus Timer, Mini Calendar & Today's Tasks tuned for distraction-free blocks." },
-  'Creator Workspace': { tag: 'Creator', desc: 'Content Pipeline, Quick Notes & Publishing Schedule for video & editorial flow.' },
-  'Developer Desk': { tag: 'Engineering', desc: 'System Monitor, GitHub Activity & Project Progress in HUD/Terminal styling.' },
-  'Minimal Workspace': { tag: 'Clean', desc: 'Neon Digital Clock, Mini Calendar & Quick Notes with low visual noise.' },
-  'Productivity Center': { tag: 'Planner', desc: 'Daily Progress Rings, Upcoming Tasks & Agenda Timeline for daily execution.' },
+  'TWH Cyber Desk': { tag: 'Signature', desc: "Today's Briefing, 3D Analog Clock & Today's Tasks with neon glass depth." },
+  'Deep Work': { tag: 'Focus', desc: "Focus Timer & Today's Tasks tuned for distraction-free blocks." },
+  'Creator Workspace': { tag: 'Creator', desc: 'Project Progress, Quick Notes & Agenda for video and project execution.' },
+  'Developer Desk': { tag: 'Engineering', desc: 'System Monitor & Project Progress in HUD/Terminal styling.' },
+  'Minimal Workspace': { tag: 'Clean', desc: 'Digital Clock & Quick Notes with low visual noise.' },
+  'Productivity Center': { tag: 'Planner', desc: "Today's Briefing, Agenda & Today's Tasks for daily execution." },
 };
 
 const STYLE_PRESETS: Record<string, { bg: string; blur: string; border: string; glow: string; text: string; muted: string }> = {
@@ -607,7 +590,6 @@ export function SettingsWidgetsPanel({
                   'Time & Calendar',
                   'Productivity',
                   'Projects & Development',
-                  'Creator Workspace',
                 ].map((cat) => (
                   <button
                     key={cat}
@@ -629,7 +611,7 @@ export function SettingsWidgetsPanel({
                   type="search"
                   value={gallerySearch}
                   onChange={(e) => setGallerySearch(e.target.value)}
-                  placeholder="Filter 26 widgets..."
+                  placeholder="Filter 9 widgets..."
                   className="w-full border-0 bg-transparent p-0 font-body text-body-sm text-on-surface focus:outline-none"
                 />
               </label>
