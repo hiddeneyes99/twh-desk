@@ -132,23 +132,33 @@ export class DesktopWidgetManager {
           nodeIntegration: false,
           webSecurity: true,
           allowRunningInsecureContent: false,
-          backgroundThrottling: true,
           spellcheck: false,
         },
       });
 
+      const revealWidget = () => {
+        if (win.isDestroyed()) return;
+        const keepOnTop = Boolean(inst.onTop || globalAlwaysOnTop);
+        if (!win.isVisible()) {
+          win.showInactive();
+        }
+        // Temporarily raise above the main TWH Desk window on launch so the user
+        // immediately sees the widget, then restore configured alwaysOnTop state.
+        win.setAlwaysOnTop(true);
+        win.moveTop();
+        if (!keepOnTop) {
+          win.setAlwaysOnTop(false);
+        }
+      };
+
       win.webContents.once('did-finish-load', () => {
         if (!win.isDestroyed()) {
           win.webContents.send('widget:updated', inst);
+          revealWidget();
         }
       });
 
-      win.once('ready-to-show', () => {
-        if (!win.isDestroyed()) {
-          win.showInactive();
-          win.moveTop();
-        }
-      });
+      win.once('ready-to-show', revealWidget);
 
       let moveTimer: NodeJS.Timeout | null = null;
       win.on('moved', () => {
