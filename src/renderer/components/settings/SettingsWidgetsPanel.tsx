@@ -367,17 +367,25 @@ export function SettingsWidgetsPanel({
       extra: customOverride?.extra ?? false,
       pinnedToDesktop: true,
     };
+    const currentList = w.savedLayouts[w.activeLayoutName] ?? [];
+    const wasDisabled = !wg.widgetsEnabled;
+    const cleanedList = currentList
+      .filter((item) => !(item.type === type && item.pinnedToDesktop))
+      .map((item) =>
+        wasDisabled ? { ...item, pinnedToDesktop: false } : item
+      );
+    const nextPinned = [...cleanedList, newInst].filter(
+      (item) => item.pinnedToDesktop === true
+    );
+
     updateSettings((prev) => {
-      const currentList =
+      const prevList =
         prev.widgets.savedLayouts[prev.widgets.activeLayoutName] ?? [];
-      const wasDisabled = !prev.widgets.global.widgetsEnabled;
-      // Remove duplicate pinned instances of the same widget type so only the
-      // newly selected style & size appears on desktop; if widgets were disabled,
-      // also unpin stale widgets from earlier sessions.
-      const cleanedList = currentList
+      const prevDisabled = !prev.widgets.global.widgetsEnabled;
+      const prevCleaned = prevList
         .filter((item) => !(item.type === type && item.pinnedToDesktop))
         .map((item) =>
-          wasDisabled ? { ...item, pinnedToDesktop: false } : item
+          prevDisabled ? { ...item, pinnedToDesktop: false } : item
         );
 
       return {
@@ -393,7 +401,7 @@ export function SettingsWidgetsPanel({
             : [type, ...prev.widgets.recentlyUsed].slice(0, 8),
           savedLayouts: {
             ...prev.widgets.savedLayouts,
-            [prev.widgets.activeLayoutName]: [...cleanedList, newInst],
+            [prev.widgets.activeLayoutName]: [...prevCleaned, newInst],
           },
         },
       };
@@ -405,6 +413,7 @@ export function SettingsWidgetsPanel({
       );
       return;
     }
+    void window.twhDesk.syncDesktopWidgets(nextPinned, true, wg.alwaysOnTop);
     onPushToast(`Launched ${cat?.name ?? type} on Windows Desktop`);
   };
 

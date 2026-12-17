@@ -137,6 +137,12 @@ export class DesktopWidgetManager {
         },
       });
 
+      win.webContents.once('did-finish-load', () => {
+        if (!win.isDestroyed()) {
+          win.webContents.send('widget:updated', inst);
+        }
+      });
+
       win.once('ready-to-show', () => {
         if (!win.isDestroyed()) {
           win.showInactive();
