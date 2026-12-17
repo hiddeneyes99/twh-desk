@@ -1412,6 +1412,44 @@ function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle(
+    IPC_CHANNELS.WIDGETS_RESIZE_ONE,
+    (_e, id: string, width: number, height: number, dx = 0, dy = 0) => {
+      const result = widgetManager?.resizeOne(id, width, height, dx, dy) ?? null;
+      if (!result) return null;
+
+      const activeName = cachedSettings.widgets.activeLayoutName;
+      const list = cachedSettings.widgets.savedLayouts[activeName] ?? [];
+      if (list.some((w) => w.id === id)) {
+        cachedSettings = {
+          ...cachedSettings,
+          widgets: {
+            ...cachedSettings.widgets,
+            savedLayouts: {
+              ...cachedSettings.widgets.savedLayouts,
+              [activeName]: list.map((w) =>
+                w.id === id
+                  ? {
+                      ...w,
+                      width: result.width,
+                      height: result.height,
+                      x: result.x,
+                      y: result.y,
+                    }
+                  : w
+              ),
+            },
+          },
+        };
+        if (dbAdapter) {
+          const meta = new MetadataRepository(dbAdapter);
+          void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
+        }
+      }
+      return result;
+    }
+  );
+
   ipcMain.handle(IPC_CHANNELS.WIDGETS_GET_TELEMETRY, () => {
     return (
       widgetManager?.getTelemetry() ?? {

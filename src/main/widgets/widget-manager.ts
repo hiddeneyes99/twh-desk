@@ -21,6 +21,17 @@ function getWidgetDimensions(inst: DesktopWidgetInstance): {
   width: number;
   height: number;
 } {
+  if (
+    typeof inst.width === 'number' &&
+    typeof inst.height === 'number' &&
+    inst.width >= 160 &&
+    inst.height >= 110
+  ) {
+    return {
+      width: Math.min(900, Math.round(inst.width)),
+      height: Math.min(750, Math.round(inst.height)),
+    };
+  }
   if (inst.type === 'clock3d') {
     return CLOCK3D_SIZE_MAP[inst.size] ?? CLOCK3D_SIZE_MAP.M;
   }
@@ -171,6 +182,38 @@ export class DesktopWidgetManager {
       win.close();
     }
     this.windows.delete(id);
+  }
+
+  public resizeOne(
+    id: string,
+    width: number,
+    height: number,
+    dx = 0,
+    dy = 0
+  ): { width: number; height: number; x: number; y: number } | null {
+    const win = this.windows.get(id);
+    if (!win || win.isDestroyed()) return null;
+
+    const workArea = screen.getPrimaryDisplay().workArea;
+    const bounds = win.getBounds();
+    const nextW = Math.max(160, Math.min(900, Math.round(width)));
+    const nextH = Math.max(110, Math.min(750, Math.round(height)));
+    const nextX = Math.max(
+      workArea.x,
+      Math.min(workArea.x + workArea.width - nextW, Math.round(bounds.x + dx))
+    );
+    const nextY = Math.max(
+      workArea.y,
+      Math.min(workArea.y + workArea.height - nextH, Math.round(bounds.y + dy))
+    );
+
+    win.setBounds({ x: nextX, y: nextY, width: nextW, height: nextH });
+    return {
+      width: nextW,
+      height: nextH,
+      x: Math.max(0, nextX - workArea.x),
+      y: Math.max(0, nextY - workArea.y),
+    };
   }
 
   public closeAll(): void {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CalendarEventRecord } from '../../../shared/calendar';
 import type { ProjectRecord } from '../../../shared/projects';
 import type { DesktopWidgetInstance } from '../../../shared/settings';
@@ -39,6 +39,99 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const [focusRunning, setFocusRunning] = useState(false);
   const [quickNote, setQuickNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [resizeMode, setResizeMode] = useState(false);
+  const resizeTimerRef = useRef<number | null>(null);
+
+  const activateResizeBorder = useCallback(() => {
+    setResizeMode(true);
+    if (resizeTimerRef.current !== null) {
+      window.clearTimeout(resizeTimerRef.current);
+    }
+    resizeTimerRef.current = window.setTimeout(() => {
+      setResizeMode(false);
+      resizeTimerRef.current = null;
+    }, 10000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (resizeTimerRef.current !== null) {
+        window.clearTimeout(resizeTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Ctrl + Mouse Wheel smooth resize when hovering over any widget
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey || !inst || inst.lock || e.deltaY === 0) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.06 : 0.94;
+      const nextW = Math.round(
+        Math.max(160, Math.min(900, window.innerWidth * factor))
+      );
+      const nextH = Math.round(
+        Math.max(110, Math.min(750, window.innerHeight * factor))
+      );
+      void window.twhDesk?.resizeDesktopWidget(inst.id, nextW, nextH, 0, 0);
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => window.removeEventListener('wheel', onWheel);
+  }, [inst]);
+
+  const startResizeDrag = (
+    edge: 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se',
+    e: React.MouseEvent
+  ) => {
+    if (!inst || inst.lock) return;
+    e.preventDefault();
+    e.stopPropagation();
+    activateResizeBorder();
+
+    let lastX = e.screenX;
+    let lastY = e.screenY;
+    let curW = window.innerWidth;
+    let curH = window.innerHeight;
+
+    const onMove = (ev: MouseEvent) => {
+      const moveDx = ev.screenX - lastX;
+      const moveDy = ev.screenY - lastY;
+      lastX = ev.screenX;
+      lastY = ev.screenY;
+      if (moveDx === 0 && moveDy === 0) return;
+
+      let winDx = 0;
+      let winDy = 0;
+
+      if (edge.includes('e')) {
+        curW = Math.max(160, Math.min(900, curW + moveDx));
+      }
+      if (edge.includes('w')) {
+        const nextW = Math.max(160, Math.min(900, curW - moveDx));
+        winDx = curW - nextW;
+        curW = nextW;
+      }
+      if (edge.includes('s')) {
+        curH = Math.max(110, Math.min(750, curH + moveDy));
+      }
+      if (edge.includes('n')) {
+        const nextH = Math.max(110, Math.min(750, curH - moveDy));
+        winDy = curH - nextH;
+        curH = nextH;
+      }
+
+      void window.twhDesk?.resizeDesktopWidget(inst.id, curW, curH, winDx, winDy);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      activateResizeBorder();
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
 
   // Make window transparent for true floating Windows desktop overlay
   useEffect(() => {
@@ -200,13 +293,68 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
 
   return (
     <div
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (!inst.lock) {
+          activateResizeBorder();
+        }
+      }}
       style={{
         ...dragStyle,
         background: 'transparent',
+        borderRadius: `${inst.radius}px`,
+        borderColor: resizeMode ? accent : 'transparent',
         textShadow: '0 2px 8px rgba(0,0,0,0.85), 0 1px 2px rgba(0,0,0,0.95)',
       }}
-      className="group relative h-screen w-screen overflow-hidden bg-transparent p-2.5 text-slate-100 flex flex-col justify-between select-none"
+      className={`group relative h-screen w-screen overflow-hidden bg-transparent p-2.5 text-slate-100 flex flex-col justify-between select-none ${
+        resizeMode ? 'border-2 border-dashed' : ''
+      }`}
     >
+      {/* 10s Auto-Hiding Free-Resize Handles (Right-click to activate) */}
+      {resizeMode && (
+        <>
+          <div
+            onMouseDown={(e) => startResizeDrag('n', e)}
+            style={noDragStyle}
+            className="absolute top-0 left-3 right-3 h-2 cursor-ns-resize z-30"
+          />
+          <div
+            onMouseDown={(e) => startResizeDrag('s', e)}
+            style={noDragStyle}
+            className="absolute bottom-0 left-3 right-3 h-2 cursor-ns-resize z-30"
+          />
+          <div
+            onMouseDown={(e) => startResizeDrag('w', e)}
+            style={noDragStyle}
+            className="absolute left-0 top-3 bottom-3 w-2 cursor-ew-resize z-30"
+          />
+          <div
+            onMouseDown={(e) => startResizeDrag('e', e)}
+            style={noDragStyle}
+            className="absolute right-0 top-3 bottom-3 w-2 cursor-ew-resize z-30"
+          />
+          <div
+            onMouseDown={(e) => startResizeDrag('nw', e)}
+            style={noDragStyle}
+            className="absolute top-0 left-0 h-3 w-3 cursor-nwse-resize z-30"
+          />
+          <div
+            onMouseDown={(e) => startResizeDrag('ne', e)}
+            style={noDragStyle}
+            className="absolute top-0 right-0 h-3 w-3 cursor-nesw-resize z-30"
+          />
+          <div
+            onMouseDown={(e) => startResizeDrag('sw', e)}
+            style={noDragStyle}
+            className="absolute bottom-0 left-0 h-3 w-3 cursor-nesw-resize z-30"
+          />
+          <div
+            onMouseDown={(e) => startResizeDrag('se', e)}
+            style={noDragStyle}
+            className="absolute bottom-0 right-0 h-3 w-3 cursor-nwse-resize z-30"
+          />
+        </>
+      )}
       {/* Top Bar (Clean overlay close button for 3D Clock; full header for other widgets) */}
       {isCleanClock ? (
         <button

@@ -285,6 +285,14 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('widgets:sync', widgets, enabled, globalAlwaysOnTop),
   closeDesktopWidget: (id: string): Promise<void> =>
     ipcRenderer.invoke('widgets:close-one', id),
+  resizeDesktopWidget: (
+    id: string,
+    width: number,
+    height: number,
+    dx = 0,
+    dy = 0
+  ): Promise<{ width: number; height: number; x: number; y: number } | null> =>
+    ipcRenderer.invoke('widgets:resize-one', id, width, height, dx, dy),
   getSystemTelemetry: () => ipcRenderer.invoke('widgets:get-telemetry'),
   onWidgetUpdated: (
     callback: (inst: DesktopWidgetInstance) => void

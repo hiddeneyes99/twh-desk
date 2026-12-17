@@ -20,6 +20,8 @@ export interface DesktopWidgetInstance {
   type: string;
   x: number;
   y: number;
+  width?: number;
+  height?: number;
   size: WidgetSize;
   style: string;
   opacity: number;
