@@ -33,6 +33,7 @@ export interface DesktopWidgetInstance {
   onTop: boolean;
   lock: boolean;
   extra: boolean;
+  pinnedToDesktop?: boolean;
 }
 
 export interface DashboardImagePreset {

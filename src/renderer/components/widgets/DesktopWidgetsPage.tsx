@@ -36,9 +36,9 @@ export function DesktopWidgetsPage({
     []
   );
 
-  const activeCount = (
-    settings.widgets.savedLayouts[settings.widgets.activeLayoutName] ?? []
-  ).length;
+  const activeList =
+    settings.widgets.savedLayouts[settings.widgets.activeLayoutName] ?? [];
+  const pinnedCount = activeList.filter((w) => w.pinnedToDesktop === true).length;
 
   return (
     <div
@@ -62,13 +62,39 @@ export function DesktopWidgetsPage({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {pinnedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                updateSettings((prev) => ({
+                  ...prev,
+                  widgets: {
+                    ...prev.widgets,
+                    global: { ...prev.widgets.global, widgetsEnabled: false },
+                    savedLayouts: {
+                      ...prev.widgets.savedLayouts,
+                      [prev.widgets.activeLayoutName]: activeList.map((w) => ({
+                        ...w,
+                        pinnedToDesktop: false,
+                      })),
+                    },
+                  },
+                }));
+                void window.twhDesk?.syncDesktopWidgets?.([], false, false);
+                pushToast('Closed all Windows Desktop widgets', 'info');
+              }}
+              className="twh-btn twh-btn-secondary h-8 px-3"
+            >
+              Hide All from Desktop ({pinnedCount})
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 font-mono text-[11px] text-secondary">
             <span
               className={`h-2 w-2 rounded-full ${
                 saving ? 'bg-warning animate-pulse' : 'bg-success'
               }`}
             />
-            {activeCount} active · {settings.widgets.activeLayoutName}
+            {pinnedCount} on desktop · {settings.widgets.activeLayoutName}
           </span>
         </div>
       </section>

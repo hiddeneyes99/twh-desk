@@ -406,6 +406,7 @@ export function SettingsWidgetsPanel({
       onTop: customOverride?.onTop ?? wg.alwaysOnTop,
       lock: customOverride?.lock ?? false,
       extra: customOverride?.extra ?? false,
+      pinnedToDesktop: true,
     };
     updateSettings((prev) => ({
       ...prev,
@@ -437,10 +438,11 @@ export function SettingsWidgetsPanel({
     onPushToast(`Launched ${cat?.name ?? type} on Windows Desktop`);
   };
 
-  // Sync live Windows Desktop Overlay windows whenever layout/enabled/onTop changes
+  // Sync ONLY explicitly pinned Windows Desktop Overlay widgets
   useEffect(() => {
+    const pinned = activeItems.filter((item) => item.pinnedToDesktop === true);
     void window.twhDesk?.syncDesktopWidgets?.(
-      activeItems,
+      pinned,
       Boolean(wg.widgetsEnabled),
       wg.alwaysOnTop
     );

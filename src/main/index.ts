@@ -1390,6 +1390,26 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.WIDGETS_CLOSE_ONE, (_e, id: string) => {
     widgetManager?.closeOne(id);
+    const activeName = cachedSettings.widgets.activeLayoutName;
+    const list = cachedSettings.widgets.savedLayouts[activeName] ?? [];
+    if (list.some((w) => w.id === id && w.pinnedToDesktop)) {
+      cachedSettings = {
+        ...cachedSettings,
+        widgets: {
+          ...cachedSettings.widgets,
+          savedLayouts: {
+            ...cachedSettings.widgets.savedLayouts,
+            [activeName]: list.map((w) =>
+              w.id === id ? { ...w, pinnedToDesktop: false } : w
+            ),
+          },
+        },
+      };
+      if (dbAdapter) {
+        const meta = new MetadataRepository(dbAdapter);
+        void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
+      }
+    }
   });
 
   ipcMain.handle(IPC_CHANNELS.WIDGETS_GET_TELEMETRY, () => {
@@ -1562,13 +1582,14 @@ if (!gotSingleInstanceLock) {
     });
 
     if (cachedSettings.widgets.global.widgetsEnabled) {
-      const activeList =
+      const pinnedList = (
         cachedSettings.widgets.savedLayouts[
           cachedSettings.widgets.activeLayoutName
-        ] ?? [];
-      if (activeList.length > 0) {
+        ] ?? []
+      ).filter((w) => w.pinnedToDesktop === true);
+      if (pinnedList.length > 0) {
         widgetManager.syncWidgets(
-          activeList,
+          pinnedList,
           true,
           cachedSettings.widgets.global.alwaysOnTop
         );
