@@ -216,6 +216,33 @@ export class DesktopWidgetManager {
     };
   }
 
+  public moveOne(
+    id: string,
+    dx: number,
+    dy: number
+  ): { x: number; y: number } | null {
+    const win = this.windows.get(id);
+    if (!win || win.isDestroyed()) return null;
+
+    const workArea = screen.getPrimaryDisplay().workArea;
+    const bounds = win.getBounds();
+    const nextX = Math.max(
+      workArea.x,
+      Math.min(workArea.x + workArea.width - bounds.width, Math.round(bounds.x + dx))
+    );
+    const nextY = Math.max(
+      workArea.y,
+      Math.min(workArea.y + workArea.height - bounds.height, Math.round(bounds.y + dy))
+    );
+    if (dx !== 0 || dy !== 0) {
+      win.setPosition(nextX, nextY);
+    }
+    return {
+      x: Math.max(0, nextX - workArea.x),
+      y: Math.max(0, nextY - workArea.y),
+    };
+  }
+
   public closeAll(): void {
     for (const win of this.windows.values()) {
       if (!win.isDestroyed()) {

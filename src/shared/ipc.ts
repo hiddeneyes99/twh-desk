@@ -139,6 +139,7 @@ export const IPC_CHANNELS = {
   WIDGETS_SYNC: 'widgets:sync',
   WIDGETS_CLOSE_ONE: 'widgets:close-one',
   WIDGETS_RESIZE_ONE: 'widgets:resize-one',
+  WIDGETS_MOVE_ONE: 'widgets:move-one',
   WIDGETS_GET_TELEMETRY: 'widgets:get-telemetry',
   WIDGET_UPDATED: 'widget:updated',
 } as const;
@@ -298,6 +299,12 @@ export interface TwhDeskApi {
     dx?: number,
     dy?: number
   ) => Promise<{ width: number; height: number; x: number; y: number } | null>;
+  moveDesktopWidget: (
+    id: string,
+    dx: number,
+    dy: number,
+    commit?: boolean
+  ) => void;
   getSystemTelemetry: () => Promise<{
     cpuPercent: number;
     ramUsedGb: number;

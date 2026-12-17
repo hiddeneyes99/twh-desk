@@ -1450,6 +1450,35 @@ function registerIpcHandlers(): void {
     }
   );
 
+  ipcMain.on(
+    IPC_CHANNELS.WIDGETS_MOVE_ONE,
+    (_e, id: string, dx = 0, dy = 0, commit = false) => {
+      const pos = widgetManager?.moveOne(id, dx, dy);
+      if (!pos || !commit) return;
+
+      const activeName = cachedSettings.widgets.activeLayoutName;
+      const list = cachedSettings.widgets.savedLayouts[activeName] ?? [];
+      if (list.some((w) => w.id === id)) {
+        cachedSettings = {
+          ...cachedSettings,
+          widgets: {
+            ...cachedSettings.widgets,
+            savedLayouts: {
+              ...cachedSettings.widgets.savedLayouts,
+              [activeName]: list.map((w) =>
+                w.id === id ? { ...w, x: pos.x, y: pos.y } : w
+              ),
+            },
+          },
+        };
+        if (dbAdapter) {
+          const meta = new MetadataRepository(dbAdapter);
+          void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
+        }
+      }
+    }
+  );
+
   ipcMain.handle(IPC_CHANNELS.WIDGETS_GET_TELEMETRY, () => {
     return (
       widgetManager?.getTelemetry() ?? {

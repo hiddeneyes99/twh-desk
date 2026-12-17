@@ -293,6 +293,14 @@ const api: TwhDeskApi = {
     dy = 0
   ): Promise<{ width: number; height: number; x: number; y: number } | null> =>
     ipcRenderer.invoke('widgets:resize-one', id, width, height, dx, dy),
+  moveDesktopWidget: (
+    id: string,
+    dx: number,
+    dy: number,
+    commit = false
+  ): void => {
+    ipcRenderer.send('widgets:move-one', id, dx, dy, commit);
+  },
   getSystemTelemetry: () => ipcRenderer.invoke('widgets:get-telemetry'),
   onWidgetUpdated: (
     callback: (inst: DesktopWidgetInstance) => void

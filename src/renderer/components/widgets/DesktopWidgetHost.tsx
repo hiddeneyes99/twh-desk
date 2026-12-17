@@ -266,8 +266,41 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   }
 
   const accent = inst.accent || '#7545F5';
-  const dragStyle = { WebkitAppRegion: 'drag' } as CSSProperties;
-  const noDragStyle = { WebkitAppRegion: 'no-drag' } as CSSProperties;
+  const startWidgetDrag = (e: React.MouseEvent) => {
+    if (e.button !== 0 || !inst || inst.lock) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest(
+        'button, input, textarea, select, a, [data-resize-handle="true"]'
+      )
+    ) {
+      return;
+    }
+    e.preventDefault();
+    let lastX = e.screenX;
+    let lastY = e.screenY;
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.screenX - lastX;
+      const dy = ev.screenY - lastY;
+      lastX = ev.screenX;
+      lastY = ev.screenY;
+      if (dx !== 0 || dy !== 0) {
+        window.twhDesk?.moveDesktopWidget(inst.id, dx, dy, false);
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.twhDesk?.moveDesktopWidget(inst.id, 0, 0, true);
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const noDragStyle = {} as CSSProperties;
 
   const h12 = now.getHours() % 12 || 12;
   const timeStr = `${String(h12).padStart(2, '0')}:${String(
@@ -293,6 +326,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
 
   return (
     <div
+      onMouseDown={startWidgetDrag}
       onContextMenu={(e) => {
         e.preventDefault();
         if (!inst.lock) {
@@ -300,10 +334,10 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
         }
       }}
       style={{
-        ...dragStyle,
         background: 'transparent',
         borderRadius: `${inst.radius}px`,
         borderColor: resizeMode ? accent : 'transparent',
+        boxShadow: resizeMode ? `inset 0 0 12px ${accent}55` : undefined,
         textShadow: '0 2px 8px rgba(0,0,0,0.85), 0 1px 2px rgba(0,0,0,0.95)',
       }}
       className={`group relative h-screen w-screen overflow-hidden bg-transparent p-2.5 text-slate-100 flex flex-col justify-between select-none ${
@@ -314,44 +348,48 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
       {resizeMode && (
         <>
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('n', e)}
-            style={noDragStyle}
-            className="absolute top-0 left-3 right-3 h-2 cursor-ns-resize z-30"
+            className="absolute top-0 left-3 right-3 h-2.5 cursor-ns-resize z-30"
           />
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('s', e)}
-            style={noDragStyle}
-            className="absolute bottom-0 left-3 right-3 h-2 cursor-ns-resize z-30"
+            className="absolute bottom-0 left-3 right-3 h-2.5 cursor-ns-resize z-30"
           />
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('w', e)}
-            style={noDragStyle}
-            className="absolute left-0 top-3 bottom-3 w-2 cursor-ew-resize z-30"
+            className="absolute left-0 top-3 bottom-3 w-2.5 cursor-ew-resize z-30"
           />
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('e', e)}
-            style={noDragStyle}
-            className="absolute right-0 top-3 bottom-3 w-2 cursor-ew-resize z-30"
+            className="absolute right-0 top-3 bottom-3 w-2.5 cursor-ew-resize z-30"
           />
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('nw', e)}
-            style={noDragStyle}
-            className="absolute top-0 left-0 h-3 w-3 cursor-nwse-resize z-30"
+            className="absolute top-0 left-0 h-3.5 w-3.5 cursor-nwse-resize z-30 rounded-tl"
+            style={{ backgroundColor: `${accent}88` }}
           />
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('ne', e)}
-            style={noDragStyle}
-            className="absolute top-0 right-0 h-3 w-3 cursor-nesw-resize z-30"
+            className="absolute top-0 right-0 h-3.5 w-3.5 cursor-nesw-resize z-30 rounded-tr"
+            style={{ backgroundColor: `${accent}88` }}
           />
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('sw', e)}
-            style={noDragStyle}
-            className="absolute bottom-0 left-0 h-3 w-3 cursor-nesw-resize z-30"
+            className="absolute bottom-0 left-0 h-3.5 w-3.5 cursor-nesw-resize z-30 rounded-bl"
+            style={{ backgroundColor: `${accent}88` }}
           />
           <div
+            data-resize-handle="true"
             onMouseDown={(e) => startResizeDrag('se', e)}
-            style={noDragStyle}
-            className="absolute bottom-0 right-0 h-3 w-3 cursor-nwse-resize z-30"
+            className="absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize z-30 rounded-br"
+            style={{ backgroundColor: `${accent}88` }}
           />
         </>
       )}
