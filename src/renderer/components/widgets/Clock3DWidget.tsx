@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 
 
 export type WatchfaceId =
   | 'fuji'
+  | 'liquid'
   | 'obsidian'
   | 'tourbillon'
   | 'aurora'
@@ -10,6 +11,7 @@ export type WatchfaceId =
 
 export const WATCHFACES: { id: WatchfaceId; label: string }[] = [
   { id: 'fuji', label: 'Mt. Fuji' },
+  { id: 'liquid', label: 'Liquid Glass' },
   { id: 'obsidian', label: 'Obsidian' },
   { id: 'tourbillon', label: 'Tourbillon' },
   { id: 'aurora', label: 'Aurora' },
@@ -141,6 +143,7 @@ function computeFujiSky(date: Date): FujiSkyTheme {
 
 function mapStyleToWatchface(style?: string): WatchfaceId {
   const s = (style ?? '').toLowerCase();
+  if (s.includes('liquid') || s.includes('glass')) return 'liquid';
   if (s.includes('obsidian')) return 'obsidian';
   if (s.includes('tourbillon') || s.includes('cyber') || s.includes('hud')) {
     return 'tourbillon';
@@ -149,6 +152,85 @@ function mapStyleToWatchface(style?: string): WatchfaceId {
   if (s.includes('ceramic') || s.includes('minimal')) return 'minimal';
   if (s.includes('orbit') || s.includes('midnight')) return 'orbitron';
   return 'fuji';
+}
+
+function renderLiquidDigitShapes(digit: string) {
+  switch (digit) {
+    case '0':
+      return (
+        <>
+          <rect x="4" y="3" width="36" height="44" rx="18" />
+        </>
+      );
+    case '1':
+      return (
+        <>
+          <circle cx="11" cy="14" r="7.5" />
+          <rect x="22" y="3" width="16" height="44" rx="8" />
+        </>
+      );
+    case '2':
+      return (
+        <>
+          <path d="M8,17 C8,7 16,3 24,3 C33,3 39,9 39,17 C39,25 32,29 22,34 L39,34 C41,34 41,47 39,47 L8,47 C5,47 5,36 12,31 C20,25 25,22 25,17 C25,14 22,13 19,13 C16,13 13,15 12,18 Z" />
+        </>
+      );
+    case '3':
+      return (
+        <>
+          <rect x="8" y="3" width="31" height="20" rx="10" />
+          <rect x="8" y="27" width="31" height="20" rx="10" />
+          <circle cx="33" cy="25" r="7" />
+        </>
+      );
+    case '4':
+      return (
+        <>
+          <rect x="5" y="4" width="14" height="28" rx="7" />
+          <rect x="25" y="3" width="14" height="44" rx="7" />
+          <rect x="5" y="24" width="34" height="11" rx="5.5" />
+        </>
+      );
+    case '5':
+      return (
+        <>
+          <rect x="7" y="3" width="31" height="12" rx="6" />
+          <rect x="7" y="3" width="13" height="24" rx="6.5" />
+          <rect x="7" y="22" width="32" height="25" rx="12.5" />
+        </>
+      );
+    case '6':
+      return (
+        <>
+          <circle cx="28" cy="10" r="7" />
+          <rect x="6" y="4" width="14" height="39" rx="7" />
+          <rect x="6" y="21" width="33" height="26" rx="13" />
+        </>
+      );
+    case '7':
+      return (
+        <>
+          <rect x="5" y="3" width="34" height="13" rx="6.5" />
+          <path d="M26,12 L39,12 L25,47 L11,47 Z" />
+        </>
+      );
+    case '8':
+      return (
+        <>
+          <rect x="7" y="3" width="30" height="21" rx="10.5" />
+          <rect x="5" y="24" width="34" height="23" rx="11.5" />
+        </>
+      );
+    case '9':
+    default:
+      return (
+        <>
+          <path d="M5,16 C5,7 11,3 18,3 C22,3 24,5 24,10 L24,25 C24,29 21,31 16,31 C9,31 5,25 5,16 Z" />
+          <rect x="27" y="3" width="13" height="44" rx="6.5" />
+          <circle cx="14" cy="40" r="7" />
+        </>
+      );
+  }
 }
 
 const NUMERALS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -454,7 +536,72 @@ export function Clock3DWidget({
           </div>
         )}
 
-        {/* WATCHFACE 2: CHRONO OBSIDIAN */}
+        {/* WATCHFACE 2: TRANSPARENT LIQUID GLASS 2x2 */}
+        {watchface === 'liquid' && (
+          <div
+            className="relative shrink-0 p-2"
+            style={{
+              ...dialStyle,
+              borderRadius: '28%',
+              background:
+                'linear-gradient(145deg, rgba(255,255,255,0.11) 0%, rgba(167,139,250,0.06) 50%, rgba(56,189,248,0.08) 100%)',
+              border: '1.5px solid rgba(255,255,255,0.34)',
+              boxShadow:
+                'inset 0 1.5px 3px rgba(255,255,255,0.5), inset 0 -4px 10px rgba(139,92,246,0.18), 0 6px 14px rgba(0,0,0,0.28)',
+              backdropFilter: 'blur(6px)',
+            }}
+          >
+            <svg viewBox="0 0 100 108" className="w-full h-full overflow-visible">
+              <defs>
+                <linearGradient id={`${uid}-liq-fill`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.42)" />
+                  <stop offset="45%" stopColor="rgba(244,114,182,0.26)" />
+                  <stop offset="80%" stopColor="rgba(129,140,248,0.24)" />
+                  <stop offset="100%" stopColor="rgba(56,189,248,0.32)" />
+                </linearGradient>
+                <linearGradient id={`${uid}-liq-rim`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.92)" />
+                  <stop offset="50%" stopColor="rgba(244,114,182,0.55)" />
+                  <stop offset="100%" stopColor="rgba(96,165,250,0.85)" />
+                </linearGradient>
+                <filter id={`${uid}-liq-shadow`} x="-15%" y="-15%" width="130%" height="130%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="1.8" floodColor="#090d1a" floodOpacity="0.45" />
+                </filter>
+              </defs>
+
+              {/* Top-left subtle glass sheen */}
+              <ellipse
+                cx="30"
+                cy="14"
+                rx="22"
+                ry="6"
+                fill="rgba(255,255,255,0.16)"
+              />
+
+              {/* 2x2 Sculptural Liquid-Glass Digits (HH over MM) */}
+              {[
+                { ch: timeStr[0] ?? '1', x: 4, y: 3 },
+                { ch: timeStr[1] ?? '2', x: 52, y: 3 },
+                { ch: timeStr[3] ?? '0', x: 4, y: 55 },
+                { ch: timeStr[4] ?? '0', x: 52, y: 55 },
+              ].map((cell, idx) => (
+                <g
+                  key={idx}
+                  transform={`translate(${cell.x}, ${cell.y})`}
+                  fill={`url(#${uid}-liq-fill)`}
+                  stroke={`url(#${uid}-liq-rim)`}
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  filter={`url(#${uid}-liq-shadow)`}
+                >
+                  {renderLiquidDigitShapes(cell.ch)}
+                </g>
+              ))}
+            </svg>
+          </div>
+        )}
+
+        {/* WATCHFACE 3: CHRONO OBSIDIAN */}
         {watchface === 'obsidian' && (
           <div
             className="relative rounded-full shrink-0 p-[5px]"
