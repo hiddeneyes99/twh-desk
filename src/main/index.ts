@@ -20,6 +20,7 @@ import {
   IPC_CHANNELS,
   type AppInfo,
   type DatabaseHealthSummary,
+  type SystemTelemetrySnapshot,
 } from '../shared/ipc';
 import {
   CalendarRepository,
@@ -1479,18 +1480,22 @@ function registerIpcHandlers(): void {
     }
   );
 
-  ipcMain.handle(IPC_CHANNELS.WIDGETS_GET_TELEMETRY, () => {
-    return (
-      widgetManager?.getTelemetry() ?? {
-        cpuPercent: 0,
-        ramUsedGb: 0,
-        ramTotalGb: 0,
-        ramPercent: 0,
-        uptimeSeconds: 0,
-        hostname: 'localhost',
-      }
-    );
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.WIDGETS_GET_TELEMETRY,
+    (): SystemTelemetrySnapshot => {
+      return (
+        widgetManager?.getTelemetry() ?? {
+          cpuPercent: 0,
+          cpuCores: 1,
+          ramUsedGb: 0,
+          ramTotalGb: 0,
+          ramPercent: 0,
+          uptimeSeconds: 0,
+          hostname: 'localhost',
+        }
+      );
+    }
+  );
 }
 
 async function initializeDatabaseFoundation(): Promise<void> {

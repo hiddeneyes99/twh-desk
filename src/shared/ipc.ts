@@ -164,6 +164,20 @@ export interface DatabaseHealthSummary {
   dataRoot: string;
 }
 
+export interface SystemTelemetrySnapshot {
+  cpuPercent: number;
+  cpuCores: number;
+  ramUsedGb: number;
+  ramTotalGb: number;
+  ramPercent: number;
+  uptimeSeconds: number;
+  hostname: string;
+  diskUsedGb?: number;
+  diskTotalGb?: number;
+  diskPercent?: number;
+  diskMount?: string;
+}
+
 export interface TwhDeskApi {
   getAppInfo: () => Promise<AppInfo>;
   onNavCommand: (callback: (direction: 'back' | 'forward') => void) => () => void;
@@ -305,14 +319,7 @@ export interface TwhDeskApi {
     dy: number,
     commit?: boolean
   ) => void;
-  getSystemTelemetry: () => Promise<{
-    cpuPercent: number;
-    ramUsedGb: number;
-    ramTotalGb: number;
-    ramPercent: number;
-    uptimeSeconds: number;
-    hostname: string;
-  }>;
+  getSystemTelemetry: () => Promise<SystemTelemetrySnapshot>;
   onWidgetUpdated: (
     callback: (inst: DesktopWidgetInstance) => void
   ) => () => void;

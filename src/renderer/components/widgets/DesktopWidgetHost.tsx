@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CalendarEventRecord } from '../../../shared/calendar';
+import type { SystemTelemetrySnapshot } from '../../../shared/ipc';
 import type { ProjectRecord } from '../../../shared/projects';
 import type { DesktopWidgetInstance } from '../../../shared/settings';
 import type { TaskRecord } from '../../../shared/tasks';
 import { computeProjectProgress } from '../projects/project-utils';
 import { Clock3DWidget } from './Clock3DWidget';
 import { DigitalClockWidget } from './DigitalClockWidget';
+import { SysmonWidget } from './SysmonWidget';
+import { startTelemetryPoller } from './telemetry-poller';
 
 interface DesktopWidgetHostProps {
   widgetId: string;
@@ -29,11 +32,14 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [events, setEvents] = useState<CalendarEventRecord[]>([]);
-  const [telemetry, setTelemetry] = useState({
-    cpuPercent: 14,
-    ramUsedGb: 6.2,
+  const [telemetry, setTelemetry] = useState<SystemTelemetrySnapshot>({
+    cpuPercent: 0,
+    cpuCores: 4,
+    ramUsedGb: 0,
     ramTotalGb: 16,
-    ramPercent: 39,
+    ramPercent: 0,
+    uptimeSeconds: 0,
+    hostname: '',
   });
   const [focusMinutes, setFocusMinutes] = useState<25 | 45>(25);
   const [focusSec, setFocusSec] = useState(25 * 60);
@@ -198,6 +204,31 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     const api = window.twhDesk;
     if (!api || !inst) return;
 
+    let active = true;
+
+    if (['sysmon', 'netmon'].includes(inst.type)) {
+      const stopPoller = startTelemetryPoller({
+        intervalMs: 5000,
+        isHidden: () => document.hidden,
+        subscribeVisibility: (cb) => {
+          document.addEventListener('visibilitychange', cb);
+          return () => document.removeEventListener('visibilitychange', cb);
+        },
+        onTick: () => {
+          void api
+            .getSystemTelemetry()
+            .then((snapshot) => {
+              if (active) setTelemetry(snapshot);
+            })
+            .catch(() => undefined);
+        },
+      });
+      return () => {
+        active = false;
+        stopPoller();
+      };
+    }
+
     const load = () => {
       if (document.hidden) return;
       if (
@@ -205,24 +236,36 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
           inst.type
         )
       ) {
-        void api.listTasks().then(setTasks).catch(() => undefined);
+        void api
+          .listTasks()
+          .then((list) => {
+            if (active) setTasks(list);
+          })
+          .catch(() => undefined);
       }
       if (['briefing', 'agenda'].includes(inst.type)) {
-        void api.listCalendarEvents().then(setEvents).catch(() => undefined);
+        void api
+          .listCalendarEvents()
+          .then((list) => {
+            if (active) setEvents(list);
+          })
+          .catch(() => undefined);
       }
       if (['project', 'projstack', 'milestone'].includes(inst.type)) {
-        void api.listProjects().then(setProjects).catch(() => undefined);
-      }
-      if (['sysmon', 'netmon'].includes(inst.type)) {
-        void api.getSystemTelemetry().then(setTelemetry).catch(() => undefined);
+        void api
+          .listProjects()
+          .then((list) => {
+            if (active) setProjects(list);
+          })
+          .catch(() => undefined);
       }
     };
     load();
-    const interval = window.setInterval(
-      load,
-      ['sysmon', 'netmon'].includes(inst.type) ? 5000 : 30000
-    );
-    return () => window.clearInterval(interval);
+    const interval = window.setInterval(load, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
   }, [inst?.type]);
 
   const todayKey = useMemo(() => getTodayKey(now), [now]);
@@ -344,7 +387,10 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     sysmon: 'System Monitor',
   };
 
-  const isCleanClock = inst.type === 'clock3d' || inst.type === 'neonclock';
+  const isCleanWidget =
+    inst.type === 'clock3d' ||
+    inst.type === 'neonclock' ||
+    inst.type === 'sysmon';
 
   return (
     <div
@@ -418,8 +464,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
           />
         </>
       )}
-      {/* Top Bar (Clean overlay close button for 3D Clock; full header for other widgets) */}
-      {isCleanClock ? (
+      {/* Top Bar (Clean overlay close button for frameless widgets; full header for other widgets) */}
+      {isCleanWidget ? (
         <button
           type="button"
           style={noDragStyle}
@@ -450,7 +496,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
       )}
 
       {/* Widget Body */}
-      <div className={`flex-1 flex flex-col justify-center min-h-0 ${isCleanClock ? 'py-0' : 'py-1.5'}`}>
+      <div className={`flex-1 flex flex-col justify-center min-h-0 ${isCleanWidget ? 'py-0' : 'py-1.5'}`}>
         {inst.type === 'briefing' ? (
           <div className="flex flex-col gap-2 min-h-0">
             <div className="flex items-center justify-between">
@@ -609,33 +655,21 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             </button>
           </div>
         ) : inst.type === 'sysmon' ? (
-          <div className="flex flex-col gap-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-300">CPU Load</span>
-              <span className="font-mono text-cyan-300">
-                {telemetry.cpuPercent}%
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full bg-cyan-400 transition-all"
-                style={{ width: `${telemetry.cpuPercent}%` }}
-              />
-            </div>
-            <div className="flex justify-between mt-1">
-              <span className="text-slate-300">RAM Usage</span>
-              <span className="font-mono text-violet-300">
-                {telemetry.ramUsedGb} / {telemetry.ramTotalGb} GB (
-                {telemetry.ramPercent}%)
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full bg-violet-400 transition-all"
-                style={{ width: `${telemetry.ramPercent}%` }}
-              />
-            </div>
-          </div>
+          <SysmonWidget
+            telemetry={telemetry}
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            font={inst.font}
+            showDetails={inst.extra}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
+            opacity={inst.opacity}
+            radius={inst.radius}
+            anim={inst.anim}
+          />
         ) : inst.type === 'project' ? (
           <div className="flex flex-col gap-2 overflow-y-auto">
             {projects.slice(0, 3).map((p) => {
@@ -689,8 +723,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
         )}
       </div>
 
-      {/* Footer (hidden on clean 3D Clock) */}
-      {!isCleanClock && (
+      {/* Footer (hidden on clean frameless widgets) */}
+      {!isCleanWidget && (
         <div className="text-[10px] font-mono text-slate-400 flex justify-between">
           <span>TWH Desk</span>
           <span>{inst.lock ? 'Locked' : 'Drag to move'}</span>

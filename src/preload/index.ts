@@ -1,5 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { AppInfo, DatabaseHealthSummary, TwhDeskApi } from '../shared/ipc';
+import type {
+  AppInfo,
+  DatabaseHealthSummary,
+  SystemTelemetrySnapshot,
+  TwhDeskApi,
+} from '../shared/ipc';
 import type {
   CompleteTaskResult,
   CreateSubtaskInput,
@@ -301,7 +306,8 @@ const api: TwhDeskApi = {
   ): void => {
     ipcRenderer.send('widgets:move-one', id, dx, dy, commit);
   },
-  getSystemTelemetry: () => ipcRenderer.invoke('widgets:get-telemetry'),
+  getSystemTelemetry: (): Promise<SystemTelemetrySnapshot> =>
+    ipcRenderer.invoke('widgets:get-telemetry'),
   onWidgetUpdated: (
     callback: (inst: DesktopWidgetInstance) => void
   ): (() => void) => {

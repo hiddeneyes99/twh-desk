@@ -1,7 +1,10 @@
 import { BrowserWindow, screen } from 'electron';
-import os from 'node:os';
 import path from 'node:path';
+import type { SystemTelemetrySnapshot } from '../../shared/ipc';
 import type { DesktopWidgetInstance, WidgetSize } from '../../shared/settings';
+import { SystemTelemetrySampler } from './telemetry';
+
+export type { SystemTelemetrySnapshot } from '../../shared/ipc';
 
 const SIZE_MAP: Record<WidgetSize, { width: number; height: number }> = {
   S: { width: 250, height: 185 },
@@ -38,18 +41,9 @@ function getWidgetDimensions(inst: DesktopWidgetInstance): {
   return SIZE_MAP[inst.size] ?? SIZE_MAP.M;
 }
 
-export interface SystemTelemetrySnapshot {
-  cpuPercent: number;
-  ramUsedGb: number;
-  ramTotalGb: number;
-  ramPercent: number;
-  uptimeSeconds: number;
-  hostname: string;
-}
-
 export class DesktopWidgetManager {
   private readonly windows = new Map<string, BrowserWindow>();
-  private lastCpuTimes = os.cpus().map((c) => c.times);
+  private readonly telemetrySampler = new SystemTelemetrySampler();
 
   constructor(
     private readonly options: {
@@ -280,39 +274,7 @@ export class DesktopWidgetManager {
   }
 
   public getTelemetry(): SystemTelemetrySnapshot {
-    const current = os.cpus().map((c) => c.times);
-    let idleDelta = 0;
-    let totalDelta = 0;
-    for (let i = 0; i < current.length; i++) {
-      const prev = this.lastCpuTimes[i] ?? current[i];
-      const cur = current[i];
-      const prevTotal =
-        prev.user + prev.nice + prev.sys + prev.idle + prev.irq;
-      const curTotal = cur.user + cur.nice + cur.sys + cur.idle + cur.irq;
-      idleDelta += Math.max(0, cur.idle - prev.idle);
-      totalDelta += Math.max(0, curTotal - prevTotal);
-    }
-    this.lastCpuTimes = current;
-    const cpuPercent =
-      totalDelta > 0
-        ? Math.min(100, Math.max(1, Math.round((1 - idleDelta / totalDelta) * 100)))
-        : 12;
-
-    const totalMem = os.totalmem();
-    const freeMem = os.freemem();
-    const usedMem = totalMem - freeMem;
-    const ramTotalGb = Number((totalMem / 1024 ** 3).toFixed(1));
-    const ramUsedGb = Number((usedMem / 1024 ** 3).toFixed(1));
-    const ramPercent = Math.round((usedMem / totalMem) * 100);
-
-    return {
-      cpuPercent,
-      ramUsedGb,
-      ramTotalGb,
-      ramPercent,
-      uptimeSeconds: Math.floor(os.uptime()),
-      hostname: os.hostname(),
-    };
+    return this.telemetrySampler.sample();
   }
 }
 

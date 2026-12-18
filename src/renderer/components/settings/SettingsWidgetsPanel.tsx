@@ -9,6 +9,11 @@ import {
 import { CustomDropdown } from '../common/CustomDropdown';
 import { Clock3DWidget } from '../widgets/Clock3DWidget';
 import { DigitalClockWidget } from '../widgets/DigitalClockWidget';
+import {
+  SYSMON_FACES,
+  SysmonWidget,
+  normalizeSysmonStyle,
+} from '../widgets/SysmonWidget';
 import { SettingGroup, SettingRow, SliderControl, ToggleSwitch } from './SettingsPrimitives';
 
 interface WidgetCatalogItem {
@@ -34,7 +39,7 @@ export const WIDGET_CATALOG: WidgetCatalogItem[] = [
   { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
   { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: '7 live 3D watchfaces featuring Anime Mt. Fuji (Sunrise/Day/Sunset/Night), Transparent Liquid Glass, Obsidian, Tourbillon, Aurora, Ceramic & Orbitron.', sizes: ['S', 'M', 'L', 'W'], styles: ['Mt. Fuji', 'Liquid Glass', 'Obsidian', 'Tourbillon', 'Aurora', 'Ceramic', 'Orbitron'] },
   { type: 'neonclock', name: 'Digital Clock', category: 'Time & Calendar', desc: '6 Apple & Samsung-inspired digital clock faces (Hero Hour, Hero Minute, iOS StandBy, One UI Stack, Glass Pill & Editorial).', sizes: ['S', 'M', 'L', 'W'], styles: ['Hero Hour', 'Hero Minute', 'iOS StandBy', 'One UI Stack', 'Glass Pill', 'Editorial'] },
-  { type: 'sysmon', name: 'System Monitor', category: 'Projects & Development', desc: 'Live Windows CPU & RAM usage telemetry.', sizes: ['S', 'M', 'L', 'W'], styles: ['Cyber HUD', 'Terminal', 'Neon Glass', '3D Chrome'] },
+  { type: 'sysmon', name: 'System Monitor', category: 'Projects & Development', desc: 'Live Windows CPU, RAM, Uptime, Hostname & Disk telemetry across 4 customizable faces.', sizes: ['S', 'M', 'L', 'W'], styles: SYSMON_FACES.map((f) => f.label) },
 ];
 
 const DESKTOP_LAYOUT_META: Record<string, { tag: string; desc: string }> = {
@@ -204,15 +209,52 @@ function WidgetVisualPreview({
     );
   }
 
-  if (type === 'sysmon' || type === 'netmon' || type === 'storage') {
+  if (type === 'sysmon') {
+    const previewDimCls =
+      size === 'S'
+        ? 'w-[230px] h-[165px]'
+        : size === 'W'
+        ? 'w-[340px] h-[150px]'
+        : size === 'L'
+        ? 'w-[290px] h-[215px]'
+        : 'w-[260px] h-[190px]';
+
+    return (
+      <div className={`bg-transparent ${previewDimCls} shrink-0`}>
+        <SysmonWidget
+          telemetry={{
+            cpuPercent: 34,
+            cpuCores: 8,
+            ramUsedGb: 9.4,
+            ramTotalGb: 16,
+            ramPercent: 59,
+            uptimeSeconds: 18420,
+            hostname: 'TWH-DESK',
+            diskUsedGb: 248.5,
+            diskTotalGb: 512,
+            diskPercent: 49,
+            diskMount: 'C:',
+          }}
+          initialStyle={styleName}
+          accent={accent}
+          compact={size === 'S'}
+          font={opts?.font ?? 'mono'}
+          showDetails={opts?.extra ?? true}
+          dialMode={opts?.dialMode}
+          dialColor1={opts?.dialColor1}
+          dialColor2={opts?.dialColor2}
+          useGradient={opts?.useGradient}
+          opacity={opts?.opacity ?? wg.transparency}
+          radius={opts?.radius ?? wg.borderRadius}
+          anim={opts?.anim}
+        />
+      </div>
+    );
+  }
+
+  if (type === 'netmon' || type === 'storage') {
     const bars =
-      type === 'sysmon'
-        ? [
-            { label: 'CPU', val: '34%', pct: 34, col: accent },
-            { label: 'RAM', val: '58%', pct: 58, col: '#36C5F0' },
-            { label: 'GPU', val: '41%', pct: 41, col: '#34D399' },
-          ]
-        : type === 'netmon'
+      type === 'netmon'
         ? [
             { label: 'DOWN', val: '142 Mbps', pct: 68, col: '#36C5F0' },
             { label: 'UP', val: '38 Mbps', pct: 32, col: accent },
@@ -374,10 +416,17 @@ export function SettingsWidgetsPanel({
     customOverride?: Partial<DesktopWidgetInstance>
   ) => {
     const cat = WIDGET_CATALOG.find((x) => x.type === type);
-    const pref = w.cardPrefs[type] ?? {
+    const rawPref = w.cardPrefs[type] ?? {
       style: cat?.styles[0] ?? 'Neon Glass',
       size: wg.defaultSize,
     };
+    const pref =
+      type === 'sysmon'
+        ? { ...rawPref, style: normalizeSysmonStyle(rawPref.style) }
+        : rawPref;
+    const rawStyle = customOverride?.style ?? pref.style ?? 'Neon Glass';
+    const resolvedStyle =
+      type === 'sysmon' ? normalizeSysmonStyle(rawStyle) : rawStyle;
     const arr = w.savedLayouts[w.activeLayoutName] ?? [];
     const newInst: DesktopWidgetInstance = {
       id: `w-${type}-${Date.now()}`,
@@ -385,7 +434,7 @@ export function SettingsWidgetsPanel({
       x: 28 + ((arr.length * 40) % 480),
       y: 28 + ((arr.length * 32) % 220),
       size: customOverride?.size ?? pref.size ?? wg.defaultSize,
-      style: customOverride?.style ?? pref.style ?? 'Neon Glass',
+      style: resolvedStyle,
       opacity: customOverride?.opacity ?? wg.transparency,
       bgColor: customOverride?.bgColor ?? wg.bgColor,
       accent: customOverride?.accent ?? wg.accentColor,
@@ -396,7 +445,7 @@ export function SettingsWidgetsPanel({
       anim: customOverride?.anim ?? 'Subtle',
       onTop: customOverride?.onTop ?? wg.alwaysOnTop,
       lock: customOverride?.lock ?? false,
-      extra: customOverride?.extra ?? false,
+      extra: customOverride?.extra ?? (type === 'sysmon'),
       showDigitalTime: customOverride?.showDigitalTime ?? true,
       showDate: customOverride?.showDate ?? true,
       dialMode: customOverride?.dialMode ?? 'glass',
@@ -526,14 +575,22 @@ export function SettingsWidgetsPanel({
 
   const openCustomizer = (inst: DesktopWidgetInstance | null, newType: string | null) => {
     if (inst) {
-      setEditingInstance({ ...inst });
+      setEditingInstance({
+        ...inst,
+        style:
+          inst.type === 'sysmon' ? normalizeSysmonStyle(inst.style) : inst.style,
+      });
       setEditingNewType(null);
     } else if (newType) {
       const cat = WIDGET_CATALOG.find((x) => x.type === newType);
-      const pref = w.cardPrefs[newType] ?? {
+      const rawPref = w.cardPrefs[newType] ?? {
         style: cat?.styles[0] ?? 'Neon Glass',
         size: wg.defaultSize,
       };
+      const pref =
+        newType === 'sysmon'
+          ? { ...rawPref, style: normalizeSysmonStyle(rawPref.style) }
+          : rawPref;
       setEditingNewType(newType);
       setEditingInstance({
         id: 'preview',
@@ -552,7 +609,7 @@ export function SettingsWidgetsPanel({
         anim: 'Subtle',
         onTop: wg.alwaysOnTop,
         lock: false,
-        extra: false,
+        extra: newType === 'sysmon',
         showDigitalTime: true,
         showDate: true,
         dialMode: 'glass',
@@ -682,10 +739,14 @@ export function SettingsWidgetsPanel({
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredCatalog.map((item) => {
-              const pref = w.cardPrefs[item.type] ?? {
+              const rawPref = w.cardPrefs[item.type] ?? {
                 style: item.styles[0],
                 size: 'M' as WidgetSize,
               };
+              const pref =
+                item.type === 'sysmon'
+                  ? { ...rawPref, style: normalizeSysmonStyle(rawPref.style) }
+                  : rawPref;
               const isFav = w.favorites.includes(item.type);
               const isInst = Boolean(installedTypes[item.type]);
               return (
@@ -1424,20 +1485,32 @@ export function SettingsWidgetsPanel({
               <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
                   <label className="font-label text-label-sm text-on-surface-variant">
-                    Visual Style Preset
+                    {editingInstance.type === 'sysmon'
+                      ? 'Visual Style / Face'
+                      : 'Visual Style Preset'}
                   </label>
                   <select
-                    value={editingInstance.style}
+                    value={
+                      editingInstance.type === 'sysmon'
+                        ? normalizeSysmonStyle(editingInstance.style)
+                        : editingInstance.style
+                    }
                     onChange={(e) =>
                       setEditingInstance({ ...editingInstance, style: e.target.value })
                     }
                     className="rounded-lg border border-outline bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface"
                   >
-                    {Object.keys(STYLE_PRESETS).map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
+                    {editingInstance.type === 'sysmon'
+                      ? SYSMON_FACES.map((f) => (
+                          <option key={f.id} value={f.label}>
+                            {f.label}
+                          </option>
+                        ))
+                      : Object.keys(STYLE_PRESETS).map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
                   </select>
                 </div>
 
@@ -1628,12 +1701,19 @@ export function SettingsWidgetsPanel({
                         className="twh-chk"
                       />
                     </label>
+                  </>
+                )}
 
-                    {/* Surface Mode: Glass Effect vs Solid Color */}
+                {(editingInstance.type === 'clock3d' ||
+                  editingInstance.type === 'neonclock' ||
+                  editingInstance.type === 'sysmon') && (
+                    /* Surface Mode: Glass Effect vs Solid Color */
                     <div className="sm:col-span-2 flex flex-col gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low p-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-label text-label-sm text-on-surface-variant">
-                          Watch Surface Effect
+                          {editingInstance.type === 'sysmon'
+                            ? 'Surface Effect'
+                            : 'Watch Surface Effect'}
                         </span>
                         <div className="inline-flex rounded-lg border border-outline bg-surface p-0.5">
                           <button
@@ -1758,7 +1838,6 @@ export function SettingsWidgetsPanel({
                         </div>
                       </div>
                     </div>
-                  </>
                 )}
 
                 <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
@@ -1791,7 +1870,9 @@ export function SettingsWidgetsPanel({
 
                 <label className="sm:col-span-2 flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
                   <span className="font-body text-body-sm text-on-surface">
-                    Use 24-Hour Clock / Detailed Metrics
+                    {editingInstance.type === 'sysmon'
+                      ? 'Show Detailed Metrics (Cores, GB, Mount)'
+                      : 'Use 24-Hour Clock / Detailed Metrics'}
                   </span>
                   <input
                     type="checkbox"
@@ -1810,7 +1891,10 @@ export function SettingsWidgetsPanel({
                     Live Desktop Preview
                   </span>
                   <span className="font-mono text-xs text-tertiary">
-                    {editingInstance.size} · {editingInstance.style}
+                    {editingInstance.size} ·{' '}
+                    {editingInstance.type === 'sysmon'
+                      ? normalizeSysmonStyle(editingInstance.style)
+                      : editingInstance.style}
                   </span>
                 </div>
                 <div
