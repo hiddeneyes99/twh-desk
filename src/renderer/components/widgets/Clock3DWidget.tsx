@@ -30,6 +30,10 @@ interface Clock3DWidgetProps {
   showDigitalTime?: boolean;
   showDate?: boolean;
   use24Hour?: boolean;
+  dialMode?: 'glass' | 'solid';
+  dialColor1?: string;
+  dialColor2?: string;
+  useGradient?: boolean;
 }
 
 const FONT_STACK: Record<WatchFont, string> = {
@@ -253,8 +257,19 @@ export function Clock3DWidget({
   showDigitalTime = true,
   showDate = true,
   use24Hour = false,
+  dialMode = 'glass',
+  dialColor1,
+  dialColor2,
+  useGradient = false,
 }: Clock3DWidgetProps) {
   const activeFontFamily = FONT_STACK[font] ?? FONT_STACK.sans;
+  const effectiveAccent = dialColor1 && dialColor1.toLowerCase() !== '#ffffff' ? dialColor1 : accent;
+  const c1 = dialColor1 || '#FFFFFF';
+  const c2 = useGradient ? (dialColor2 || '#38BDF8') : c1;
+  const isNeutralClear =
+    dialMode === 'glass' &&
+    (!dialColor1 || dialColor1.toLowerCase() === '#ffffff') &&
+    !useGradient;
   const uid = useId().replace(/:/g, '');
   const [watchface, setWatchface] = useState<WatchfaceId>(() =>
     mapStyleToWatchface(initialStyle)
@@ -531,7 +546,7 @@ export function Clock3DWidget({
                 <g transform={`rotate(${secDeg} 60 60)`}>
                   <line x1="60" y1="72" x2="60" y2="13" stroke="#36C5F0" strokeWidth="1.4" strokeLinecap="round" />
                 </g>
-                <circle cx="60" cy="60" r="4.2" fill={accent} stroke="#FFFFFF" strokeWidth="1.4" />
+                <circle cx="60" cy="60" r="4.2" fill={effectiveAccent} stroke="#FFFFFF" strokeWidth="1.4" />
               </svg>
               <div
                 className="pointer-events-none absolute inset-0 rounded-full"
@@ -544,7 +559,7 @@ export function Clock3DWidget({
           </div>
         )}
 
-        {/* WATCHFACE 2: ADAPTIVE TRANSPARENT LIQUID GLASS 2x2 */}
+        {/* WATCHFACE 2: ADAPTIVE TRANSPARENT LIQUID GLASS / SOLID 2x2 */}
         {watchface === 'liquid' && (
           <div
             className="relative shrink-0 p-2"
@@ -552,28 +567,62 @@ export function Clock3DWidget({
               ...dialStyle,
               borderRadius: '28%',
               background:
-                'linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 55%, rgba(255,255,255,0.10) 100%)',
-              border: '1.5px solid rgba(255,255,255,0.42)',
+                dialMode === 'solid'
+                  ? useGradient
+                    ? `linear-gradient(145deg, ${c1}, ${c2})`
+                    : c1
+                  : isNeutralClear
+                  ? 'linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 55%, rgba(255,255,255,0.10) 100%)'
+                  : `linear-gradient(145deg, ${c1}38 0%, ${c2}1c 100%)`,
+              border:
+                dialMode === 'solid'
+                  ? '1.5px solid rgba(255,255,255,0.35)'
+                  : isNeutralClear
+                  ? '1.5px solid rgba(255,255,255,0.42)'
+                  : `1.5px solid ${c1}88`,
               boxShadow:
-                'inset 0 1.5px 3px rgba(255,255,255,0.6), inset 0 -3px 8px rgba(255,255,255,0.16), 0 6px 14px rgba(0,0,0,0.24)',
-              backdropFilter: 'blur(8px) saturate(165%) brightness(1.06)',
-              WebkitBackdropFilter: 'blur(8px) saturate(165%) brightness(1.06)',
+                dialMode === 'solid'
+                  ? 'inset 0 1.5px 3px rgba(255,255,255,0.45), 0 6px 14px rgba(0,0,0,0.35)'
+                  : 'inset 0 1.5px 3px rgba(255,255,255,0.6), inset 0 -3px 8px rgba(255,255,255,0.16), 0 6px 14px rgba(0,0,0,0.24)',
+              backdropFilter:
+                dialMode === 'glass'
+                  ? 'blur(8px) saturate(165%) brightness(1.06)'
+                  : undefined,
+              WebkitBackdropFilter:
+                dialMode === 'glass'
+                  ? 'blur(8px) saturate(165%) brightness(1.06)'
+                  : undefined,
             }}
           >
             <svg viewBox="0 0 100 108" className="w-full h-full overflow-visible">
               <defs>
                 <linearGradient id={`${uid}-liq-fill`} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="rgba(255,255,255,0.34)" />
-                  <stop offset="48%" stopColor="rgba(255,255,255,0.08)" />
-                  <stop offset="100%" stopColor="rgba(255,255,255,0.24)" />
+                  {dialMode === 'solid' ? (
+                    <>
+                      <stop offset="0%" stopColor="rgba(255,255,255,0.94)" />
+                      <stop offset="100%" stopColor="rgba(255,255,255,0.74)" />
+                    </>
+                  ) : isNeutralClear ? (
+                    <>
+                      <stop offset="0%" stopColor="rgba(255,255,255,0.34)" />
+                      <stop offset="48%" stopColor="rgba(255,255,255,0.08)" />
+                      <stop offset="100%" stopColor="rgba(255,255,255,0.24)" />
+                    </>
+                  ) : (
+                    <>
+                      <stop offset="0%" stopColor={c1} stopOpacity="0.46" />
+                      <stop offset="50%" stopColor={c2} stopOpacity="0.22" />
+                      <stop offset="100%" stopColor={c1} stopOpacity="0.38" />
+                    </>
+                  )}
                 </linearGradient>
                 <linearGradient id={`${uid}-liq-rim`} x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="rgba(255,255,255,0.95)" />
-                  <stop offset="50%" stopColor="rgba(255,255,255,0.45)" />
-                  <stop offset="100%" stopColor="rgba(255,255,255,0.85)" />
+                  <stop offset="50%" stopColor={isNeutralClear ? 'rgba(255,255,255,0.45)' : c1} stopOpacity="0.65" />
+                  <stop offset="100%" stopColor={isNeutralClear ? 'rgba(255,255,255,0.85)' : c2} stopOpacity="0.9" />
                 </linearGradient>
                 <filter id={`${uid}-liq-shadow`} x="-15%" y="-15%" width="130%" height="130%">
-                  <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" floodColor="#000000" floodOpacity="0.48" />
+                  <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" floodColor="#000000" floodOpacity="0.45" />
                 </filter>
               </defs>
 
@@ -586,7 +635,7 @@ export function Clock3DWidget({
                 fill="rgba(255,255,255,0.18)"
               />
 
-              {/* 2x2 Clear Refractive Liquid-Glass Digits (HH over MM) */}
+              {/* 2x2 Clear Refractive Liquid-Glass / Solid Digits (HH over MM) */}
               {[
                 { ch: timeStr[0] ?? '1', x: 4, y: 3 },
                 { ch: timeStr[1] ?? '2', x: 52, y: 3 },

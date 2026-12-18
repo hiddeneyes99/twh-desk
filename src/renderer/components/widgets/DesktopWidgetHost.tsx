@@ -511,6 +511,10 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             showDigitalTime={inst.showDigitalTime ?? true}
             showDate={inst.showDate ?? true}
             use24Hour={inst.extra}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
             interactive
           />
         ) : inst.type === 'neonclock' ? (

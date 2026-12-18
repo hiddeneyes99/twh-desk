@@ -37,6 +37,10 @@ export interface DesktopWidgetInstance {
   extra: boolean;
   showDigitalTime?: boolean;
   showDate?: boolean;
+  dialMode?: 'glass' | 'solid';
+  dialColor1?: string;
+  dialColor2?: string;
+  useGradient?: boolean;
   pinnedToDesktop?: boolean;
 }
 

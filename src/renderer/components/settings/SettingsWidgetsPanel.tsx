@@ -147,6 +147,10 @@ function WidgetVisualPreview({
           showDigitalTime={opts?.showDigitalTime ?? true}
           showDate={opts?.showDate ?? true}
           use24Hour={opts?.extra}
+          dialMode={opts?.dialMode}
+          dialColor1={opts?.dialColor1}
+          dialColor2={opts?.dialColor2}
+          useGradient={opts?.useGradient}
           interactive
         />
       </div>
@@ -369,6 +373,12 @@ export function SettingsWidgetsPanel({
       onTop: customOverride?.onTop ?? wg.alwaysOnTop,
       lock: customOverride?.lock ?? false,
       extra: customOverride?.extra ?? false,
+      showDigitalTime: customOverride?.showDigitalTime ?? true,
+      showDate: customOverride?.showDate ?? true,
+      dialMode: customOverride?.dialMode ?? 'glass',
+      dialColor1: customOverride?.dialColor1 ?? '#FFFFFF',
+      dialColor2: customOverride?.dialColor2 ?? '#38BDF8',
+      useGradient: customOverride?.useGradient ?? false,
       pinnedToDesktop: true,
     };
     const currentList = w.savedLayouts[w.activeLayoutName] ?? [];
@@ -519,6 +529,12 @@ export function SettingsWidgetsPanel({
         onTop: wg.alwaysOnTop,
         lock: false,
         extra: false,
+        showDigitalTime: true,
+        showDate: true,
+        dialMode: 'glass',
+        dialColor1: '#FFFFFF',
+        dialColor2: '#38BDF8',
+        useGradient: false,
       });
     }
   };
@@ -1588,6 +1604,136 @@ export function SettingsWidgetsPanel({
                         className="twh-chk"
                       />
                     </label>
+
+                    {/* Surface Mode: Glass Effect vs Solid Color */}
+                    <div className="sm:col-span-2 flex flex-col gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-label text-label-sm text-on-surface-variant">
+                          Watch Surface Effect
+                        </span>
+                        <div className="inline-flex rounded-lg border border-outline bg-surface p-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingInstance({
+                                ...editingInstance,
+                                dialMode: 'glass',
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                              (editingInstance.dialMode ?? 'glass') === 'glass'
+                                ? 'bg-primary text-on-primary'
+                                : 'text-on-surface-variant hover:text-on-surface'
+                            }`}
+                          >
+                            Glass Effect
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingInstance({
+                                ...editingInstance,
+                                dialMode: 'solid',
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                              editingInstance.dialMode === 'solid'
+                                ? 'bg-primary text-on-primary'
+                                : 'text-on-surface-variant hover:text-on-surface'
+                            }`}
+                          >
+                            Solid Color
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Color & Gradient Presets */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {[
+                          { label: 'Adaptive', c1: '#FFFFFF', c2: '#E2E8F0', grad: false, mode: 'glass' as const },
+                          { label: 'Sunset', c1: '#EC4899', c2: '#6366F1', grad: true },
+                          { label: 'Ocean', c1: '#06B6D4', c2: '#3B82F6', grad: true },
+                          { label: 'Emerald', c1: '#10B981', c2: '#14B8A6', grad: true },
+                          { label: 'Solar', c1: '#F59E0B', c2: '#EF4444', grad: true },
+                          { label: 'Obsidian Rose', c1: '#F43F5E', c2: '#A855F7', grad: true },
+                        ].map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            onClick={() =>
+                              setEditingInstance({
+                                ...editingInstance,
+                                dialColor1: p.c1,
+                                dialColor2: p.c2,
+                                useGradient: p.grad,
+                                dialMode: p.mode ?? editingInstance.dialMode ?? 'glass',
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-full border border-outline bg-surface px-2 py-1 text-[11px] text-on-surface hover:border-primary transition-colors"
+                          >
+                            <span
+                              className="h-3 w-3 rounded-full border border-white/30"
+                              style={{
+                                background: p.grad
+                                  ? `linear-gradient(135deg, ${p.c1}, ${p.c2})`
+                                  : p.c1,
+                              }}
+                            />
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Custom Gradient & Color Pickers */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-outline-variant/60">
+                        <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(editingInstance.useGradient)}
+                            onChange={(e) =>
+                              setEditingInstance({
+                                ...editingInstance,
+                                useGradient: e.target.checked,
+                              })
+                            }
+                            className="twh-chk"
+                          />
+                          <span>Custom Gradient</span>
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <label className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                            <span>Color 1</span>
+                            <input
+                              type="color"
+                              value={editingInstance.dialColor1 || '#FFFFFF'}
+                              onChange={(e) =>
+                                setEditingInstance({
+                                  ...editingInstance,
+                                  dialColor1: e.target.value,
+                                })
+                              }
+                              className="h-6 w-8 rounded border border-outline bg-transparent cursor-pointer"
+                            />
+                          </label>
+                          {editingInstance.useGradient && (
+                            <label className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                              <span>Color 2</span>
+                              <input
+                                type="color"
+                                value={editingInstance.dialColor2 || '#38BDF8'}
+                                onChange={(e) =>
+                                  setEditingInstance({
+                                    ...editingInstance,
+                                    dialColor2: e.target.value,
+                                  })
+                                }
+                                className="h-6 w-8 rounded border border-outline bg-transparent cursor-pointer"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </>
                 )}
 
