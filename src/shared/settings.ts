@@ -29,12 +29,14 @@ export interface DesktopWidgetInstance {
   accent: string;
   radius: number;
   shadow: string;
-  font: 'sans' | 'display' | 'mono';
+  font: 'sans' | 'display' | 'mono' | 'serif' | 'rounded';
   fontSize: 'Compact' | 'Standard' | 'Large';
   anim: 'Off' | 'Subtle' | 'Full';
   onTop: boolean;
   lock: boolean;
   extra: boolean;
+  showDigitalTime?: boolean;
+  showDate?: boolean;
   pinnedToDesktop?: boolean;
 }
 

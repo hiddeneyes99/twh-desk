@@ -507,6 +507,10 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             initialStyle={inst.style}
             accent={accent}
             compact={inst.size === 'S'}
+            font={inst.font}
+            showDigitalTime={inst.showDigitalTime ?? true}
+            showDate={inst.showDate ?? true}
+            use24Hour={inst.extra}
             interactive
           />
         ) : inst.type === 'neonclock' ? (

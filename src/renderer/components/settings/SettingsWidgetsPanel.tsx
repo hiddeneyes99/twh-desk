@@ -143,6 +143,10 @@ function WidgetVisualPreview({
           initialStyle={styleName}
           accent={accent}
           compact
+          font={opts?.font}
+          showDigitalTime={opts?.showDigitalTime ?? true}
+          showDate={opts?.showDate ?? true}
+          use24Hour={opts?.extra}
           interactive
         />
       </div>
@@ -1532,7 +1536,12 @@ export function SettingsWidgetsPanel({
                     onChange={(e) =>
                       setEditingInstance({
                         ...editingInstance,
-                        font: e.target.value as 'sans' | 'display' | 'mono',
+                        font: e.target.value as
+                          | 'sans'
+                          | 'display'
+                          | 'mono'
+                          | 'serif'
+                          | 'rounded',
                       })
                     }
                     className="rounded-lg border border-outline bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface"
@@ -1540,8 +1549,47 @@ export function SettingsWidgetsPanel({
                     <option value="sans">Default Sans</option>
                     <option value="display">Display Geometric</option>
                     <option value="mono">Monospace HUD</option>
+                    <option value="serif">Classic Luxury Serif</option>
+                    <option value="rounded">Soft Rounded</option>
                   </select>
                 </div>
+
+                {editingInstance.type === 'clock3d' && (
+                  <>
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
+                      <span className="font-body text-body-sm text-on-surface">
+                        Show Digital Time
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={editingInstance.showDigitalTime ?? true}
+                        onChange={(e) =>
+                          setEditingInstance({
+                            ...editingInstance,
+                            showDigitalTime: e.target.checked,
+                          })
+                        }
+                        className="twh-chk"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
+                      <span className="font-body text-body-sm text-on-surface">
+                        Show Month &amp; Date
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={editingInstance.showDate ?? true}
+                        onChange={(e) =>
+                          setEditingInstance({
+                            ...editingInstance,
+                            showDate: e.target.checked,
+                          })
+                        }
+                        className="twh-chk"
+                      />
+                    </label>
+                  </>
+                )}
 
                 <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
                   <span className="font-body text-body-sm text-on-surface">
