@@ -32,7 +32,7 @@ function getWidgetDimensions(inst: DesktopWidgetInstance): {
       height: Math.min(750, Math.round(inst.height)),
     };
   }
-  if (inst.type === 'clock3d') {
+  if (inst.type === 'clock3d' || inst.type === 'neonclock') {
     return CLOCK3D_SIZE_MAP[inst.size] ?? CLOCK3D_SIZE_MAP.M;
   }
   return SIZE_MAP[inst.size] ?? SIZE_MAP.M;

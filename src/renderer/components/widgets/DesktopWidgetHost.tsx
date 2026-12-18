@@ -5,6 +5,7 @@ import type { DesktopWidgetInstance } from '../../../shared/settings';
 import type { TaskRecord } from '../../../shared/tasks';
 import { computeProjectProgress } from '../projects/project-utils';
 import { Clock3DWidget } from './Clock3DWidget';
+import { DigitalClockWidget } from './DigitalClockWidget';
 
 interface DesktopWidgetHostProps {
   widgetId: string;
@@ -329,12 +330,6 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
 
   const noDragStyle = {} as CSSProperties;
 
-  const h12 = now.getHours() % 12 || 12;
-  const timeStr = `${String(h12).padStart(2, '0')}:${String(
-    now.getMinutes()
-  ).padStart(2, '0')}`;
-  const secStr = String(now.getSeconds()).padStart(2, '0');
-  const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
   const activeTasks = tasks.filter((t) => t.status !== 'completed');
 
   const labelMap: Record<string, string> = {
@@ -349,7 +344,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     sysmon: 'System Monitor',
   };
 
-  const isCleanClock = inst.type === 'clock3d';
+  const isCleanClock = inst.type === 'clock3d' || inst.type === 'neonclock';
 
   return (
     <div
@@ -518,20 +513,19 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             interactive
           />
         ) : inst.type === 'neonclock' ? (
-          <div className="text-center">
-            <div className="font-mono text-4xl font-bold tracking-tight tabular-nums">
-              {timeStr}
-              <span className="text-lg text-cyan-300">:{secStr}</span>
-            </div>
-            <div className="text-xs text-slate-300 mt-1">
-              {ampm} ·{' '}
-              {now.toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'short',
-                day: 'numeric',
-              })}
-            </div>
-          </div>
+          <DigitalClockWidget
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            font={inst.font}
+            showSeconds={inst.showDigitalTime ?? true}
+            showDate={inst.showDate ?? true}
+            use24Hour={inst.extra}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
+          />
         ) : inst.type === 'focus' ? (
           <div className="flex flex-col items-center gap-2">
             <div className="font-mono text-3xl font-bold tabular-nums">

@@ -8,6 +8,7 @@ import {
 } from '../../../shared/settings';
 import { CustomDropdown } from '../common/CustomDropdown';
 import { Clock3DWidget } from '../widgets/Clock3DWidget';
+import { DigitalClockWidget } from '../widgets/DigitalClockWidget';
 import { SettingGroup, SettingRow, SliderControl, ToggleSwitch } from './SettingsPrimitives';
 
 interface WidgetCatalogItem {
@@ -32,7 +33,7 @@ export const WIDGET_CATALOG: WidgetCatalogItem[] = [
   { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: 'Live active projects with real task completion progress bars.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Frosted Glass', 'Cyber HUD', 'Minimal'] },
   { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
   { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: '7 live 3D watchfaces featuring Anime Mt. Fuji (Sunrise/Day/Sunset/Night), Transparent Liquid Glass, Obsidian, Tourbillon, Aurora, Ceramic & Orbitron.', sizes: ['S', 'M', 'L', 'W'], styles: ['Mt. Fuji', 'Liquid Glass', 'Obsidian', 'Tourbillon', 'Aurora', 'Ceramic', 'Orbitron'] },
-  { type: 'neonclock', name: 'Digital Clock', category: 'Time & Calendar', desc: 'Clean live digital clock with seconds, AM/PM, weekday & date.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Cyber HUD', 'Aurora', 'Minimal'] },
+  { type: 'neonclock', name: 'Digital Clock', category: 'Time & Calendar', desc: '6 Apple & Samsung-inspired digital clock faces (Hero Hour, Hero Minute, iOS StandBy, One UI Stack, Glass Pill & Editorial).', sizes: ['S', 'M', 'L', 'W'], styles: ['Hero Hour', 'Hero Minute', 'iOS StandBy', 'One UI Stack', 'Glass Pill', 'Editorial'] },
   { type: 'sysmon', name: 'System Monitor', category: 'Projects & Development', desc: 'Live Windows CPU & RAM usage telemetry.', sizes: ['S', 'M', 'L', 'W'], styles: ['Cyber HUD', 'Terminal', 'Neon Glass', '3D Chrome'] },
 ];
 
@@ -157,7 +158,30 @@ function WidgetVisualPreview({
     );
   }
 
-  if (type === 'flipclock' || type === 'neonclock') {
+  if (type === 'neonclock') {
+    return (
+      <div
+        style={containerStyle}
+        className={`${padCls} ${widthCls} ${fontCls} flex flex-col justify-center`}
+      >
+        <DigitalClockWidget
+          initialStyle={styleName}
+          accent={accent}
+          compact
+          font={opts?.font ?? 'display'}
+          showSeconds={opts?.showDigitalTime ?? true}
+          showDate={opts?.showDate ?? true}
+          use24Hour={opts?.extra}
+          dialMode={opts?.dialMode}
+          dialColor1={opts?.dialColor1}
+          dialColor2={opts?.dialColor2}
+          useGradient={opts?.useGradient}
+        />
+      </div>
+    );
+  }
+
+  if (type === 'flipclock') {
     return (
       <div style={containerStyle} className={`${padCls} ${widthCls} ${fontCls} flex flex-col gap-1.5`}>
         <div className="flex items-center justify-between">
@@ -1570,11 +1594,11 @@ export function SettingsWidgetsPanel({
                   </select>
                 </div>
 
-                {editingInstance.type === 'clock3d' && (
+                {(editingInstance.type === 'clock3d' || editingInstance.type === 'neonclock') && (
                   <>
                     <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
                       <span className="font-body text-body-sm text-on-surface">
-                        Show Digital Time
+                        {editingInstance.type === 'neonclock' ? 'Show Seconds (:SS)' : 'Show Digital Time'}
                       </span>
                       <input
                         type="checkbox"
