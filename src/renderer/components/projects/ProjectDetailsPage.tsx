@@ -12,6 +12,7 @@ import type {
 } from '../../../shared/projects';
 import type { CreateTaskInput, TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
 import { TaskCreateModal } from '../tasks/TaskCreateModal';
@@ -139,6 +140,7 @@ export function ProjectDetailsPage({
   onUpdateNote,
   onDeleteNote,
 }: ProjectDetailsPageProps) {
+  const { settings } = useAppSettings();
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [name, setName] = useState(project.name);
 
@@ -583,7 +585,13 @@ export function ProjectDetailsPage({
 
           <button
             type="button"
-            onClick={() => setConfirmDeleteOpen(true)}
+            onClick={() => {
+              if (!settings.general.confirmDelete) {
+                void onDeleteProject(project.id);
+                return;
+              }
+              setConfirmDeleteOpen(true);
+            }}
             className="twh-btn twh-btn-danger"
           >
             <span className="material-symbols-outlined text-base" aria-hidden="true">

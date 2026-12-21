@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import logoUrl from '../../../../Logo.png';
 import cyberShieldUrl from '../../../../Neon Hooded TWH Cyber Shield.png';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import {
   APP_ROUTES,
   type AppRouteId,
   type NavRouteConfig,
 } from '../../navigation/routes';
+import { translateLabel } from '../../utils/i18n';
 
 interface SidebarProps {
   activeRoute: AppRouteId;
@@ -32,6 +34,7 @@ export function Sidebar({
   onToggleTheme,
   onCloseMobile,
 }: SidebarProps) {
+  const { settings } = useAppSettings();
   const [popKey, setPopKey] = useState(0);
   const [themeAnimKey, setThemeAnimKey] = useState(0);
   const themeBtnRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +88,7 @@ export function Sidebar({
             collapsed ? 'hidden' : ''
           }`}
         >
-          {route.label}
+          {translateLabel(route.label, settings.general.language)}
         </span>
       </button>
     );

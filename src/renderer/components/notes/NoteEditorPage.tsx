@@ -425,6 +425,10 @@ export function NoteEditorPage({
                   type="button"
                   onClick={() => {
                     setMoreMenuOpen(false);
+                    if (!settings.general.confirmDelete) {
+                      void onDelete(note.id);
+                      return;
+                    }
                     setConfirmDeleteOpen(true);
                   }}
                   className="twh-dd-option text-error"

@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  formatDateBySetting,
+  getZonedDate,
+  type DateFormatSetting,
+} from '../../utils/regional-format';
 import type { WatchFont } from './Clock3DWidget';
 
 export type DigitalFaceId =
@@ -26,6 +31,8 @@ interface DigitalClockWidgetProps {
   showSeconds?: boolean;
   showDate?: boolean;
   use24Hour?: boolean;
+  dateFormat?: DateFormatSetting;
+  timezone?: string;
   dialMode?: 'glass' | 'solid';
   dialColor1?: string;
   dialColor2?: string;
@@ -64,6 +71,8 @@ export function DigitalClockWidget({
   showSeconds = true,
   showDate = true,
   use24Hour = false,
+  dateFormat = 'DD MMM YYYY',
+  timezone,
   dialMode = 'glass',
   dialColor1,
   dialColor2,
@@ -105,19 +114,17 @@ export function DigitalClockWidget({
     return () => window.clearInterval(timer);
   }, []);
 
-  const rawHours = now.getHours();
+  const zonedNow = getZonedDate(now, timezone);
+  const rawHours = zonedNow.getHours();
   const displayHour = use24Hour ? rawHours : rawHours % 12 || 12;
   const hh = String(displayHour).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const ss = String(now.getSeconds()).padStart(2, '0');
+  const mm = String(zonedNow.getMinutes()).padStart(2, '0');
+  const ss = String(zonedNow.getSeconds()).padStart(2, '0');
   const ampm = rawHours >= 12 ? 'PM' : 'AM';
-  const secPct = Math.round((now.getSeconds() / 60) * 100);
+  const secPct = Math.round((zonedNow.getSeconds() / 60) * 100);
 
-  const dateLine = now.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
+  const dateLine = formatDateBySetting(zonedNow, dateFormat, {
+    withWeekday: true,
   });
 
   const activeFont = FONT_STACK[font] ?? FONT_STACK.display;

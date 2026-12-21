@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { DEFAULT_APP_SETTINGS, type AppSettings } from '../../shared/settings';
+import { getLanguageLocale } from '../utils/i18n';
 
 const ACCENT_HEX_MAP: Record<string, string> = {
   purple: '#7545F5',
@@ -88,6 +89,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     const body = document.body;
+
+    root.lang = getLanguageLocale(settings.general.language);
 
     body.classList.toggle('theme-light', isLight);
     body.classList.toggle(

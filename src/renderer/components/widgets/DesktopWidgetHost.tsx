@@ -34,6 +34,15 @@ function getGreeting(hour: number): string {
 
 export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const [inst, setInst] = useState<DesktopWidgetInstance | null>(null);
+  const [globalGeneral, setGlobalGeneral] = useState<{
+    timeFormat: '12-hour' | '24-hour';
+    dateFormat: 'DD MMM YYYY' | 'YYYY-MM-DD' | 'MM/DD/YYYY';
+    timezone: string;
+  }>({
+    timeFormat: '12-hour',
+    dateFormat: 'DD MMM YYYY',
+    timezone: 'UTC+05:30 IST',
+  });
   const [now, setNow] = useState(() => new Date());
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -161,16 +170,25 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     const api = window.twhDesk;
     if (!api) return;
 
-    void api.getSettings().then((s) => {
-      const list = s.widgets.savedLayouts[s.widgets.activeLayoutName] ?? [];
-      const found = list.find((w) => w.id === widgetId) ?? null;
-      if (found) setInst(found);
-    });
+    const syncGeneralFromSettings = () => {
+      void api.getSettings().then((s) => {
+        setGlobalGeneral({
+          timeFormat: s.general.timeFormat,
+          dateFormat: s.general.dateFormat,
+          timezone: s.general.timezone,
+        });
+        const list = s.widgets.savedLayouts[s.widgets.activeLayoutName] ?? [];
+        const found = list.find((w) => w.id === widgetId) ?? null;
+        if (found) setInst(found);
+      });
+    };
+    syncGeneralFromSettings();
 
     const unsub = api.onWidgetUpdated((updated) => {
       if (updated.id === widgetId) {
         setInst(updated);
       }
+      syncGeneralFromSettings();
     });
     const unsubQuickNote = api.onQuickNoteTrigger?.(() => {
       setQuickNoteTrigger((n) => n + 1);
@@ -528,7 +546,9 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             font={inst.font}
             showDigitalTime={inst.showDigitalTime ?? true}
             showDate={inst.showDate ?? true}
-            use24Hour={inst.extra}
+            use24Hour={inst.extra || globalGeneral.timeFormat === '24-hour'}
+            dateFormat={globalGeneral.dateFormat}
+            timezone={globalGeneral.timezone}
             dialMode={inst.dialMode}
             dialColor1={inst.dialColor1}
             dialColor2={inst.dialColor2}
@@ -543,7 +563,9 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             font={inst.font}
             showSeconds={inst.showDigitalTime ?? true}
             showDate={inst.showDate ?? true}
-            use24Hour={inst.extra}
+            use24Hour={inst.extra || globalGeneral.timeFormat === '24-hour'}
+            dateFormat={globalGeneral.dateFormat}
+            timezone={globalGeneral.timezone}
             dialMode={inst.dialMode}
             dialColor1={inst.dialColor1}
             dialColor2={inst.dialColor2}

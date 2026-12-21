@@ -1,6 +1,12 @@
 import bannerDarkUrl from '../../assets/banner_mountain_ref.jpg';
 import bannerLightUrl from '../../assets/banner_light_bloom.jpg';
 import { useAppSettings } from '../../contexts/SettingsContext';
+import { translateLabel } from '../../utils/i18n';
+import {
+  formatDateBySetting,
+  formatTimeBySetting,
+  getZonedDate,
+} from '../../utils/regional-format';
 import {
   getBannerBackgroundStyle,
   resolveBannerImageUrl,
@@ -16,40 +22,18 @@ function getGreetingLabel(hour: number): string {
   return 'Good Evening';
 }
 
-function formatBannerDate(
-  d: Date,
-  dateFormat: 'DD MMM YYYY' | 'YYYY-MM-DD' | 'MM/DD/YYYY'
-): string {
-  if (dateFormat === 'YYYY-MM-DD') {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-  if (dateFormat === 'MM/DD/YYYY') {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${m}/${day}/${y}`;
-  }
-  return d.toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
 export function GreetingBanner({ now }: GreetingBannerProps) {
   const { settings, isLight } = useAppSettings();
   const { dashboard, general } = settings;
-  const greeting = getGreetingLabel(now.getHours());
-  const fullDate = formatBannerDate(now, general.dateFormat);
-  const shortTime = now.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: general.timeFormat !== '24-hour',
+  const zonedNow = getZonedDate(now, general.timezone);
+  const greeting = translateLabel(
+    getGreetingLabel(zonedNow.getHours()),
+    general.language
+  );
+  const fullDate = formatDateBySetting(zonedNow, general.dateFormat, {
+    withWeekday: true,
   });
+  const shortTime = formatTimeBySetting(zonedNow, general.timeFormat);
   const heightCls =
     dashboard.bannerHeight === 'Compact'
       ? 'py-4 px-gutter-xl'

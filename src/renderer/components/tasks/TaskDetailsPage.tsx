@@ -10,6 +10,7 @@ import type {
   UpdateTaskInput,
 } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
 import {
@@ -121,6 +122,7 @@ export function TaskDetailsPage({
   onUpdateSubtask,
   onDeleteSubtask,
 }: TaskDetailsPageProps) {
+  const { settings } = useAppSettings();
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
   const [estDurationText, setEstDurationText] = useState(
@@ -521,6 +523,10 @@ export function TaskDetailsPage({
                   type="button"
                   onClick={() => {
                     setMoreMenuOpen(false);
+                    if (!settings.general.confirmDelete) {
+                      void onDelete(task.id);
+                      return;
+                    }
                     setConfirmDeleteOpen(true);
                   }}
                   className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-error hover:bg-error/15"

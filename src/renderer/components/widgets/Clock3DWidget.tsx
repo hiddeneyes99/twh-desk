@@ -1,4 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  formatDateBySetting,
+  getZonedDate,
+  type DateFormatSetting,
+} from '../../utils/regional-format';
 
 export type WatchfaceId =
   | 'fuji'
@@ -30,6 +35,8 @@ interface Clock3DWidgetProps {
   showDigitalTime?: boolean;
   showDate?: boolean;
   use24Hour?: boolean;
+  dateFormat?: DateFormatSetting;
+  timezone?: string;
   dialMode?: 'glass' | 'solid';
   dialColor1?: string;
   dialColor2?: string;
@@ -257,6 +264,8 @@ export function Clock3DWidget({
   showDigitalTime = true,
   showDate = true,
   use24Hour = false,
+  dateFormat = 'DD MMM YYYY',
+  timezone,
   dialMode = 'glass',
   dialColor1,
   dialColor2,
@@ -309,37 +318,39 @@ export function Clock3DWidget({
     return () => window.clearInterval(timer);
   }, []);
 
-  const sky = useMemo(
-    () => computeFujiSky(now),
-    [now.getHours(), now.getMinutes()]
+  const zonedNow = useMemo(
+    () => getZonedDate(now, timezone),
+    [now, timezone]
   );
 
-  const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
-  const minutes = now.getMinutes() + seconds / 60;
-  const hours = (now.getHours() % 12) + minutes / 60;
+  const sky = useMemo(
+    () => computeFujiSky(zonedNow),
+    [zonedNow.getHours(), zonedNow.getMinutes()]
+  );
+
+  const seconds = zonedNow.getSeconds() + zonedNow.getMilliseconds() / 1000;
+  const minutes = zonedNow.getMinutes() + seconds / 60;
+  const hours = (zonedNow.getHours() % 12) + minutes / 60;
 
   const secDeg = seconds * 6;
   const minDeg = minutes * 6;
   const hourDeg = hours * 30;
   const gearDeg = (seconds * 12) % 360;
 
-  const rawHours = now.getHours();
+  const rawHours = zonedNow.getHours();
   const displayHour = use24Hour ? rawHours : rawHours % 12 || 12;
   const timeStr = `${String(displayHour).padStart(2, '0')}:${String(
-    now.getMinutes()
+    zonedNow.getMinutes()
   ).padStart(2, '0')}`;
-  const secStr = String(now.getSeconds()).padStart(2, '0');
+  const secStr = String(zonedNow.getSeconds()).padStart(2, '0');
   const ampm = rawHours >= 12 ? 'PM' : 'AM';
   const hasReadout = showDigitalTime || showDate;
-  const dayNum = now.getDate();
-  const weekdayShort = now.toLocaleDateString('en-US', { weekday: 'short' });
-  const monthDayYear = now.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
+  const dayNum = zonedNow.getDate();
+  const formattedDateLine = formatDateBySetting(zonedNow, dateFormat, {
+    withWeekday: true,
   });
   const dayProgressPct = Math.round(
-    ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100
+    ((zonedNow.getHours() * 60 + zonedNow.getMinutes()) / 1440) * 100
   );
 
   const isStacked = hasReadout && (box.w < 230 || box.h > box.w * 1.25);
@@ -850,7 +861,7 @@ export function Clock3DWidget({
                 className="text-slate-300 leading-tight break-words max-w-full"
                 style={{ fontSize: `${dateFontPx}px`, fontFamily: activeFontFamily }}
               >
-                {weekdayShort} · {monthDayYear}
+                {formattedDateLine}
               </div>
             )}
           </div>
