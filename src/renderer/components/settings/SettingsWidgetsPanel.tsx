@@ -11,6 +11,7 @@ import { AGENDA_FACES, AgendaCalendarWidget } from '../widgets/AgendaCalendarWid
 import { BriefingWidget } from '../widgets/BriefingWidget';
 import { Clock3DWidget } from '../widgets/Clock3DWidget';
 import { PROJECT_FACES, ProjectProgressWidget } from '../widgets/ProjectProgressWidget';
+import { NOTES_FACES, QuickNotesWidget } from '../widgets/QuickNotesWidget';
 import { TasksWidget } from '../widgets/TasksWidget';
 import { DigitalClockWidget } from '../widgets/DigitalClockWidget';
 import {
@@ -39,7 +40,7 @@ export const WIDGET_CATALOG: WidgetCatalogItem[] = [
   { type: 'tasks', name: "Today's Tasks", category: 'Productivity', desc: '4 distinct action-checklist faces (Minimal Checklist, Timeline Queue, Kanban Strip & Floating Pills) with Quick-Add & filters.', sizes: ['S', 'M', 'L', 'W'], styles: ['Minimal Checklist', 'Timeline Queue', 'Kanban Strip', 'Floating Pills'] },
   { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: '6 modern Calendar + Schedule faces (Calendar Split, Week Strip, Month Grid, Upcoming Feed, Lavender Event & Obsidian Dots).', sizes: ['S', 'M', 'L', 'W'], styles: AGENDA_FACES.map((f) => f.label) },
   { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: '4 modern project progress faces (Progress Bars, Radial Rings, Milestone Cards & Compact Strip) with live task & milestone stats.', sizes: ['S', 'M', 'L', 'W'], styles: PROJECT_FACES.map((f) => f.label) },
-  { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
+  { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: '4 note-inspired desktop faces (Sticky Pad, Apple Notepad, Glass Memo & Bullet Scratchpad) synced with TWH Notes.', sizes: ['S', 'M', 'L', 'W'], styles: NOTES_FACES.map((f) => f.label) },
   { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: '7 live 3D watchfaces featuring Anime Mt. Fuji (Sunrise/Day/Sunset/Night), Transparent Liquid Glass, Obsidian, Tourbillon, Aurora, Ceramic & Orbitron.', sizes: ['S', 'M', 'L', 'W'], styles: ['Mt. Fuji', 'Liquid Glass', 'Obsidian', 'Tourbillon', 'Aurora', 'Ceramic', 'Orbitron'] },
   { type: 'neonclock', name: 'Digital Clock', category: 'Time & Calendar', desc: '6 Apple & Samsung-inspired digital clock faces (Hero Hour, Hero Minute, iOS StandBy, One UI Stack, Glass Pill & Editorial).', sizes: ['S', 'M', 'L', 'W'], styles: ['Hero Hour', 'Hero Minute', 'iOS StandBy', 'One UI Stack', 'Glass Pill', 'Editorial'] },
   { type: 'sysmon', name: 'System Monitor', category: 'Projects & Development', desc: 'Live Windows CPU, RAM, Uptime, Hostname & Disk telemetry across 4 customizable faces.', sizes: ['S', 'M', 'L', 'W'], styles: SYSMON_FACES.map((f) => f.label) },
@@ -208,6 +209,37 @@ function WidgetVisualPreview({
         <div className="text-xs" style={{ color: preset.muted }}>
           {now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
         </div>
+      </div>
+    );
+  }
+
+  if (type === 'notes') {
+    const previewDimCls =
+      size === 'S'
+        ? 'w-[235px] h-[165px]'
+        : size === 'W'
+        ? 'w-[340px] h-[165px]'
+        : size === 'L'
+        ? 'w-[295px] h-[220px]'
+        : 'w-[265px] h-[190px]';
+
+    return (
+      <div className={`bg-transparent ${previewDimCls} shrink-0`}>
+        <QuickNotesWidget
+          initialStyle={styleName}
+          accent={accent}
+          compact={size === 'S'}
+          font={opts?.font ?? 'sans'}
+          showRuledLines={opts?.showDigitalTime ?? true}
+          showTitleInput={opts?.showDate ?? true}
+          showWordCount={opts?.extra ?? true}
+          dialMode={opts?.dialMode}
+          dialColor1={opts?.dialColor1}
+          dialColor2={opts?.dialColor2}
+          useGradient={opts?.useGradient}
+          opacity={opts?.opacity ?? wg.transparency}
+          radius={opts?.radius ?? wg.borderRadius}
+        />
       </div>
     );
   }
@@ -1915,7 +1947,8 @@ export function SettingsWidgetsPanel({
                   editingInstance.type === 'briefing' ||
                   editingInstance.type === 'tasks' ||
                   editingInstance.type === 'agenda' ||
-                  editingInstance.type === 'project') && (
+                  editingInstance.type === 'project' ||
+                  editingInstance.type === 'notes') && (
                   <>
                     <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
                       <span className="font-body text-body-sm text-on-surface">
@@ -1929,6 +1962,8 @@ export function SettingsWidgetsPanel({
                           ? 'Show Task Deadlines'
                           : editingInstance.type === 'project'
                           ? 'Show Task Counts'
+                          : editingInstance.type === 'notes'
+                          ? 'Show Ruled Lines'
                           : 'Show Digital Time'}
                       </span>
                       <input
@@ -1953,6 +1988,8 @@ export function SettingsWidgetsPanel({
                           ? 'Show Quick-Add Event (+)'
                           : editingInstance.type === 'project'
                           ? 'Show Milestones'
+                          : editingInstance.type === 'notes'
+                          ? 'Show Title Input'
                           : 'Show Month & Date'}
                       </span>
                       <input
@@ -1976,7 +2013,8 @@ export function SettingsWidgetsPanel({
                   editingInstance.type === 'briefing' ||
                   editingInstance.type === 'tasks' ||
                   editingInstance.type === 'agenda' ||
-                  editingInstance.type === 'project') && (
+                  editingInstance.type === 'project' ||
+                  editingInstance.type === 'notes') && (
                     /* Surface Mode: Glass Effect vs Solid Color */
                     <div className="sm:col-span-2 flex flex-col gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low p-3">
                       <div className="flex items-center justify-between gap-2">
@@ -1985,7 +2023,8 @@ export function SettingsWidgetsPanel({
                           editingInstance.type === 'briefing' ||
                           editingInstance.type === 'tasks' ||
                           editingInstance.type === 'agenda' ||
-                          editingInstance.type === 'project'
+                          editingInstance.type === 'project' ||
+                          editingInstance.type === 'notes'
                             ? 'Surface Effect'
                             : 'Watch Surface Effect'}
                         </span>

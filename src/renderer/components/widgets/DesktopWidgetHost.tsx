@@ -11,6 +11,7 @@ import { Clock3DWidget } from './Clock3DWidget';
 import { TasksWidget } from './TasksWidget';
 import { DigitalClockWidget } from './DigitalClockWidget';
 import { ProjectProgressWidget } from './ProjectProgressWidget';
+import { QuickNotesWidget } from './QuickNotesWidget';
 import { SysmonWidget } from './SysmonWidget';
 import { startTelemetryPoller } from './telemetry-poller';
 
@@ -45,8 +46,6 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     uptimeSeconds: 0,
     hostname: '',
   });
-  const [quickNote, setQuickNote] = useState('');
-  const [noteSaved, setNoteSaved] = useState(false);
   const [resizeMode, setResizeMode] = useState(false);
   const resizeTimerRef = useRef<number | null>(null);
   const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
@@ -364,7 +363,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     inst.type === 'briefing' ||
     inst.type === 'tasks' ||
     inst.type === 'agenda' ||
-    inst.type === 'project';
+    inst.type === 'project' ||
+    inst.type === 'notes';
 
   return (
     <div
@@ -563,30 +563,27 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             radius={inst.radius}
           />
         ) : inst.type === 'notes' ? (
-          <div className="flex flex-col gap-1.5 h-full" style={noDragStyle}>
-            <textarea
-              value={quickNote}
-              onChange={(e) => setQuickNote(e.target.value)}
-              placeholder="Quick desktop note..."
-              className="flex-1 w-full rounded bg-black/30 border border-white/10 p-2 text-xs text-white resize-none focus:outline-none focus:border-violet-400"
-            />
-            <button
-              type="button"
-              onClick={async () => {
-                if (!quickNote.trim()) return;
-                await window.twhDesk?.createNote({
-                  title: `Desktop Note (${now.toLocaleTimeString()})`,
-                  content: quickNote.trim(),
-                });
-                setQuickNote('');
-                setNoteSaved(true);
-                window.setTimeout(() => setNoteSaved(false), 2000);
-              }}
-              className="self-end px-2.5 py-1 rounded bg-violet-600 hover:bg-violet-500 text-[11px] font-semibold"
-            >
-              {noteSaved ? 'Saved!' : 'Save to Notes'}
-            </button>
-          </div>
+          <QuickNotesWidget
+            onSaveNote={async (noteTitle, noteContent) => {
+              await window.twhDesk?.createNote({
+                title: noteTitle,
+                content: noteContent,
+              });
+            }}
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            font={inst.font}
+            showRuledLines={inst.showDigitalTime ?? true}
+            showTitleInput={inst.showDate ?? true}
+            showWordCount={inst.extra ?? true}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
+            opacity={inst.opacity}
+            radius={inst.radius}
+          />
         ) : inst.type === 'sysmon' ? (
           <SysmonWidget
             telemetry={telemetry}
