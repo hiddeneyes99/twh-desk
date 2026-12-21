@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type {
   CalendarEventCategory,
   CalendarEventRecord,
@@ -532,12 +532,18 @@ export function CalendarPage({
   };
 
   const openCreateEvent = (dateKey = selectedDayKey) => {
+    const startStr = settings.calendar.workStart || '09:00';
+    const [sh, sm] = startStr.split(':').map(Number);
+    const nextHour = Number.isFinite(sh) ? Math.min(23, sh + 1) : 10;
+    const endStr = `${String(nextHour).padStart(2, '0')}:${String(
+      Number.isFinite(sm) ? sm : 0
+    ).padStart(2, '0')}`;
     setEditingEventId(null);
     setEvTitle('');
     setEvDate(dateKey);
     setEvAllDay(false);
-    setEvStartTime('09:00');
-    setEvEndTime('10:00');
+    setEvStartTime(startStr);
+    setEvEndTime(endStr);
     setEvCategory('meeting');
     setEvProjectId('');
     setEvDescription('');
@@ -715,7 +721,7 @@ export function CalendarPage({
         aria-label="Live Clock and Productivity Summary"
         className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch"
       >
-        <AnalogClock3D />
+        <AnalogClock3D displayMode={settings.calendar.clockDisplay} />
 
         <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* Today's Tasks */}
@@ -1018,6 +1024,18 @@ export function CalendarPage({
               ))}
             </div>
 
+            {(mode === 'week' || mode === 'day') && (
+              <span
+                title="Configured in Settings → Calendar → Working Hours"
+                className="hidden md:inline-flex items-center gap-1 rounded-md border border-outline-variant bg-surface-container-low px-2 py-1 font-mono text-[11px] text-on-surface-variant"
+              >
+                <span className="material-symbols-outlined text-xs text-secondary">
+                  schedule
+                </span>
+                {settings.calendar.workStart}–{settings.calendar.workEnd}
+              </span>
+            )}
+
             <button
               type="button"
               onClick={() => openCreateEvent(selectedDayKey)}
@@ -1044,31 +1062,74 @@ export function CalendarPage({
               </div>
             ) : mode === 'month' ? (
               <div className="flex-1 flex flex-col gap-1.5">
-                <div className="grid grid-cols-7 gap-1.5 text-center font-label text-label-sm text-on-surface-variant pb-1">
+                <div
+                  className={`grid ${
+                    settings.calendar.showWeekNumbers ? 'grid-cols-8' : 'grid-cols-7'
+                  } gap-1.5 text-center font-label text-label-sm text-on-surface-variant pb-1`}
+                >
+                  {settings.calendar.showWeekNumbers && (
+                    <div className="text-secondary/80">WK</div>
+                  )}
                   {orderedWeekdays.map((w) => (
                     <div key={w}>{w}</div>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-1.5 flex-1">
-                  {monthCells.map((cell) => {
+                <div
+                  className={`grid ${
+                    settings.calendar.showWeekNumbers ? 'grid-cols-8' : 'grid-cols-7'
+                  } gap-1.5 flex-1`}
+                >
+                  {monthCells.map((cell, idx) => {
                     const dayItems = itemsByDate.get(cell.key) ?? [];
                     const isToday = cell.key === todayKey;
                     const isSelected = cell.key === selectedDayKey;
+                    const isWorkDay = settings.calendar.workingDays.includes(
+                      WEEKDAYS[cell.date.getDay()]
+                    );
+                    const weekBadge =
+                      settings.calendar.showWeekNumbers && idx % 7 === 0 ? (() => {
+                        const d = new Date(
+                          Date.UTC(
+                            cell.date.getFullYear(),
+                            cell.date.getMonth(),
+                            cell.date.getDate()
+                          )
+                        );
+                        const dayNum = d.getUTCDay() || 7;
+                        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+                        const yearStart = new Date(
+                          Date.UTC(d.getUTCFullYear(), 0, 1)
+                        );
+                        const wk = Math.ceil(
+                          ((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7
+                        );
+                        return (
+                          <div
+                            key={`wk-${cell.key}`}
+                            className="min-h-[88px] rounded-lg border border-outline-variant/40 bg-surface-container-low/50 flex items-center justify-center font-mono text-xs text-secondary/85"
+                          >
+                            W{wk}
+                          </div>
+                        );
+                      })() : null;
                     return (
-                      <div
-                        key={cell.key}
-                        onClick={() => setSelectedDayKey(cell.key)}
-                        onDoubleClick={() => openCreateEvent(cell.key)}
-                        className={`min-h-[88px] rounded-lg border p-1.5 cursor-pointer transition-colors flex flex-col gap-1 ${
-                          isSelected
-                            ? 'border-primary bg-primary/10 ring-1 ring-primary/40'
-                            : isToday
-                            ? 'border-secondary/60 bg-secondary/5'
-                            : cell.inMonth
-                            ? 'border-outline-variant bg-surface-container-low hover:border-primary/40'
-                            : 'border-outline-variant/40 bg-surface-container-low/35 opacity-55'
-                        }`}
-                      >
+                      <Fragment key={cell.key}>
+                        {weekBadge}
+                        <div
+                          onClick={() => setSelectedDayKey(cell.key)}
+                          onDoubleClick={() => openCreateEvent(cell.key)}
+                          className={`min-h-[88px] rounded-lg border p-1.5 cursor-pointer transition-colors flex flex-col gap-1 ${
+                            isSelected
+                              ? 'border-primary bg-primary/10 ring-1 ring-primary/40'
+                              : isToday
+                              ? 'border-secondary/60 bg-secondary/5'
+                              : !cell.inMonth
+                              ? 'border-outline-variant/40 bg-surface-container-low/35 opacity-55'
+                              : isWorkDay
+                              ? 'border-outline-variant bg-surface-container-low hover:border-primary/40'
+                              : 'border-outline-variant/50 bg-surface/55 hover:border-primary/35'
+                          }`}
+                        >
                         <div className="flex items-center justify-between px-1">
                           <span
                             className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs ${
@@ -1107,6 +1168,7 @@ export function CalendarPage({
                           )}
                         </div>
                       </div>
+                      </Fragment>
                     );
                   })}
                 </div>
@@ -1117,6 +1179,9 @@ export function CalendarPage({
                   const dayItems = itemsByDate.get(wd.key) ?? [];
                   const isToday = wd.key === todayKey;
                   const isSelected = wd.key === selectedDayKey;
+                  const isWorkDay = settings.calendar.workingDays.includes(
+                    WEEKDAYS[wd.date.getDay()]
+                  );
                   return (
                     <div
                       key={wd.key}
@@ -1126,13 +1191,22 @@ export function CalendarPage({
                           ? 'border-primary bg-primary/10'
                           : isToday
                           ? 'border-secondary/60 bg-secondary/5'
-                          : 'border-outline-variant bg-surface-container-low'
+                          : isWorkDay
+                          ? 'border-outline-variant bg-surface-container-low'
+                          : 'border-outline-variant/50 bg-surface/55'
                       }`}
                     >
                       <div className="flex items-center justify-between border-b border-outline-variant pb-2">
-                        <span className="font-label text-label-sm text-on-surface-variant">
-                          {WEEKDAYS[wd.date.getDay()]}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-label text-label-sm text-on-surface-variant">
+                            {WEEKDAYS[wd.date.getDay()]}
+                          </span>
+                          {!isWorkDay && (
+                            <span className="rounded bg-surface-container-high px-1 py-0.5 font-mono text-[9px] text-on-surface-variant">
+                              OFF
+                            </span>
+                          )}
+                        </div>
                         <span
                           className={`inline-flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs ${
                             isToday
@@ -1441,18 +1515,23 @@ export function CalendarPage({
                           type="button"
                           title="Delete event"
                           onClick={() => {
+                            const performDelete = async () => {
+                              await window.twhDesk?.deleteCalendarEvent(
+                                item.event.id
+                              );
+                              setEvents((prev) =>
+                                prev.filter((x) => x.id !== item.event.id)
+                              );
+                              pushToast('Event deleted');
+                            };
+                            if (!settings.general.confirmDelete) {
+                              void performDelete();
+                              return;
+                            }
                             setConfirmState({
                               title: 'Delete Event',
                               message: `Delete "${item.title}"?`,
-                              onConfirm: async () => {
-                                await window.twhDesk?.deleteCalendarEvent(
-                                  item.event.id
-                                );
-                                setEvents((prev) =>
-                                  prev.filter((x) => x.id !== item.event.id)
-                                );
-                                pushToast('Event deleted');
-                              },
+                              onConfirm: performDelete,
                             });
                           }}
                           className="shrink-0 rounded p-1 hover:bg-black/20"

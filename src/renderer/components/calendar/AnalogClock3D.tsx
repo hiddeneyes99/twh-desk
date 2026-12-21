@@ -15,7 +15,16 @@ function getDayOfYear(d: Date): number {
   return Math.floor(diff / 86400000);
 }
 
-export function AnalogClock3D() {
+export type ClockDisplayMode =
+  | '3D Analog + Digital'
+  | 'Digital Only'
+  | 'Compact Header';
+
+export function AnalogClock3D({
+  displayMode = '3D Analog + Digital',
+}: {
+  displayMode?: ClockDisplayMode;
+}) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -49,6 +58,33 @@ export function AnalogClock3D() {
   const weekNum = getWeekNumber(now);
   const dayNum = getDayOfYear(now);
 
+  if (displayMode === 'Compact Header') {
+    return (
+      <div className="xl:col-span-7 relative overflow-hidden rounded-lg border border-outline bg-surface-container px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-md shadow-primary/10">
+        <div className="flex items-center gap-3">
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-tertiary animate-pulse" />
+          <span className="font-display text-headline-lg text-on-surface tabular-nums">
+            {timeStr}
+          </span>
+          <span className="rounded-md border border-secondary/40 bg-primary-container px-2 py-0.5 font-label text-label-sm text-secondary">
+            {ampm}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="font-body text-body-md text-on-surface-variant">
+            {dateLine}
+          </span>
+          <span className="rounded border border-outline bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-secondary tabular-nums">
+            W{weekNum}
+          </span>
+          <span className="rounded border border-outline bg-surface-container-low px-2 py-0.5 font-mono text-mono-sm text-on-surface-variant tabular-nums">
+            Day {dayNum}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="xl:col-span-7 relative overflow-hidden rounded-lg border border-outline bg-surface-container p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg shadow-primary/10">
       <img
@@ -61,17 +97,17 @@ export function AnalogClock3D() {
 
       {/* 3D Analog Clock + Live Digital Clock */}
       <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6">
-        {/* Outer Metallic 3D Bezel */}
-        <div
-          aria-label="Live 3D Analog Clock"
-          className="relative w-[168px] h-[168px] rounded-full shrink-0 p-[7px]"
-          style={{
-            background:
-              'conic-gradient(from 210deg, #2D3B66, #7545F5 22%, #131B33 45%, #36C5F0 68%, #1C2544 88%, #2D3B66)',
-            boxShadow:
-              '0 18px 38px rgba(3, 6, 18, 0.82), 0 0 32px rgba(117, 69, 245, 0.38), inset 0 2px 4px rgba(255,255,255,0.28)',
-          }}
-        >
+        {displayMode === '3D Analog + Digital' && (
+          <div
+            aria-label="Live 3D Analog Clock"
+            className="relative w-[168px] h-[168px] rounded-full shrink-0 p-[7px]"
+            style={{
+              background:
+                'conic-gradient(from 210deg, #2D3B66, #7545F5 22%, #131B33 45%, #36C5F0 68%, #1C2544 88%, #2D3B66)',
+              boxShadow:
+                '0 18px 38px rgba(3, 6, 18, 0.82), 0 0 32px rgba(117, 69, 245, 0.38), inset 0 2px 4px rgba(255,255,255,0.28)',
+            }}
+          >
           {/* Inner Recessed Obsidian Dial */}
           <div
             className="relative w-full h-full rounded-full border border-white/15 overflow-hidden"
@@ -226,6 +262,7 @@ export function AnalogClock3D() {
             />
           </div>
         </div>
+        )}
 
         {/* Live Digital Clock & Date Info */}
         <div className="flex flex-col gap-1.5">
