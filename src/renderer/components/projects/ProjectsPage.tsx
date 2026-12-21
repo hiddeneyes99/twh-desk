@@ -132,14 +132,35 @@ export function ProjectsPage({
         api.listProjects(),
         api.listTasks(),
       ]);
-      setProjects(projList);
+      if (settings.projects.archiveBehaviour === 'Auto-archive after 30 days') {
+        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        const toArchive = projList.filter((p) => {
+          if (p.status !== 'completed') return false;
+          const ms = new Date(p.updatedAt).getTime();
+          return !Number.isNaN(ms) && ms < cutoff;
+        });
+        if (toArchive.length > 0) {
+          const archivedMap = new Map<string, ProjectRecord>();
+          await Promise.all(
+            toArchive.map(async (p) => {
+              const updated = await api.updateProject(p.id, { status: 'archived' });
+              if (updated) archivedMap.set(p.id, updated);
+            })
+          );
+          setProjects(projList.map((p) => archivedMap.get(p.id) ?? p));
+        } else {
+          setProjects(projList);
+        }
+      } else {
+        setProjects(projList);
+      }
       setTasks(taskList);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load projects.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [settings.projects.archiveBehaviour]);
 
   useEffect(() => {
     void loadData();
@@ -387,11 +408,18 @@ export function ProjectsPage({
         return (prioOrder[a.priority] ?? 4) - (prioOrder[b.priority] ?? 4);
       }
       return (
-        computeProjectProgress(b, tasks).percent -
-        computeProjectProgress(a, tasks).percent
+        computeProjectProgress(b, tasks, settings.projects.progressCalc).percent -
+        computeProjectProgress(a, tasks, settings.projects.progressCalc).percent
       );
     });
-  }, [projects, statusFilter, combinedSearch, settings.projects.defaultSort, tasks]);
+  }, [
+    projects,
+    statusFilter,
+    combinedSearch,
+    settings.projects.defaultSort,
+    settings.projects.progressCalc,
+    tasks,
+  ]);
 
   const activeCount = useMemo(
     () => projects.filter((p) => p.status === 'active').length,
@@ -611,7 +639,11 @@ export function ProjectsPage({
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-lg">
           {visibleProjects.map((p) => {
-            const stats = computeProjectProgress(p, tasks);
+            const stats = computeProjectProgress(
+              p,
+              tasks,
+              settings.projects.progressCalc
+            );
             return (
               <article
                 key={p.id}
@@ -683,7 +715,7 @@ export function ProjectsPage({
                     <h3 className="mt-0.5 font-headline text-title-lg text-on-surface group-hover:text-secondary transition-colors truncate">
                       {p.name}
                     </h3>
-                    {p.description && (
+                    {p.description && settings.projects.cardAppearance !== 'Compact' && (
                       <p className="mt-1 font-body text-body-sm text-on-surface-variant line-clamp-2">
                         {p.description}
                       </p>
@@ -732,7 +764,11 @@ export function ProjectsPage({
           </div>
           <ul className="divide-y divide-outline-variant">
             {visibleProjects.map((p) => {
-              const stats = computeProjectProgress(p, tasks);
+              const stats = computeProjectProgress(
+              p,
+              tasks,
+              settings.projects.progressCalc
+            );
               return (
                 <li
                   key={p.id}
@@ -820,7 +856,22 @@ export function ProjectsPage({
                   e.preventDefault();
                   const id = draggedProjectId ?? e.dataTransfer.getData('text/plain');
                   setDraggedProjectId(null);
-                  if (id) void handleUpdateProject(id, { status: col.status });
+                  if (!id) return;
+                  const target = projects.find((pr) => pr.id === id);
+                  if (
+                    col.status === 'completed' &&
+                    target &&
+                    target.status !== 'completed' &&
+                    settings.projects.completionConfirm
+                  ) {
+                    setConfirmState({
+                      title: 'Complete Project',
+                      message: `Mark "${target.name}" as Completed?`,
+                      onConfirm: () => handleUpdateProject(id, { status: 'completed' }),
+                    });
+                    return;
+                  }
+                  void handleUpdateProject(id, { status: col.status });
                 }}
                 className="rounded-xl border border-outline-variant bg-surface-container flex flex-col min-h-[340px]"
               >
@@ -857,7 +908,11 @@ export function ProjectsPage({
 
                 <div className="p-2.5 flex flex-col gap-2.5">
                   {colProjects.map((p) => {
-                    const stats = computeProjectProgress(p, tasks);
+                    const stats = computeProjectProgress(
+              p,
+              tasks,
+              settings.projects.progressCalc
+            );
                     return (
                       <div
                         key={p.id}
@@ -959,9 +1014,18 @@ export function ProjectsPage({
             onClick={() => {
               const target = contextMenu.project;
               setContextMenu(null);
-              void handleUpdateProject(target.id, {
-                status: target.status === 'completed' ? 'active' : 'completed',
-              });
+              const nextStatus: ProjectStatus =
+                target.status === 'completed' ? 'active' : 'completed';
+              if (nextStatus === 'completed' && settings.projects.completionConfirm) {
+                setConfirmState({
+                  title: 'Complete Project',
+                  message: `Mark "${target.name}" as Completed?`,
+                  onConfirm: () =>
+                    handleUpdateProject(target.id, { status: 'completed' }),
+                });
+                return;
+              }
+              void handleUpdateProject(target.id, { status: nextStatus });
             }}
             className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
           >

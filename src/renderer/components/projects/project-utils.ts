@@ -154,9 +154,15 @@ export interface ProjectProgressStats {
   health: ProjectHealth;
 }
 
+export type ProjectProgressCalcMode =
+  | 'By Completed Tasks'
+  | 'By Weighted Milestones'
+  | 'Manual Percentage';
+
 export function computeProjectProgress(
   project: ProjectRecord,
-  allTasks: readonly TaskRecord[]
+  allTasks: readonly TaskRecord[],
+  progressCalc: ProjectProgressCalcMode = 'By Completed Tasks'
 ): ProjectProgressStats {
   const linked = allTasks.filter((t) => t.projectId === project.id);
   const completedTasks = linked.filter((t) => t.status === 'completed').length;
@@ -176,6 +182,24 @@ export function computeProjectProgress(
   let percent = 0;
   if (project.status === 'completed') {
     percent = 100;
+  } else if (progressCalc === 'By Weighted Milestones') {
+    if (totalMilestones > 0 && totalTasks > 0) {
+      percent = Math.round(
+        ((completedMilestones / totalMilestones) * 0.6 +
+          (completedTasks / totalTasks) * 0.4) *
+          100
+      );
+    } else if (totalMilestones > 0) {
+      percent = Math.round((completedMilestones / totalMilestones) * 100);
+    } else if (totalTasks > 0) {
+      percent = Math.round((completedTasks / totalTasks) * 100);
+    }
+  } else if (progressCalc === 'Manual Percentage') {
+    if (totalMilestones > 0) {
+      percent = Math.round((completedMilestones / totalMilestones) * 100);
+    } else if (totalTasks > 0) {
+      percent = Math.round((completedTasks / totalTasks) * 100);
+    }
   } else if (totalTasks > 0) {
     percent = Math.round((completedTasks / totalTasks) * 100);
   } else if (totalMilestones > 0) {

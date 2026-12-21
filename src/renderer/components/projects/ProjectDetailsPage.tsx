@@ -153,6 +153,7 @@ export function ProjectDetailsPage({
     () => new Set()
   );
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false);
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [newTag, setNewTag] = useState('');
 
@@ -203,8 +204,13 @@ export function ProjectDetailsPage({
   );
 
   const progress = useMemo(
-    () => computeProjectProgress(project, allTasks),
-    [project, allTasks]
+    () =>
+      computeProjectProgress(
+        project,
+        allTasks,
+        settings.projects.progressCalc
+      ),
+    [project, allTasks, settings.projects.progressCalc]
   );
 
   const toggleExpandTask = (taskId: string) => {
@@ -564,11 +570,18 @@ export function ProjectDetailsPage({
 
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              if (
+                project.status !== 'completed' &&
+                settings.projects.completionConfirm
+              ) {
+                setConfirmCompleteOpen(true);
+                return;
+              }
               void onUpdateProject(project.id, {
                 status: project.status === 'completed' ? 'active' : 'completed',
-              })
-            }
+              });
+            }}
             className={`twh-btn ${
               project.status === 'completed'
                 ? 'twh-btn-secondary text-tertiary'
@@ -604,26 +617,32 @@ export function ProjectDetailsPage({
 
       {/* Hero Cover Banner with Top-Right Edit Banner Button */}
       <section className="rounded-xl border border-outline-variant bg-surface-container overflow-hidden">
-        <div className="relative">
-          <ProjectCoverBanner
-            coverImage={project.coverImage}
-            coverSettings={project.coverSettings}
-            className="h-36"
-          />
-          <button
-            type="button"
-            onClick={onEditBanner}
-            title="Edit banner image, URL, crop & overlay"
-            className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/55 px-2.5 py-1 font-label text-label-sm text-white backdrop-blur-md transition-colors hover:bg-black/75"
-          >
-            <span className="material-symbols-outlined text-sm" aria-hidden="true">
-              edit
-            </span>
-            <span>Edit Banner</span>
-          </button>
-        </div>
+        {settings.projects.coverVisibility && (
+          <div className="relative">
+            <ProjectCoverBanner
+              coverImage={project.coverImage}
+              coverSettings={project.coverSettings}
+              className="h-36"
+            />
+            <button
+              type="button"
+              onClick={onEditBanner}
+              title="Edit banner image, URL, crop & overlay"
+              className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/55 px-2.5 py-1 font-label text-label-sm text-white backdrop-blur-md transition-colors hover:bg-black/75"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                edit
+              </span>
+              <span>Edit Banner</span>
+            </button>
+          </div>
+        )}
 
-        <div className="px-gutter-xl pb-gutter-xl -mt-8 relative flex flex-col gap-gutter-md">
+        <div
+          className={`px-gutter-xl pb-gutter-xl ${
+            settings.projects.coverVisibility ? '-mt-8' : 'pt-4'
+          } relative flex flex-col gap-gutter-md`}
+        >
           <div className="flex flex-wrap items-end justify-between gap-gutter-md">
             <div className="flex items-end gap-4 min-w-0 flex-1">
               <ProjectIconBadge
@@ -1550,6 +1569,17 @@ export function ProjectDetailsPage({
         availableProjects={[project]}
         onClose={() => setCreateTaskOpen(false)}
         onCreate={onCreateTask}
+      />
+
+      <ConfirmDialog
+        open={confirmCompleteOpen}
+        title="Complete Project"
+        message={`Mark "${project.name}" as Completed?`}
+        onCancel={() => setConfirmCompleteOpen(false)}
+        onConfirm={() => {
+          setConfirmCompleteOpen(false);
+          void onUpdateProject(project.id, { status: 'completed' });
+        }}
       />
 
       <ConfirmDialog

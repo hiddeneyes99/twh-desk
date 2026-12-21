@@ -12,6 +12,7 @@ import {
 import { CustomDropdown } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
 import { ImageCropModal } from '../common/ImageCropModal';
+import { useAppSettings } from '../../contexts/SettingsContext';
 import { ProjectCoverBanner } from './ProjectCoverBanner';
 import { ProjectIconBadge } from './ProjectIconBadge';
 import {
@@ -44,12 +45,18 @@ export function ProjectModal({
   onCreate,
   onUpdate,
 }: ProjectModalProps) {
+  const { settings } = useAppSettings();
+  const defaultProjectPriority: ProjectPriority =
+    settings.projects.defaultPriority === 'critical'
+      ? 'urgent'
+      : settings.projects.defaultPriority;
+
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [brief, setBrief] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [status, setStatus] = useState<ProjectStatus>(defaultStatus);
-  const [priority, setPriority] = useState<ProjectPriority>('medium');
+  const [priority, setPriority] = useState<ProjectPriority>(defaultProjectPriority);
   const [startDate, setStartDate] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [iconType, setIconType] = useState<ProjectIconType>('icon');
@@ -95,7 +102,7 @@ export function ProjectModal({
       setBrief('');
       setTagsText('');
       setStatus(defaultStatus);
-      setPriority('medium');
+      setPriority(defaultProjectPriority);
       setStartDate('');
       setTargetDate('');
       setIconType('icon');
@@ -106,7 +113,7 @@ export function ProjectModal({
       setCoverUrlInput('');
     }
     setError(null);
-  }, [open, editingProject, defaultStatus]);
+  }, [open, editingProject, defaultStatus, defaultProjectPriority]);
 
   useEffect(() => {
     if (!open) return;
