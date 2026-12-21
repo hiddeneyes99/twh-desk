@@ -1110,10 +1110,35 @@ export function SettingsPage({
                       })()}
                       <div className="relative z-10 flex flex-col gap-1">
                         <span className="font-headline text-headline-md text-on-surface">
-                          {d.greeting}
+                          {(() => {
+                            const hr = new Date().getHours();
+                            const autoTime =
+                              hr >= 5 && hr < 12
+                                ? 'Good Morning'
+                                : hr >= 12 && hr < 17
+                                ? 'Good Afternoon'
+                                : hr >= 17 && hr < 21
+                                ? 'Good Evening'
+                                : 'Good Night';
+                            const nm = (d.userName ?? 'Afsar').trim();
+                            const ttl =
+                              d.greetingTitle && d.greetingTitle !== 'None'
+                                ? d.greetingTitle
+                                : '';
+                            const fullNm = [ttl, nm].filter(Boolean).join(' ');
+                            const mode = d.greetingMode ?? 'Auto Time-of-Day';
+                            if (mode === 'Custom' && d.greeting.trim()) {
+                              return d.greeting
+                                .replace(/\{name\}/gi, fullNm || nm || 'there')
+                                .replace(/\{time\}/gi, autoTime);
+                            }
+                            const prefix =
+                              mode === 'Welcome Back' ? 'Welcome back' : autoTime;
+                            return fullNm ? `${prefix}, ${fullNm}!` : prefix;
+                          })()}
                         </span>
                         <span className="font-body text-body-sm text-on-surface-variant">
-                          Command Overview
+                          {(d.subtitleTagline ?? '').trim() || 'Stay focused. Make it count.'}
                         </span>
                       </div>
                       {d.showSectionImages && (
@@ -1339,19 +1364,114 @@ export function SettingsPage({
                   />
                 </SettingRow>
                 <SettingRow
-                  title="Custom Greeting"
-                  description="Displayed at the top of the Dashboard."
+                  title="Your Name"
+                  description="Just enter your name—TWH Desk greets you automatically."
                 >
                   <input
                     type="text"
-                    value={d.greeting}
+                    value={d.userName ?? 'Afsar'}
+                    placeholder="e.g. Afsar"
                     onChange={(e) =>
                       updateSettings((prev) => ({
                         ...prev,
-                        dashboard: { ...prev.dashboard, greeting: e.target.value },
+                        dashboard: { ...prev.dashboard, userName: e.target.value },
                       }))
                     }
                     className="w-64 rounded-lg border border-outline bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </SettingRow>
+                <SettingRow
+                  title="Title / Honorific"
+                  description="Optional prefix like Boss, Sir, Chief, or Captain."
+                >
+                  <CustomDropdown
+                    value={d.greetingTitle ?? 'None'}
+                    options={[
+                      { value: 'None', label: 'None (Name only)' },
+                      { value: 'Boss', label: 'Boss' },
+                      { value: 'Sir', label: 'Sir' },
+                      { value: 'Chief', label: 'Chief' },
+                      { value: 'Captain', label: 'Captain' },
+                    ]}
+                    onChange={(v) =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        dashboard: { ...prev.dashboard, greetingTitle: v },
+                      }))
+                    }
+                  />
+                </SettingRow>
+                <SettingRow
+                  title="Greeting Style"
+                  description="Auto shifts between Morning, Afternoon, Evening & Night."
+                >
+                  <CustomDropdown
+                    value={d.greetingMode ?? 'Auto Time-of-Day'}
+                    options={[
+                      { value: 'Auto Time-of-Day', label: 'Auto Time-of-Day' },
+                      { value: 'Welcome Back', label: 'Welcome Back' },
+                      { value: 'Custom', label: 'Custom Template' },
+                    ]}
+                    onChange={(v) =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        dashboard: { ...prev.dashboard, greetingMode: v },
+                      }))
+                    }
+                  />
+                </SettingRow>
+                {(d.greetingMode ?? 'Auto Time-of-Day') === 'Custom' && (
+                  <SettingRow
+                    title="Custom Greeting"
+                    description="Supports {name} and {time} placeholders."
+                  >
+                    <input
+                      type="text"
+                      value={d.greeting}
+                      placeholder="e.g. {time}, {name}!"
+                      onChange={(e) =>
+                        updateSettings((prev) => ({
+                          ...prev,
+                          dashboard: { ...prev.dashboard, greeting: e.target.value },
+                        }))
+                      }
+                      className="w-64 rounded-lg border border-outline bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  </SettingRow>
+                )}
+                <SettingRow
+                  title="Daily Tagline / Mantra"
+                  description="Leave empty for an automatic time-of-day tagline."
+                >
+                  <input
+                    type="text"
+                    value={d.subtitleTagline ?? ''}
+                    placeholder="Auto time-of-day tagline"
+                    onChange={(e) =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        dashboard: {
+                          ...prev.dashboard,
+                          subtitleTagline: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-64 rounded-lg border border-outline bg-surface-container-low px-3 py-2 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                  />
+                </SettingRow>
+                <SettingRow
+                  title="Dynamic Time-of-Day Icon"
+                  description="Show Sun, Twilight, or Moon icon beside your greeting."
+                >
+                  <ToggleSwitch
+                    checked={d.showGreetingIcon ?? true}
+                    label="Show time icon"
+                    onChange={(v) =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        dashboard: { ...prev.dashboard, showGreetingIcon: v },
+                      }))
+                    }
                   />
                 </SettingRow>
               </SettingGroup>

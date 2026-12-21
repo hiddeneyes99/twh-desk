@@ -107,6 +107,11 @@ export interface AppSettings {
   dashboard: {
     layout: 'Command Grid' | 'Focus Split' | 'Compact Overview';
     greeting: string;
+    userName?: string;
+    greetingTitle?: 'None' | 'Boss' | 'Sir' | 'Chief' | 'Captain';
+    greetingMode?: 'Auto Time-of-Day' | 'Welcome Back' | 'Custom';
+    subtitleTagline?: string;
+    showGreetingIcon?: boolean;
     showSummary: boolean;
     showUpcoming: boolean;
     showProjects: boolean;
@@ -650,7 +655,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   },
   dashboard: {
     layout: 'Command Grid',
-    greeting: 'Good morning',
+    greeting: '',
+    userName: 'Afsar',
+    greetingTitle: 'None',
+    greetingMode: 'Auto Time-of-Day',
+    subtitleTagline: '',
+    showGreetingIcon: true,
     showSummary: true,
     showUpcoming: true,
     showProjects: true,

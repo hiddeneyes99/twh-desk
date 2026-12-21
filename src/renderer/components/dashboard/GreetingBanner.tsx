@@ -16,20 +16,68 @@ interface GreetingBannerProps {
   now: Date;
 }
 
-function getGreetingLabel(hour: number): string {
-  if (hour < 12) return 'Good Morning';
-  if (hour < 17) return 'Good Afternoon';
-  return 'Good Evening';
+function getGreetingMeta(hour: number): {
+  key: 'Good Morning' | 'Good Afternoon' | 'Good Evening' | 'Good Night';
+  icon: string;
+  autoTagline: string;
+} {
+  if (hour >= 5 && hour < 12) {
+    return {
+      key: 'Good Morning',
+      icon: 'wb_sunny',
+      autoTagline: 'Fresh morning, clean slate. Let’s build momentum.',
+    };
+  }
+  if (hour >= 12 && hour < 17) {
+    return {
+      key: 'Good Afternoon',
+      icon: 'light_mode',
+      autoTagline: 'Stay focused. Make it count.',
+    };
+  }
+  if (hour >= 17 && hour < 21) {
+    return {
+      key: 'Good Evening',
+      icon: 'wb_twilight',
+      autoTagline: 'Wrap up key priorities cleanly.',
+    };
+  }
+  return {
+    key: 'Good Night',
+    icon: 'bedtime',
+    autoTagline: 'Deep night focus — keep it calm and sharp.',
+  };
 }
 
 export function GreetingBanner({ now }: GreetingBannerProps) {
   const { settings, isLight } = useAppSettings();
   const { dashboard, general } = settings;
   const zonedNow = getZonedDate(now, general.timezone);
-  const greeting = translateLabel(
-    getGreetingLabel(zonedNow.getHours()),
-    general.language
-  );
+  const meta = getGreetingMeta(zonedNow.getHours());
+  const timeGreeting = translateLabel(meta.key, general.language);
+  const name = (dashboard.userName ?? 'Afsar').trim();
+  const title =
+    dashboard.greetingTitle && dashboard.greetingTitle !== 'None'
+      ? dashboard.greetingTitle
+      : '';
+  const addressedName = [title, name].filter(Boolean).join(' ');
+  const mode = dashboard.greetingMode ?? 'Auto Time-of-Day';
+  const showIcon = dashboard.showGreetingIcon ?? true;
+  const tagline = (dashboard.subtitleTagline ?? '').trim() || meta.autoTagline;
+
+  let prefixText = timeGreeting;
+  let highlightName = addressedName ? `${addressedName}!` : '';
+
+  if (mode === 'Welcome Back') {
+    prefixText = translateLabel('Welcome back', general.language);
+  } else if (mode === 'Custom' && dashboard.greeting?.trim()) {
+    const raw = dashboard.greeting
+      .replace(/\{name\}/gi, addressedName || name || 'there')
+      .replace(/\{time\}/gi, timeGreeting);
+    prefixText = raw;
+    highlightName = '';
+  }
+
   const fullDate = formatDateBySetting(zonedNow, general.dateFormat, {
     withWeekday: true,
   });
@@ -95,25 +143,26 @@ export function GreetingBanner({ now }: GreetingBannerProps) {
             data-design-text-token="display-md"
             className="font-headline text-display-md text-on-surface"
           >
-            {dashboard.greeting?.trim() ? (
-              dashboard.greeting
-            ) : (
+            {prefixText}
+            {highlightName && (
               <>
-                {greeting}, <span className="text-secondary">Afsar!</span>{' '}
+                , <span className="text-secondary">{highlightName}</span>
               </>
+            )}{' '}
+            {showIcon && (
+              <span
+                className="material-symbols-outlined text-warning align-middle"
+                aria-hidden="true"
+              >
+                {meta.icon}
+              </span>
             )}
-            <span
-              className="material-symbols-outlined text-warning align-middle"
-              aria-hidden="true"
-            >
-              waving_hand
-            </span>
           </h1>
           <p
             data-design-text-token="body-md"
             className="font-body text-body-md text-on-surface-variant"
           >
-            Stay focused. Make it count.
+            {tagline}
           </p>
           <div className="mt-2 flex items-center gap-gutter-sm text-on-surface-variant">
             <span

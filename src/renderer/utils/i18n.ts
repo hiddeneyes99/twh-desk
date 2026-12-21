@@ -23,6 +23,8 @@ const DICTIONARY: Record<AppLanguage, Record<string, string>> = {
     'Good Morning': 'Good Morning',
     'Good Afternoon': 'Good Afternoon',
     'Good Evening': 'Good Evening',
+    'Good Night': 'Good Night',
+    'Welcome back': 'Welcome back',
   },
   'English (UK)': {
     Dashboard: 'Dashboard',
@@ -36,6 +38,8 @@ const DICTIONARY: Record<AppLanguage, Record<string, string>> = {
     'Good Morning': 'Good Morning',
     'Good Afternoon': 'Good Afternoon',
     'Good Evening': 'Good Evening',
+    'Good Night': 'Good Night',
+    'Welcome back': 'Welcome back',
   },
   Hindi: {
     Dashboard: 'डैशबोर्ड',
@@ -49,6 +53,8 @@ const DICTIONARY: Record<AppLanguage, Record<string, string>> = {
     'Good Morning': 'सुप्रभात',
     'Good Afternoon': 'शुभ दोपहर',
     'Good Evening': 'शुभ संध्या',
+    'Good Night': 'शुभ रात्रि',
+    'Welcome back': 'वापसी पर स्वागत है',
   },
   German: {
     Dashboard: 'Dashboard',
@@ -62,6 +68,8 @@ const DICTIONARY: Record<AppLanguage, Record<string, string>> = {
     'Good Morning': 'Guten Morgen',
     'Good Afternoon': 'Guten Tag',
     'Good Evening': 'Guten Abend',
+    'Good Night': 'Gute Nacht',
+    'Welcome back': 'Willkommen zurück',
   },
   Japanese: {
     Dashboard: 'ダッシュボード',
@@ -75,6 +83,8 @@ const DICTIONARY: Record<AppLanguage, Record<string, string>> = {
     'Good Morning': 'おはようございます',
     'Good Afternoon': 'こんにちは',
     'Good Evening': 'こんばんは',
+    'Good Night': 'おやすみなさい',
+    'Welcome back': 'おかえりなさい',
   },
 };
 
