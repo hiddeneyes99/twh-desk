@@ -7,7 +7,7 @@ import {
   type WidgetSize,
 } from '../../../shared/settings';
 import { CustomDropdown } from '../common/CustomDropdown';
-import { AgendaCalendarWidget } from '../widgets/AgendaCalendarWidget';
+import { AGENDA_FACES, AgendaCalendarWidget } from '../widgets/AgendaCalendarWidget';
 import { BriefingWidget } from '../widgets/BriefingWidget';
 import { Clock3DWidget } from '../widgets/Clock3DWidget';
 import { TasksWidget } from '../widgets/TasksWidget';
@@ -36,7 +36,7 @@ interface WidgetCatalogItem {
 export const WIDGET_CATALOG: WidgetCatalogItem[] = [
   { type: 'briefing', name: "Today's Briefing", category: 'Productivity', desc: '4 modern daily command faces (Executive Glass, Focus Strip, Split Agenda & Compact Pill) with live tasks & next event.', sizes: ['S', 'M', 'L', 'W'], styles: ['Executive Glass', 'Focus Strip', 'Split Agenda', 'Compact Pill'] },
   { type: 'tasks', name: "Today's Tasks", category: 'Productivity', desc: '4 distinct action-checklist faces (Minimal Checklist, Timeline Queue, Kanban Strip & Floating Pills) with Quick-Add & filters.', sizes: ['S', 'M', 'L', 'W'], styles: ['Minimal Checklist', 'Timeline Queue', 'Kanban Strip', 'Floating Pills'] },
-  { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: '4 modern Calendar + Schedule faces (Calendar Split, Week Strip, Month Grid & Upcoming Feed) with interactive date filter & quick-add event.', sizes: ['S', 'M', 'L', 'W'], styles: ['Calendar Split', 'Week Strip', 'Month Grid', 'Upcoming Feed'] },
+  { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: '6 modern Calendar + Schedule faces (Calendar Split, Week Strip, Month Grid, Upcoming Feed, Lavender Event & Obsidian Dots).', sizes: ['S', 'M', 'L', 'W'], styles: AGENDA_FACES.map((f) => f.label) },
   { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: 'Live active projects with real task completion progress bars.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Frosted Glass', 'Cyber HUD', 'Minimal'] },
   { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
   { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: '7 live 3D watchfaces featuring Anime Mt. Fuji (Sunrise/Day/Sunset/Night), Transparent Liquid Glass, Obsidian, Tourbillon, Aurora, Ceramic & Orbitron.', sizes: ['S', 'M', 'L', 'W'], styles: ['Mt. Fuji', 'Liquid Glass', 'Obsidian', 'Tourbillon', 'Aurora', 'Ceramic', 'Orbitron'] },

@@ -5,17 +5,23 @@ export type AgendaFaceId =
   | 'calendar-split'
   | 'week-strip'
   | 'month-grid'
-  | 'upcoming-feed';
+  | 'upcoming-feed'
+  | 'lavender-event'
+  | 'obsidian-dots';
 
 export const AGENDA_FACES: { id: AgendaFaceId; label: string }[] = [
   { id: 'calendar-split', label: 'Calendar Split' },
   { id: 'week-strip', label: 'Week Strip' },
   { id: 'month-grid', label: 'Month Grid' },
   { id: 'upcoming-feed', label: 'Upcoming Feed' },
+  { id: 'lavender-event', label: 'Lavender Event' },
+  { id: 'obsidian-dots', label: 'Obsidian Dots' },
 ];
 
 export function normalizeAgendaStyle(style?: string): AgendaFaceId {
   const s = (style ?? '').toLowerCase();
+  if (s.includes('lavender') || s.includes('pastel')) return 'lavender-event';
+  if (s.includes('obsidian') || s.includes('dot')) return 'obsidian-dots';
   if (s.includes('week') || s.includes('neon')) return 'week-strip';
   if (s.includes('month') || s.includes('minimal')) return 'month-grid';
   if (s.includes('upcoming') || s.includes('feed') || s.includes('midnight')) {
@@ -224,13 +230,25 @@ export function AgendaCalendarWidget({
     return rows.sort((a, b) => a.date.localeCompare(b.date));
   }, [events, tasks, showTaskDeadlines, effectiveAccent]);
 
-  const dateHasItems = useMemo(() => {
-    const map = new Map<string, string>();
+  const dateColorsMap = useMemo(() => {
+    const map = new Map<string, string[]>();
     for (const row of allEntries) {
-      if (!map.has(row.date)) map.set(row.date, row.color);
+      const list = map.get(row.date) ?? [];
+      if (list.length < 3) {
+        list.push(row.color);
+        map.set(row.date, list);
+      }
     }
     return map;
   }, [allEntries]);
+
+  const dateHasItems = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const [k, colors] of dateColorsMap.entries()) {
+      if (colors[0]) map.set(k, colors[0]);
+    }
+    return map;
+  }, [dateColorsMap]);
 
   const selectedEntries = useMemo(() => {
     const exact = allEntries.filter((r) => r.date === selectedDate);
@@ -284,6 +302,44 @@ export function AgendaCalendarWidget({
       };
     });
   }, [todayKey]);
+
+  const selectedDateParts = useMemo(() => {
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const dt = new Date(
+      y || new Date().getFullYear(),
+      (m || new Date().getMonth() + 1) - 1,
+      d || new Date().getDate()
+    );
+    return {
+      dayNum: String(dt.getDate()),
+      monthYear: dt.toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      }),
+    };
+  }, [selectedDate]);
+
+  const sundayCells = useMemo(() => {
+    const first = new Date(viewMonth.year, viewMonth.month, 1);
+    const daysInMonth = new Date(
+      viewMonth.year,
+      viewMonth.month + 1,
+      0
+    ).getDate();
+    const startOffset = first.getDay(); // Sunday = 0
+    const totalCells = startOffset + daysInMonth > 35 ? 42 : 35;
+    const cells: Array<{ day: number; key: string; inMonth: boolean }> = [];
+
+    for (let i = 0; i < totalCells; i++) {
+      const d = new Date(viewMonth.year, viewMonth.month, 1 - startOffset + i);
+      cells.push({
+        day: d.getDate(),
+        key: toDateKey(d),
+        inMonth: d.getMonth() === viewMonth.month,
+      });
+    }
+    return cells;
+  }, [viewMonth]);
 
   const monthTitle = new Date(
     viewMonth.year,
@@ -676,6 +732,255 @@ export function AgendaCalendarWidget({
               </span>
             )}
           </div>
+        </div>
+      )}
+
+      {/* FACE 5: LAVENDER EVENT (Pastel / Glass Big Day + Create Event CTA) */}
+      {face === 'lavender-event' && (
+        <div
+          className={`flex flex-col justify-between gap-1.5 h-full min-h-0 -m-3 p-3 ${
+            dialMode === 'solid' && isNeutralClear
+              ? 'bg-white/95 text-slate-900'
+              : ''
+          }`}
+          style={{ borderRadius: `${radius}px` }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div
+                className="text-2xl font-extrabold leading-none tracking-tight"
+                style={{
+                  color:
+                    dialMode === 'solid' && isNeutralClear
+                      ? '#9353D3'
+                      : effectiveAccent,
+                }}
+              >
+                {selectedDateParts.dayNum}
+              </div>
+              <div
+                className={`text-[11px] font-semibold mt-0.5 truncate ${
+                  dialMode === 'solid' && isNeutralClear
+                    ? 'text-slate-800'
+                    : 'text-white/90'
+                }`}
+              >
+                {selectedDateParts.monthYear}
+              </div>
+            </div>
+
+            {/* Mini Calendar Badge Icon */}
+            <div className="shrink-0 w-9 h-9 rounded-lg border border-black/10 bg-white shadow-sm overflow-hidden flex flex-col">
+              <div className="h-2.5 bg-rose-500 flex items-center justify-around px-1">
+                <span className="h-1 w-1 rounded-full bg-white/90" />
+                <span className="h-1 w-1 rounded-full bg-white/90" />
+              </div>
+              <div className="flex-1 flex items-center justify-center">
+                <span className="h-4 w-4 rounded-full bg-purple-100 text-purple-600 text-[8px] font-bold flex items-center justify-center">
+                  L
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`grid grid-cols-7 gap-0.5 text-center rounded-md py-0.5 px-1 ${
+              dialMode === 'solid' && isNeutralClear
+                ? 'bg-purple-50 text-purple-600'
+                : 'bg-white/10 text-purple-200'
+            }`}
+          >
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <span key={d} className="text-[8px] font-semibold">
+                {d}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-0.5 flex-1">
+            {sundayCells.map((cell) => {
+              const isSelected = cell.key === selectedDate;
+              const isToday = cell.key === todayKey;
+              const hasDot = showEventDots && dateHasItems.has(cell.key);
+              const lightCard = dialMode === 'solid' && isNeutralClear;
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  onClick={() => setSelectedDate(cell.key)}
+                  className={`relative flex items-center justify-center rounded-md text-[10px] font-medium transition-colors ${
+                    isSelected
+                      ? 'text-white font-bold'
+                      : isToday
+                      ? lightCard
+                        ? 'bg-purple-100 text-purple-700 font-bold'
+                        : 'bg-white/15 text-cyan-200 font-bold'
+                      : cell.inMonth
+                      ? lightCard
+                        ? 'text-slate-800 hover:bg-purple-50'
+                        : 'text-white/90 hover:bg-white/10'
+                      : lightCard
+                      ? 'text-slate-300'
+                      : 'text-slate-500/70'
+                  }`}
+                  style={
+                    isSelected
+                      ? { backgroundColor: lightCard ? '#9353D3' : effectiveAccent }
+                      : undefined
+                  }
+                >
+                  <span>{String(cell.day).padStart(2, '0')}</span>
+                  {hasDot && !isSelected && (
+                    <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-rose-400" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {quickAddForm}
+
+          {showQuickAdd && onQuickAddEvent && !adding && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="mx-auto px-5 py-1 rounded-full text-[11px] font-semibold text-white shadow transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor:
+                  dialMode === 'solid' && isNeutralClear
+                    ? '#9353D3'
+                    : effectiveAccent,
+              }}
+            >
+              Create Event
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* FACE 6: OBSIDIAN DOTS (Dark Minimalist Month + Multi-Color Event Dots) */}
+      {face === 'obsidian-dots' && (
+        <div
+          className={`flex flex-col justify-between gap-1.5 h-full min-h-0 ${
+            dialMode === 'solid' && isNeutralClear
+              ? '-m-3 p-3 bg-[#0D101B] text-white'
+              : ''
+          }`}
+          style={{ borderRadius: `${radius}px` }}
+        >
+          <div className="flex items-center justify-between gap-2 px-1">
+            <button
+              type="button"
+              onClick={() => shiftMonth(-1)}
+              className="h-6 w-6 rounded-full border border-white/12 bg-white/5 hover:bg-white/15 flex items-center justify-center text-xs text-slate-200"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={resetToday}
+              className="text-xs font-bold tracking-wide text-white hover:text-cyan-200 transition-colors"
+            >
+              {new Date(viewMonth.year, viewMonth.month, 1).toLocaleDateString(
+                'en-US',
+                { month: 'long', year: 'numeric' }
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => shiftMonth(1)}
+              className="h-6 w-6 rounded-full border border-white/12 bg-white/5 hover:bg-white/15 flex items-center justify-center text-xs text-slate-200"
+            >
+              ›
+            </button>
+          </div>
+
+          <div className="grid grid-cols-7 gap-0.5 text-center">
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+              <span
+                key={d}
+                className="text-[9px] font-medium text-slate-400"
+              >
+                {d}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-y-1 gap-x-0.5 flex-1">
+            {monthCells.map((cell) => {
+              const isSelected = cell.key === selectedDate;
+              const isToday = cell.key === todayKey;
+              const dots = showEventDots
+                ? dateColorsMap.get(cell.key) ?? []
+                : [];
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  onClick={() => setSelectedDate(cell.key)}
+                  className="flex flex-col items-center justify-center rounded-full py-0.5 transition-colors hover:bg-white/8"
+                >
+                  <span
+                    className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-semibold ${
+                      isSelected
+                        ? 'text-white font-bold shadow'
+                        : isToday
+                        ? 'bg-white/15 text-cyan-200 font-bold'
+                        : cell.inMonth
+                        ? 'text-slate-100'
+                        : 'text-slate-600'
+                    }`}
+                    style={
+                      isSelected
+                        ? {
+                            backgroundColor: isNeutralClear
+                              ? '#8168F6'
+                              : effectiveAccent,
+                          }
+                        : undefined
+                    }
+                  >
+                    {cell.day}
+                  </span>
+                  <div className="flex items-center justify-center gap-0.5 h-1.5 mt-0.5">
+                    {dots.map((clr, idx) => (
+                      <span
+                        key={idx}
+                        className="h-1 w-1 rounded-full"
+                        style={{
+                          backgroundColor:
+                            idx === 0
+                              ? clr || '#2DD4BF'
+                              : idx === 1
+                              ? '#F472B6'
+                              : '#FB923C',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {quickAddForm}
+
+          {showQuickAdd && onQuickAddEvent && !adding && (
+            <div className="flex items-center justify-between text-[10px] text-slate-300 px-1">
+              <span className="truncate">
+                {selectedEntries[0]
+                  ? selectedEntries[0].title
+                  : `${formatShortDate(selectedDate)} · Clear`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                className="text-cyan-300 hover:text-cyan-200 font-semibold shrink-0 ml-2"
+              >
+                + Add
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
