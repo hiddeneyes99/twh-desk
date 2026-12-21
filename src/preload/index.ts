@@ -322,6 +322,15 @@ const api: TwhDeskApi = {
       ipcRenderer.removeListener('widget:updated', listener);
     };
   },
+  onQuickNoteTrigger: (callback: () => void): (() => void) => {
+    const listener = () => {
+      callback();
+    };
+    ipcRenderer.on('widget:quick-note-trigger', listener);
+    return () => {
+      ipcRenderer.removeListener('widget:quick-note-trigger', listener);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('twhDesk', api);

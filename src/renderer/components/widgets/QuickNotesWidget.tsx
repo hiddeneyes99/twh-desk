@@ -34,6 +34,7 @@ export interface QuickNoteItem {
 interface QuickNotesWidgetProps {
   notes: QuickNoteItem[];
   onSaveNote?: (title: string, content: string) => Promise<void> | void;
+  composeTrigger?: number;
   initialStyle?: string;
   accent?: string;
   compact?: boolean;
@@ -68,11 +69,12 @@ function stripMarkdownPreview(raw: string): string {
 export function QuickNotesWidget({
   notes,
   onSaveNote,
+  composeTrigger = 0,
   initialStyle,
   accent = '#F59E0B',
   compact = false,
   font = 'sans',
-  showRuledLines = true,
+  showRuledLines = false,
   showTitleInput = true,
   showQuickAddShortcut = true,
   dialMode = 'glass',
@@ -91,11 +93,20 @@ export function QuickNotesWidget({
   const [content, setContent] = useState('');
   const [saved, setSaved] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [boxH, setBoxH] = useState(compact ? 165 : 210);
 
   useEffect(() => {
     setFace(normalizeNotesStyle(initialStyle));
   }, [initialStyle]);
+
+  useEffect(() => {
+    if (composeTrigger > 0) {
+      setSelectedNoteId(null);
+      setComposing(true);
+      window.setTimeout(() => textareaRef.current?.focus(), 40);
+    }
+  }, [composeTrigger]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -259,10 +270,15 @@ export function QuickNotesWidget({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {saved && (
             <span className="text-[9px] font-semibold text-emerald-400">
               Saved ✓
+            </span>
+          )}
+          {!composing && !selectedNote && (
+            <span className="text-[9px] font-mono opacity-55 hidden sm:inline">
+              Ctrl+Q
             </span>
           )}
           {showQuickAddShortcut && onSaveNote && !composing && (
@@ -300,9 +316,17 @@ export function QuickNotesWidget({
             />
           )}
           <textarea
+            ref={textareaRef}
+            autoFocus={!showTitleInput}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Write a quick note..."
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                void handleSave();
+              }
+            }}
+            placeholder="Write a quick note... (Ctrl+Enter to save)"
             style={ruledBg}
             className={`flex-1 w-full bg-transparent text-xs resize-none outline-none leading-[22px] ${
               isLightSticky
@@ -337,21 +361,18 @@ export function QuickNotesWidget({
           {selectedNote.content || 'Empty note.'}
         </div>
       ) : (
-        /* MODE C: SAVED NOTES LIST (Default) */
-        <div
-          style={ruledBg}
-          className="flex-1 flex flex-col justify-start gap-1.5 px-3 py-2 min-h-0 overflow-hidden"
-        >
+        /* MODE C: SAVED NOTES LIST (Clean, modern cards without background lines) */
+        <div className="flex-1 flex flex-col justify-start gap-1.5 px-3 py-2 min-h-0 overflow-hidden">
           {visibleNotes.map((n) => (
             <button
               key={n.id}
               type="button"
               onClick={() => setSelectedNoteId(n.id)}
-              className={`w-full text-left rounded-lg px-2.5 py-1.5 transition-colors border ${
+              className={`w-full text-left rounded-xl px-2.5 py-2 transition-all border ${
                 isLightSticky
-                  ? 'bg-amber-200/35 hover:bg-amber-200/60 border-amber-700/15'
+                  ? 'bg-amber-200/45 hover:bg-amber-200/75 border-amber-700/15'
                   : face === 'bullets'
-                  ? 'bg-transparent hover:bg-white/8 border-transparent border-b-white/10 rounded-none px-1'
+                  ? 'bg-white/4 hover:bg-white/10 border-transparent rounded-lg px-2'
                   : 'bg-white/7 hover:bg-white/14 border-white/10'
               }`}
             >

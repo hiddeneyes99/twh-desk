@@ -244,7 +244,7 @@ function WidgetVisualPreview({
           accent={accent}
           compact={size === 'S'}
           font={opts?.font ?? 'sans'}
-          showRuledLines={opts?.showDigitalTime ?? true}
+          showRuledLines={opts?.showDigitalTime ?? false}
           showTitleInput={opts?.showDate ?? true}
           showQuickAddShortcut={opts?.extra ?? true}
           dialMode={opts?.dialMode}

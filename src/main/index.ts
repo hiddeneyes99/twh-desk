@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  globalShortcut,
   ipcMain,
   Menu,
   nativeImage,
@@ -1668,6 +1669,44 @@ if (!gotSingleInstanceLock) {
       }
     }
 
+    // Global Ctrl+Q shortcut: open/focus Quick Notes widget in compose mode from anywhere on PC
+    globalShortcut.register('CommandOrControl+Q', () => {
+      if (!widgetManager) return;
+      const activeName = cachedSettings.widgets.activeLayoutName;
+      const layoutList = cachedSettings.widgets.savedLayouts[activeName] ?? [];
+      const pinned = layoutList.filter((w) => w.pinnedToDesktop === true);
+      const existingNote = layoutList.find((w) => w.type === 'notes');
+      const noteInst: DesktopWidgetInstance = existingNote
+        ? { ...existingNote, pinnedToDesktop: true }
+        : {
+            id: `w-notes-hotkey`,
+            type: 'notes',
+            x: 36,
+            y: 48,
+            size: 'M',
+            style: 'Sticky Pad',
+            opacity: cachedSettings.widgets.global.transparency,
+            bgColor: cachedSettings.widgets.global.bgColor,
+            accent: '#F59E0B',
+            radius: cachedSettings.widgets.global.borderRadius,
+            shadow: cachedSettings.widgets.global.shadowIntensity,
+            font: 'sans',
+            fontSize: 'Standard',
+            anim: 'Subtle',
+            onTop: true,
+            lock: false,
+            extra: true,
+            showDigitalTime: false,
+            showDate: true,
+            pinnedToDesktop: true,
+          };
+      widgetManager.triggerQuickNote(
+        noteInst,
+        pinned,
+        cachedSettings.widgets.global.alwaysOnTop
+      );
+    });
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         mainWindow = createMainWindow();
@@ -1681,6 +1720,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on('will-quit', (event) => {
+    globalShortcut.unregisterAll();
     if (dbAdapter) {
       const adapterToClose = dbAdapter;
       dbAdapter = null;

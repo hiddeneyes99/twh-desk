@@ -142,6 +142,7 @@ export const IPC_CHANNELS = {
   WIDGETS_MOVE_ONE: 'widgets:move-one',
   WIDGETS_GET_TELEMETRY: 'widgets:get-telemetry',
   WIDGET_UPDATED: 'widget:updated',
+  WIDGET_QUICK_NOTE_TRIGGER: 'widget:quick-note-trigger',
 } as const;
 
 export interface AppInfo {
@@ -323,4 +324,5 @@ export interface TwhDeskApi {
   onWidgetUpdated: (
     callback: (inst: DesktopWidgetInstance) => void
   ) => () => void;
+  onQuickNoteTrigger: (callback: () => void) => () => void;
 }

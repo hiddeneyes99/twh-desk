@@ -49,6 +49,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     hostname: '',
   });
   const [resizeMode, setResizeMode] = useState(false);
+  const [quickNoteTrigger, setQuickNoteTrigger] = useState(0);
   const resizeTimerRef = useRef<number | null>(null);
   const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
     active: false,
@@ -171,7 +172,13 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
         setInst(updated);
       }
     });
-    return () => unsub();
+    const unsubQuickNote = api.onQuickNoteTrigger?.(() => {
+      setQuickNoteTrigger((n) => n + 1);
+    });
+    return () => {
+      unsub();
+      unsubQuickNote?.();
+    };
   }, [widgetId]);
 
   // Smart clock/timer tick: only 1s when widget displays seconds; 60s otherwise
@@ -584,11 +591,12 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
                 setNotes((prev) => [created, ...prev]);
               }
             }}
+            composeTrigger={quickNoteTrigger}
             initialStyle={inst.style}
             accent={accent}
             compact={inst.size === 'S'}
             font={inst.font}
-            showRuledLines={inst.showDigitalTime ?? true}
+            showRuledLines={inst.showDigitalTime ?? false}
             showTitleInput={inst.showDate ?? true}
             showQuickAddShortcut={inst.extra ?? true}
             dialMode={inst.dialMode}

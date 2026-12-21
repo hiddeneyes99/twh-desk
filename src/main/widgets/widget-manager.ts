@@ -43,6 +43,7 @@ function getWidgetDimensions(inst: DesktopWidgetInstance): {
 
 export class DesktopWidgetManager {
   private readonly windows = new Map<string, BrowserWindow>();
+  private readonly windowTypes = new Map<string, string>();
   private readonly telemetrySampler = new SystemTelemetrySampler();
 
   constructor(
@@ -175,6 +176,7 @@ export class DesktopWidgetManager {
       win.on('closed', () => {
         if (moveTimer) clearTimeout(moveTimer);
         this.windows.delete(inst.id);
+        this.windowTypes.delete(inst.id);
       });
 
       const query = `?widgetId=${encodeURIComponent(inst.id)}`;
@@ -187,9 +189,46 @@ export class DesktopWidgetManager {
       }
 
       this.windows.set(inst.id, win);
+      this.windowTypes.set(inst.id, inst.type);
     });
 
     return this.windows.size;
+  }
+
+  public triggerQuickNote(
+    notesInst: DesktopWidgetInstance,
+    allCurrentWidgets: DesktopWidgetInstance[],
+    globalAlwaysOnTop = false
+  ): void {
+    for (const [id, type] of this.windowTypes.entries()) {
+      if (type === 'notes') {
+        const win = this.windows.get(id);
+        if (win && !win.isDestroyed()) {
+          win.show();
+          win.focus();
+          win.moveTop();
+          win.webContents.send('widget:quick-note-trigger');
+          return;
+        }
+      }
+    }
+
+    const nextList = allCurrentWidgets.some((w) => w.id === notesInst.id)
+      ? allCurrentWidgets
+      : [...allCurrentWidgets, notesInst];
+    this.syncWidgets(nextList, true, globalAlwaysOnTop);
+
+    const created = this.windows.get(notesInst.id);
+    if (created && !created.isDestroyed()) {
+      created.webContents.once('did-finish-load', () => {
+        if (!created.isDestroyed()) {
+          created.show();
+          created.focus();
+          created.moveTop();
+          created.webContents.send('widget:quick-note-trigger');
+        }
+      });
+    }
   }
 
   public closeOne(id: string): void {
