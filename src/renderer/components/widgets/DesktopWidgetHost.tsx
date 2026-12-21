@@ -7,6 +7,7 @@ import type { TaskRecord } from '../../../shared/tasks';
 import { computeProjectProgress } from '../projects/project-utils';
 import { BriefingWidget } from './BriefingWidget';
 import { Clock3DWidget } from './Clock3DWidget';
+import { TasksWidget } from './TasksWidget';
 import { DigitalClockWidget } from './DigitalClockWidget';
 import { SysmonWidget } from './SysmonWidget';
 import { startTelemetryPoller } from './telemetry-poller';
@@ -399,7 +400,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     inst.type === 'clock3d' ||
     inst.type === 'neonclock' ||
     inst.type === 'sysmon' ||
-    inst.type === 'briefing';
+    inst.type === 'briefing' ||
+    inst.type === 'tasks';
 
   return (
     <div
@@ -690,6 +692,39 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
               <span className="text-xs text-slate-400">No active projects</span>
             )}
           </div>
+        ) : inst.type === 'tasks' ? (
+          <TasksWidget
+            tasks={tasks}
+            todayKey={todayKey}
+            onCompleteTask={async (taskId) => {
+              await window.twhDesk?.completeTask(taskId);
+              setTasks((prev) => prev.filter((x) => x.id !== taskId));
+            }}
+            onQuickAddTask={async (title) => {
+              const created = await window.twhDesk?.createTask({
+                title,
+                scheduledDate: todayKey,
+                dueDate: todayKey,
+                priority: 'medium',
+              });
+              if (created) {
+                setTasks((prev) => [created, ...prev]);
+              }
+            }}
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            font={inst.font}
+            showQuickAdd={inst.showDigitalTime ?? true}
+            showFilters={inst.showDate ?? true}
+            showPriority={inst.extra ?? true}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
+            opacity={inst.opacity}
+            radius={inst.radius}
+          />
         ) : (
           <div
             className="flex flex-col gap-1.5 overflow-y-auto"
