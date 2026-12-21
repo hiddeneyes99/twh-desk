@@ -8,6 +8,7 @@ import type { TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
+import { DATA_CHANGED_EVENT } from '../../utils/data-sync';
 import { DatePicker } from '../common/DatePicker';
 import { TimePicker } from '../common/TimePicker';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
@@ -246,6 +247,9 @@ export function CalendarPage({
 
   useEffect(() => {
     void loadAll();
+    const onChanged = () => void loadAll();
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
   }, [loadAll]);
 
   const unifiedItems = useMemo<UnifiedCalendarItem[]>(() => {

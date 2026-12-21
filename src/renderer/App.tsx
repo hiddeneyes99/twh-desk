@@ -6,6 +6,7 @@ import { Dashboard } from './components/dashboard/Dashboard';
 import { ModulePlaceholder } from './components/layout/ModulePlaceholder';
 import { useAppSettings } from './contexts/SettingsContext';
 import { APP_ROUTES, getRouteById, type AppRouteId } from './navigation/routes';
+import { emitDataChanged } from './utils/data-sync';
 import { NotificationEngine } from './utils/notifications';
 
 interface NavEntry {
@@ -337,11 +338,15 @@ export function App() {
     const unsubscribeNav = window.twhDesk?.onNavCommand((dir) => {
       handleNavDirection(dir);
     });
+    const unsubscribeData = window.twhDesk?.onDataChanged?.(() => {
+      emitDataChanged();
+    });
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('mouseup', onMouseUp);
     return () => {
       unsubscribeNav?.();
+      unsubscribeData?.();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('mouseup', onMouseUp);
     };

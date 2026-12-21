@@ -286,9 +286,11 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     };
     load();
     const interval = window.setInterval(load, 30000);
+    const unsubData = api.onDataChanged?.(() => load());
     return () => {
       active = false;
       window.clearInterval(interval);
+      unsubData?.();
     };
   }, [inst?.type]);
 

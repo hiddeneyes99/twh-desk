@@ -15,6 +15,12 @@ import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import {
+  DATA_CHANGED_EVENT,
+  emitDataChanged,
+  hasOpenModalDialog,
+  isTextEditingElement,
+} from '../../utils/data-sync';
+import {
   formatCompactDate,
   getPriorityBadgeClasses,
   getPriorityLabel,
@@ -74,6 +80,7 @@ export function ProjectsPage({
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | 'all'>('all');
   const [localSearch, setLocalSearch] = useState('');
   const [draggedProjectId, setDraggedProjectId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   const [internalProjectId, setInternalProjectId] = useState<string | null>(null);
   const selectedProjectId =
@@ -164,6 +171,9 @@ export function ProjectsPage({
 
   useEffect(() => {
     void loadData();
+    const onChanged = () => void loadData();
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
   }, [loadData]);
 
   useEffect(() => {
@@ -188,6 +198,7 @@ export function ProjectsPage({
       const created = await window.twhDesk?.createProject(input);
       if (!created) return;
       setProjects((prev) => [created, ...prev]);
+      emitDataChanged();
       pushToast(`Created ${getProjectCode(created)} — ${created.name}`);
     },
     [pushToast]
@@ -198,6 +209,7 @@ export function ProjectsPage({
       const updated = await window.twhDesk?.updateProject(id, input);
       if (!updated) return;
       setProjects((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      emitDataChanged();
     },
     []
   );
@@ -211,11 +223,90 @@ export function ProjectsPage({
           t.projectId === id ? { ...t, projectId: null, milestoneId: null } : t
         )
       );
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
       if (selectedProjectId === id) setSelectedProjectId(null);
+      emitDataChanged();
       pushToast('Project deleted', 'info');
     },
     [pushToast, selectedProjectId, setSelectedProjectId]
   );
+
+  const toggleSelectProject = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleBulkDeleteProjects = useCallback(
+    (idsToDelete: string[]) => {
+      if (idsToDelete.length === 0) return;
+      const runDelete = async () => {
+        for (const id of idsToDelete) {
+          await window.twhDesk?.deleteProject(id);
+        }
+        const delSet = new Set(idsToDelete);
+        setProjects((prev) => prev.filter((p) => !delSet.has(p.id)));
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.projectId && delSet.has(t.projectId)
+              ? { ...t, projectId: null, milestoneId: null }
+              : t
+          )
+        );
+        setSelectedIds(new Set());
+        if (selectedProjectId && delSet.has(selectedProjectId)) {
+          setSelectedProjectId(null);
+        }
+        emitDataChanged();
+        pushToast(`Deleted ${idsToDelete.length} project(s)`, 'info');
+      };
+      if (!settings.general.confirmDelete) {
+        void runDelete();
+        return;
+      }
+      setConfirmState({
+        title:
+          idsToDelete.length === 1
+            ? 'Delete Project'
+            : `Delete ${idsToDelete.length} Projects`,
+        message:
+          idsToDelete.length === 1
+            ? 'Delete this project? Linked tasks will remain in My Tasks without a project link.'
+            : `Delete ${idsToDelete.length} selected projects? Linked tasks will remain in My Tasks without a project link.`,
+        onConfirm: runDelete,
+      });
+    },
+    [
+      pushToast,
+      selectedProjectId,
+      setSelectedProjectId,
+      settings.general.confirmDelete,
+    ]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' || isTextEditingElement(e.target) || hasOpenModalDialog()) {
+        return;
+      }
+      if (selectedIds.size > 0) {
+        e.preventDefault();
+        handleBulkDeleteProjects(Array.from(selectedIds));
+      } else if (selectedProjectId) {
+        e.preventDefault();
+        handleBulkDeleteProjects([selectedProjectId]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleBulkDeleteProjects, selectedIds, selectedProjectId]);
 
   const handleAddMilestone = useCallback(async (input: CreateMilestoneInput) => {
     const created = await window.twhDesk?.createMilestone(input);
@@ -597,6 +688,57 @@ export function ProjectsPage({
         </div>
       </div>
 
+      {selectedIds.size > 0 && (
+        <div className="rounded-xl border border-primary/40 bg-primary-container/60 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="font-title text-title-md text-on-surface">
+              {selectedIds.size} {selectedIds.size === 1 ? 'project' : 'projects'} selected
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedIds(new Set(visibleProjects.map((p) => p.id)))
+              }
+              className="font-label text-label-sm text-secondary hover:underline"
+            >
+              Select All
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="font-label text-label-sm text-on-surface-variant hover:underline"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                for (const id of selectedIds) {
+                  await handleUpdateProject(id, { status: 'completed' });
+                }
+                setSelectedIds(new Set());
+                pushToast('Marked selected projects as Completed');
+              }}
+              className="twh-btn twh-btn-secondary h-9 px-3"
+            >
+              Mark Completed
+            </button>
+            <button
+              type="button"
+              onClick={() => handleBulkDeleteProjects(Array.from(selectedIds))}
+              className="twh-btn twh-btn-danger h-9 px-3"
+            >
+              <span className="material-symbols-outlined text-base" aria-hidden="true">
+                delete
+              </span>
+              <span>Delete Selected</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-lg border border-error/40 bg-error/15 p-gutter-lg flex items-center justify-between text-error">
           <span className="font-body text-body-sm">{error}</span>
@@ -651,16 +793,27 @@ export function ProjectsPage({
               tasks,
               settings.projects.progressCalc
             );
+            const isSelected = selectedIds.has(p.id);
             return (
               <article
                 key={p.id}
-                onClick={() => setSelectedProjectId(p.id)}
+                onClick={(e) => {
+                  if (e.ctrlKey || e.metaKey || selectedIds.size > 0) {
+                    toggleSelectProject(p.id);
+                  } else {
+                    setSelectedProjectId(p.id);
+                  }
+                }}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   openContextMenuAt(p, e.clientX, e.clientY);
                 }}
-                className="group rounded-xl border border-outline-variant bg-surface-container overflow-hidden cursor-pointer transition-all duration-state-change hover:border-primary/60 hover:shadow-lg hover:shadow-primary/10 flex flex-col"
+                className={`group rounded-xl border bg-surface-container overflow-hidden cursor-pointer transition-all duration-state-change hover:border-primary/60 hover:shadow-lg hover:shadow-primary/10 flex flex-col ${
+                  isSelected
+                    ? 'border-primary ring-2 ring-primary/50'
+                    : 'border-outline-variant'
+                }`}
               >
                 {settings.projects.coverVisibility && (
                   <div className="relative">
@@ -674,6 +827,16 @@ export function ProjectsPage({
                       }
                     />
                     <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                      {(selectedIds.size > 0 || isSelected) && (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() => toggleSelectProject(p.id)}
+                          aria-label={`Select ${p.name}`}
+                          className="twh-chk"
+                        />
+                      )}
                       {p.isPinned && (
                         <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-secondary backdrop-blur-sm">
                           <span className="material-symbols-outlined text-xs" aria-hidden="true">
@@ -776,18 +939,37 @@ export function ProjectsPage({
               tasks,
               settings.projects.progressCalc
             );
+              const isSelected = selectedIds.has(p.id);
               return (
                 <li
                   key={p.id}
-                  onClick={() => setSelectedProjectId(p.id)}
+                  onClick={(e) => {
+                    if (e.ctrlKey || e.metaKey || selectedIds.size > 0) {
+                      toggleSelectProject(p.id);
+                    } else {
+                      setSelectedProjectId(p.id);
+                    }
+                  }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     openContextMenuAt(p, e.clientX, e.clientY);
                   }}
-                  className="flex items-center justify-between gap-gutter-md px-gutter-xl py-3.5 cursor-pointer hover:bg-surface-container-high/50 transition-colors"
+                  className={`flex items-center justify-between gap-gutter-md px-gutter-xl py-3.5 cursor-pointer hover:bg-surface-container-high/50 transition-colors ${
+                    isSelected ? 'bg-primary/10 ring-1 ring-inset ring-primary/40' : ''
+                  }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {(selectedIds.size > 0 || isSelected) && (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleSelectProject(p.id)}
+                        aria-label={`Select ${p.name}`}
+                        className="twh-chk"
+                      />
+                    )}
                     <ProjectIconBadge
                       iconType={p.iconType}
                       iconValue={p.iconValue}
@@ -1002,6 +1184,23 @@ export function ProjectsPage({
             onClick={() => {
               const target = contextMenu.project;
               setContextMenu(null);
+              toggleSelectProject(target.id);
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
+          >
+            <span className="material-symbols-outlined text-base text-secondary" aria-hidden="true">
+              check_box
+            </span>
+            <span>
+              {selectedIds.has(contextMenu.project.id) ? 'Deselect' : 'Select'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.project;
+              setContextMenu(null);
               setModalState({
                 open: true,
                 editing: target,
@@ -1014,6 +1213,23 @@ export function ProjectsPage({
               edit
             </span>
             <span>Edit / Customize</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.project;
+              setContextMenu(null);
+              toggleSelectProject(target.id);
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
+          >
+            <span className="material-symbols-outlined text-base text-secondary" aria-hidden="true">
+              check_box
+            </span>
+            <span>
+              {selectedIds.has(contextMenu.project.id) ? 'Deselect' : 'Select'}
+            </span>
           </button>
 
           <button
@@ -1043,6 +1259,23 @@ export function ProjectsPage({
               {contextMenu.project.status === 'completed'
                 ? 'Reopen Project'
                 : 'Mark Completed'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.project;
+              setContextMenu(null);
+              toggleSelectProject(target.id);
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-body text-body-sm text-on-surface hover:bg-surface-container-high"
+          >
+            <span className="material-symbols-outlined text-base text-secondary" aria-hidden="true">
+              check_box
+            </span>
+            <span>
+              {selectedIds.has(contextMenu.project.id) ? 'Deselect' : 'Select'}
             </span>
           </button>
 

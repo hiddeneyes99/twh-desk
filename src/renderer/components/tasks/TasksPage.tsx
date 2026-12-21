@@ -11,6 +11,12 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
+import {
+  DATA_CHANGED_EVENT,
+  emitDataChanged,
+  hasOpenModalDialog,
+  isTextEditingElement,
+} from '../../utils/data-sync';
 import { TaskBoardView } from './TaskBoardView';
 import { TaskCalendarView } from './TaskCalendarView';
 import { TaskCreateModal } from './TaskCreateModal';
@@ -174,6 +180,9 @@ export function TasksPage({
 
   useEffect(() => {
     void loadTasks();
+    const onChanged = () => void loadTasks();
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
   }, [loadTasks]);
 
   useEffect(() => {
@@ -206,6 +215,7 @@ export function TasksPage({
       if (!api) return;
       const created = await api.createTask(input);
       setTasks((prev) => [created, ...prev]);
+      emitDataChanged();
       pushToast(`Created ${getTaskCode(created)} — ${created.title}`);
     },
     [pushToast]
@@ -216,6 +226,7 @@ export function TasksPage({
     if (!api) return;
     const updated = await api.updateTask(id, input);
     setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    emitDataChanged();
   }, []);
 
   const handleReopen = useCallback(
@@ -224,6 +235,7 @@ export function TasksPage({
       if (!api) return;
       const reopened = await api.reopenTask(id);
       setTasks((prev) => prev.map((t) => (t.id === id ? reopened : t)));
+      emitDataChanged();
       pushToast(`Reopened ${getTaskCode(reopened)}`, 'info');
     },
     [pushToast]
@@ -238,6 +250,7 @@ export function TasksPage({
         const next = prev.map((t) => (t.id === id ? result.completedTask : t));
         return result.nextOccurrence ? [result.nextOccurrence, ...next] : next;
       });
+      emitDataChanged();
       pushToast(
         `Completed ${getTaskCode(result.completedTask)} — moved to Completed`,
         'success',
@@ -260,6 +273,7 @@ export function TasksPage({
         return next;
       });
       if (selectedTaskId === id) setSelectedTaskId(null);
+      emitDataChanged();
       pushToast('Task deleted', 'info');
     },
     [pushToast, selectedTaskId]
@@ -497,19 +511,56 @@ export function TasksPage({
     pushToast(`Updated priority for ${ids.length} tasks`);
   };
 
-  const handleBulkDelete = () => {
+  const handleBulkDelete = useCallback(() => {
     const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    const runDelete = async () => {
+      for (const id of ids) {
+        await handleDelete(id);
+      }
+      setSelectedIds(new Set());
+    };
+    if (!settings.general.confirmDelete) {
+      void runDelete();
+      return;
+    }
     setConfirmState({
       title: `Delete ${ids.length} Tasks`,
       message: `Are you sure you want to delete ${ids.length} selected tasks? This action cannot be undone.`,
-      onConfirm: async () => {
-        for (const id of ids) {
-          await handleDelete(id);
-        }
-        setSelectedIds(new Set());
-      },
+      onConfirm: runDelete,
     });
-  };
+  }, [handleDelete, selectedIds, settings.general.confirmDelete]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' || isTextEditingElement(e.target) || hasOpenModalDialog()) {
+        return;
+      }
+      if (selectedIds.size > 0) {
+        e.preventDefault();
+        handleBulkDelete();
+      } else if (selectedTaskId) {
+        e.preventDefault();
+        if (!settings.general.confirmDelete) {
+          void handleDelete(selectedTaskId);
+          return;
+        }
+        setConfirmState({
+          title: 'Delete Task',
+          message: 'Delete this task? This action cannot be undone.',
+          onConfirm: () => handleDelete(selectedTaskId),
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    handleBulkDelete,
+    handleDelete,
+    selectedIds.size,
+    selectedTaskId,
+    settings.general.confirmDelete,
+  ]);
 
   const selectedTask = useMemo(
     () => tasks.find((t) => t.id === selectedTaskId) ?? null,

@@ -7,6 +7,7 @@ import {
   type StorageStatsSummary,
 } from '../../../shared/settings';
 import { useAppSettings } from '../../contexts/SettingsContext';
+import { emitDataChanged } from '../../utils/data-sync';
 import { playNotificationSound } from '../../utils/notifications';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CustomDropdown } from '../common/CustomDropdown';
@@ -2932,6 +2933,10 @@ export function SettingsPage({
                         const res = await window.twhDesk?.importWorkspaceJson();
                         if (res) {
                           pushToast(res.message, res.ok ? 'success' : 'error');
+                          if (res.ok) {
+                            emitDataChanged();
+                            void loadStorageData();
+                          }
                         }
                       }}
                       className="twh-btn twh-btn-secondary"
@@ -2939,6 +2944,44 @@ export function SettingsPage({
                       Import Data
                     </button>
                   </div>
+                </SettingRow>
+
+                <SettingRow
+                  title="Clear All Data"
+                  description="Permanently delete all tasks, projects, notes, files, and calendar events across TWH Desk."
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirmState({
+                        open: true,
+                        title: 'Clear All Workspace Data',
+                        message:
+                          'This will permanently delete all tasks, projects, notes, explorer links, and calendar events from your local SQLite database. Settings and backups remain intact. Continue?',
+                        onConfirm: async () => {
+                          const res = await window.twhDesk?.clearAllWorkspaceData();
+                          if (res?.ok) {
+                            updateSettings((prev) => ({
+                              ...prev,
+                              notifications: {
+                                ...prev.notifications,
+                                history: [],
+                              },
+                            }));
+                            emitDataChanged();
+                            pushToast(res.message, 'info');
+                            void loadStorageData();
+                          }
+                        },
+                      })
+                    }
+                    className="twh-btn twh-btn-danger"
+                  >
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">
+                      delete_forever
+                    </span>
+                    <span>Clear All Data</span>
+                  </button>
                 </SettingRow>
 
                 {backups.length > 0 && (
@@ -2979,6 +3022,7 @@ export function SettingsPage({
                                       ?.getSettings()
                                       .catch(() => null);
                                     if (refreshed) replaceSettings(refreshed);
+                                    emitDataChanged();
                                   }
                                   void loadStorageData();
                                 }

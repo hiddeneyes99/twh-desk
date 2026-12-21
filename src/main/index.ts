@@ -34,9 +34,6 @@ import {
   TaskRepository,
   type DatabaseAdapter,
 } from './db';
-import { seedStarterTasksIfNeeded } from './db/seed/seed-tasks';
-import { seedStarterProjectsIfNeeded } from './db/seed/seed-projects';
-import { seedStarterNotesIfNeeded } from './db/seed/seed-notes';
 import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
 import { ensureNotesSchema } from './db/migrations/ensure-notes-schema';
 import { ensureExplorerSchema } from './db/migrations/ensure-explorer-schema';
@@ -216,6 +213,19 @@ function createMainWindow(): BrowserWindow {
     } else if (cmd === 'browser-forward') {
       event.preventDefault();
       win.webContents.send(IPC_CHANNELS.APP_NAV_COMMAND, 'forward');
+    }
+  });
+
+  // Enable Ctrl+R / Cmd+R / F5 hard refresh inside frameless Electron window
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = input.key.toLowerCase();
+    if (
+      key === 'f5' ||
+      ((input.control || input.meta) && !input.alt && key === 'r')
+    ) {
+      event.preventDefault();
+      win.webContents.reloadIgnoringCache();
     }
   });
 
@@ -430,6 +440,14 @@ function registerIpcHandlers(): void {
     return mainWindow?.isMaximized() ?? false;
   });
 
+  const broadcastDataChanged = (): void => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC_CHANNELS.APP_DATA_CHANGED);
+      }
+    }
+  };
+
   const requireTaskRepo = (): TaskRepository => {
     if (!taskRepo) throw new Error('Task repository is not initialized.');
     return taskRepo;
@@ -439,37 +457,60 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.TASKS_GET, (_e, id: string) =>
     requireTaskRepo().getById(id)
   );
-  ipcMain.handle(IPC_CHANNELS.TASKS_CREATE, (_e, input: CreateTaskInput) =>
-    requireTaskRepo().create(input)
-  );
+  ipcMain.handle(IPC_CHANNELS.TASKS_CREATE, async (_e, input: CreateTaskInput) => {
+    const res = await requireTaskRepo().create(input);
+    broadcastDataChanged();
+    return res;
+  });
   ipcMain.handle(
     IPC_CHANNELS.TASKS_UPDATE,
-    (_e, id: string, input: UpdateTaskInput) => requireTaskRepo().update(id, input)
+    async (_e, id: string, input: UpdateTaskInput) => {
+      const res = await requireTaskRepo().update(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.TASKS_COMPLETE, (_e, id: string) =>
-    requireTaskRepo().completeTask(id)
-  );
-  ipcMain.handle(IPC_CHANNELS.TASKS_REOPEN, (_e, id: string) =>
-    requireTaskRepo().reopenTask(id)
-  );
-  ipcMain.handle(IPC_CHANNELS.TASKS_DELETE, (_e, id: string) =>
-    requireTaskRepo().delete(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.TASKS_COMPLETE, async (_e, id: string) => {
+    const res = await requireTaskRepo().completeTask(id);
+    broadcastDataChanged();
+    return res;
+  });
+  ipcMain.handle(IPC_CHANNELS.TASKS_REOPEN, async (_e, id: string) => {
+    const res = await requireTaskRepo().reopenTask(id);
+    broadcastDataChanged();
+    return res;
+  });
+  ipcMain.handle(IPC_CHANNELS.TASKS_DELETE, async (_e, id: string) => {
+    const res = await requireTaskRepo().delete(id);
+    broadcastDataChanged();
+    return res;
+  });
   ipcMain.handle(
     IPC_CHANNELS.SUBTASKS_CREATE,
-    (_e, input: CreateSubtaskInput) => requireTaskRepo().addSubtask(input)
+    async (_e, input: CreateSubtaskInput) => {
+      const res = await requireTaskRepo().addSubtask(input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.SUBTASKS_TOGGLE, (_e, id: string) =>
-    requireTaskRepo().toggleSubtask(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.SUBTASKS_TOGGLE, async (_e, id: string) => {
+    const res = await requireTaskRepo().toggleSubtask(id);
+    broadcastDataChanged();
+    return res;
+  });
   ipcMain.handle(
     IPC_CHANNELS.SUBTASKS_UPDATE,
-    (_e, id: string, input: UpdateSubtaskInput) =>
-      requireTaskRepo().updateSubtask(id, input)
+    async (_e, id: string, input: UpdateSubtaskInput) => {
+      const res = await requireTaskRepo().updateSubtask(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.SUBTASKS_DELETE, (_e, id: string) =>
-    requireTaskRepo().deleteSubtask(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.SUBTASKS_DELETE, async (_e, id: string) => {
+    const res = await requireTaskRepo().deleteSubtask(id);
+    broadcastDataChanged();
+    return res;
+  });
 
   const requireProjectRepo = (): ProjectRepository => {
     if (!projectRepo) {
@@ -486,16 +527,25 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle(
     IPC_CHANNELS.PROJECTS_CREATE,
-    (_e, input: CreateProjectInput) => requireProjectRepo().create(input)
+    async (_e, input: CreateProjectInput) => {
+      const res = await requireProjectRepo().create(input);
+      broadcastDataChanged();
+      return res;
+    }
   );
   ipcMain.handle(
     IPC_CHANNELS.PROJECTS_UPDATE,
-    (_e, id: string, input: UpdateProjectInput) =>
-      requireProjectRepo().update(id, input)
+    async (_e, id: string, input: UpdateProjectInput) => {
+      const res = await requireProjectRepo().update(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.PROJECTS_DELETE, (_e, id: string) =>
-    requireProjectRepo().delete(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.PROJECTS_DELETE, async (_e, id: string) => {
+    const res = await requireProjectRepo().delete(id);
+    broadcastDataChanged();
+    return res;
+  });
 
   ipcMain.handle(IPC_CHANNELS.PROJECTS_PICK_IMAGE, async () => {
     if (!activeStorageConfig) return null;
@@ -599,19 +649,30 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.MILESTONES_CREATE,
-    (_e, input: CreateMilestoneInput) => requireProjectRepo().addMilestone(input)
+    async (_e, input: CreateMilestoneInput) => {
+      const res = await requireProjectRepo().addMilestone(input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.MILESTONES_TOGGLE, (_e, id: string) =>
-    requireProjectRepo().toggleMilestone(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.MILESTONES_TOGGLE, async (_e, id: string) => {
+    const res = await requireProjectRepo().toggleMilestone(id);
+    broadcastDataChanged();
+    return res;
+  });
   ipcMain.handle(
     IPC_CHANNELS.MILESTONES_UPDATE,
-    (_e, id: string, input: UpdateMilestoneInput) =>
-      requireProjectRepo().updateMilestone(id, input)
+    async (_e, id: string, input: UpdateMilestoneInput) => {
+      const res = await requireProjectRepo().updateMilestone(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.MILESTONES_DELETE, (_e, id: string) =>
-    requireProjectRepo().deleteMilestone(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.MILESTONES_DELETE, async (_e, id: string) => {
+    const res = await requireProjectRepo().deleteMilestone(id);
+    broadcastDataChanged();
+    return res;
+  });
 
   ipcMain.handle(
     IPC_CHANNELS.RESOURCES_CREATE,
@@ -670,17 +731,24 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.NOTES_GET, (_e, id: string) =>
     requireNoteRepo().getById(id)
   );
-  ipcMain.handle(IPC_CHANNELS.NOTES_CREATE, (_e, input: CreateNoteInput) =>
-    requireNoteRepo().create(input)
-  );
+  ipcMain.handle(IPC_CHANNELS.NOTES_CREATE, async (_e, input: CreateNoteInput) => {
+    const res = await requireNoteRepo().create(input);
+    broadcastDataChanged();
+    return res;
+  });
   ipcMain.handle(
     IPC_CHANNELS.NOTES_UPDATE,
-    (_e, id: string, input: UpdateNoteInput) =>
-      requireNoteRepo().update(id, input)
+    async (_e, id: string, input: UpdateNoteInput) => {
+      const res = await requireNoteRepo().update(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.NOTES_DELETE, (_e, id: string) =>
-    requireNoteRepo().delete(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.NOTES_DELETE, async (_e, id: string) => {
+    const res = await requireNoteRepo().delete(id);
+    broadcastDataChanged();
+    return res;
+  });
   ipcMain.handle(IPC_CHANNELS.NOTE_FOLDERS_LIST, () =>
     requireNoteRepo().listFolders()
   );
@@ -801,17 +869,25 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle(
     IPC_CHANNELS.EXPLORER_CREATE_FOLDER,
-    (_e, input: CreateWorkspaceFolderInput) =>
-      requireExplorerRepo().createFolder(input)
+    async (_e, input: CreateWorkspaceFolderInput) => {
+      const res = await requireExplorerRepo().createFolder(input);
+      broadcastDataChanged();
+      return res;
+    }
   );
   ipcMain.handle(
     IPC_CHANNELS.EXPLORER_UPDATE_FOLDER,
-    (_e, id: string, input: UpdateWorkspaceFolderInput) =>
-      requireExplorerRepo().updateFolder(id, input)
+    async (_e, id: string, input: UpdateWorkspaceFolderInput) => {
+      const res = await requireExplorerRepo().updateFolder(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.EXPLORER_DELETE_FOLDER, (_e, id: string) =>
-    requireExplorerRepo().deleteFolder(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.EXPLORER_DELETE_FOLDER, async (_e, id: string) => {
+    const res = await requireExplorerRepo().deleteFolder(id);
+    broadcastDataChanged();
+    return res;
+  });
 
   ipcMain.handle(
     IPC_CHANNELS.EXPLORER_IMPORT_FILES,
@@ -900,12 +976,17 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.EXPLORER_UPDATE_FILE,
-    (_e, id: string, input: UpdateWorkspaceFileInput) =>
-      requireExplorerRepo().updateFile(id, input)
+    async (_e, id: string, input: UpdateWorkspaceFileInput) => {
+      const res = await requireExplorerRepo().updateFile(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.EXPLORER_DELETE_FILE, (_e, id: string) =>
-    requireExplorerRepo().deleteFile(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.EXPLORER_DELETE_FILE, async (_e, id: string) => {
+    const res = await requireExplorerRepo().deleteFile(id);
+    broadcastDataChanged();
+    return res;
+  });
   ipcMain.handle(IPC_CHANNELS.EXPLORER_REVEAL_FILE, (_e, filePath: string) => {
     shell.showItemInFolder(filePath);
   });
@@ -941,17 +1022,25 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle(
     IPC_CHANNELS.CALENDAR_CREATE,
-    (_e, input: CreateCalendarEventInput) =>
-      requireCalendarRepo().createEvent(input)
+    async (_e, input: CreateCalendarEventInput) => {
+      const res = await requireCalendarRepo().createEvent(input);
+      broadcastDataChanged();
+      return res;
+    }
   );
   ipcMain.handle(
     IPC_CHANNELS.CALENDAR_UPDATE,
-    (_e, id: string, input: UpdateCalendarEventInput) =>
-      requireCalendarRepo().updateEvent(id, input)
+    async (_e, id: string, input: UpdateCalendarEventInput) => {
+      const res = await requireCalendarRepo().updateEvent(id, input);
+      broadcastDataChanged();
+      return res;
+    }
   );
-  ipcMain.handle(IPC_CHANNELS.CALENDAR_DELETE, (_e, id: string) =>
-    requireCalendarRepo().deleteEvent(id)
-  );
+  ipcMain.handle(IPC_CHANNELS.CALENDAR_DELETE, async (_e, id: string) => {
+    const res = await requireCalendarRepo().deleteEvent(id);
+    broadcastDataChanged();
+    return res;
+  });
 
   // Settings & Storage Management (Phase 8)
   const getDirStats = async (
@@ -1158,6 +1247,7 @@ function registerIpcHandlers(): void {
       }
       cachedSettings = reloaded;
       applyOsSettings(reloaded);
+      broadcastDataChanged();
 
       return {
         ok: true,
@@ -1348,9 +1438,51 @@ function registerIpcHandlers(): void {
         }
       }
     }
+    broadcastDataChanged();
     return {
       ok: true,
       message: `Imported ${importedCount} items from ${path.basename(res.filePaths[0])}.`,
+    };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STORAGE_CLEAR_ALL_DATA, async () => {
+    if (!dbAdapter) throw new Error('Database not initialized.');
+    await dbAdapter.runInTransaction([
+      { sql: 'DELETE FROM subtasks;', params: [] },
+      { sql: 'DELETE FROM tasks;', params: [] },
+      { sql: 'DELETE FROM project_milestones;', params: [] },
+      { sql: 'DELETE FROM project_resources;', params: [] },
+      { sql: 'DELETE FROM project_notes;', params: [] },
+      { sql: 'DELETE FROM projects;', params: [] },
+      { sql: 'DELETE FROM note_attachments;', params: [] },
+      { sql: 'DELETE FROM notes;', params: [] },
+      { sql: 'DELETE FROM note_folders;', params: [] },
+      { sql: 'DELETE FROM workspace_files;', params: [] },
+      { sql: 'DELETE FROM workspace_folders;', params: [] },
+      { sql: 'DELETE FROM calendar_events;', params: [] },
+    ]);
+
+    const meta = new MetadataRepository(dbAdapter);
+    await Promise.all([
+      meta.set('seed.tasks.v1', 'cleared'),
+      meta.set('seed.projects.v1', 'cleared'),
+      meta.set('seed.notes.v1', 'cleared'),
+    ]);
+
+    cachedSettings = {
+      ...cachedSettings,
+      notifications: {
+        ...cachedSettings.notifications,
+        history: [],
+      },
+    };
+    await meta.set(SETTINGS_KEY, JSON.stringify(cachedSettings));
+    await dbAdapter.exec('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+    broadcastDataChanged();
+
+    return {
+      ok: true,
+      message: 'All workspace tasks, projects, notes, files, and calendar events cleared.',
     };
   });
 
@@ -1591,9 +1723,6 @@ async function initializeDatabaseFoundation(): Promise<void> {
   await ensureNotesSchema(adapter);
   await ensureExplorerSchema(adapter);
   await ensureCalendarSchema(adapter);
-  await seedStarterTasksIfNeeded(adapter);
-  await seedStarterProjectsIfNeeded(adapter);
-  await seedStarterNotesIfNeeded(adapter);
 
   dbAdapter = adapter;
   taskRepo = new TaskRepository(adapter);

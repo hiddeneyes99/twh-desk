@@ -4,6 +4,7 @@ import type { AppRouteId } from '../../navigation/routes';
 
 interface DashboardRightRailProps {
   now: Date;
+  userName?: string;
   focusSecondsRemaining: number;
   focusRunning: boolean;
   completedTasksCount: number;
@@ -22,6 +23,7 @@ function formatFocusClock(totalSeconds: number): string {
 
 export function DashboardRightRail({
   now,
+  userName = '',
   focusSecondsRemaining,
   focusRunning,
   completedTasksCount,
@@ -326,7 +328,7 @@ export function DashboardRightRail({
             data-design-text-token="body-sm"
             className="font-body text-body-sm text-secondary"
           >
-            Keep going, Afsar!
+            {userName.trim() ? `Keep going, ${userName.trim()}!` : 'Keep moving forward!'}
           </p>
           <span
             data-design-text-token="label-sm"

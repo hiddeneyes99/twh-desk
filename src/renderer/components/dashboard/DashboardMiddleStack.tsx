@@ -13,7 +13,7 @@ interface DashboardMiddleStackProps {
   totalTasksCount: number;
   completionPercent: number;
   activeCaptureTab: CaptureTab;
-  quickNote: QuickNoteItem;
+  quickNote: QuickNoteItem | null;
   captureInputRef: RefObject<HTMLInputElement | null>;
   onChangeCaptureTab: (tab: CaptureTab) => void;
   onQuickCaptureSubmit: (tab: CaptureTab, text: string) => void;
@@ -104,7 +104,12 @@ export function DashboardMiddleStack({
         </header>
 
         <ul className="flex flex-col gap-gutter-sm">
-          {upcoming.map((item) => (
+          {upcoming.length === 0 ? (
+            <li className="rounded-md border border-dashed border-outline-variant bg-surface-container-low/40 px-3 py-4 text-center font-body text-body-sm text-on-surface-variant">
+              Nothing upcoming scheduled.
+            </li>
+          ) : (
+            upcoming.map((item) => (
             <li key={item.id}>
               <button
                 type="button"
@@ -148,7 +153,8 @@ export function DashboardMiddleStack({
                 </div>
               </button>
             </li>
-          ))}
+          ))
+          )}
         </ul>
       </article>
       )}
@@ -323,14 +329,16 @@ export function DashboardMiddleStack({
               data-design-text-token="mono-sm"
               className="font-mono text-mono-sm text-on-surface-variant tabular-nums"
             >
-              {quickNote.timeAgo}
+              {quickNote ? quickNote.timeAgo : 'Empty'}
             </span>
           </div>
           <p
             data-design-text-token="body-sm"
-            className="font-body text-body-sm text-on-surface truncate"
+            className="font-body text-body-sm text-on-surface-variant truncate"
           >
-            {quickNote.text}
+            {quickNote
+              ? quickNote.text
+              : 'No notes yet — capture one above or press Ctrl+Q.'}
           </p>
         </div>
       </article>

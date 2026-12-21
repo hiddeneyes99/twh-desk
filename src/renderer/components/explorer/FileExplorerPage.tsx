@@ -13,6 +13,12 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
+import {
+  DATA_CHANGED_EVENT,
+  emitDataChanged,
+  hasOpenModalDialog,
+  isTextEditingElement,
+} from '../../utils/data-sync';
 import { formatBytes } from '../notes/note-utils';
 import { formatCompactDate, getTaskCode } from '../tasks/task-utils';
 import { ExplorerItemIcon } from './ExplorerItemIcon';
@@ -186,6 +192,9 @@ export function FileExplorerPage({
 
   useEffect(() => {
     void loadAll();
+    const onChanged = () => void loadAll();
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
   }, [loadAll]);
 
   useEffect(() => {
@@ -218,6 +227,63 @@ export function FileExplorerPage({
       window.removeEventListener('drop', onWinDrop);
     };
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' || isTextEditingElement(e.target) || hasOpenModalDialog()) {
+        return;
+      }
+      if (selectedKeys.size === 0) return;
+      const selectedRows: Array<
+        | { kind: 'folder'; folder: WorkspaceFolderRecord; file?: undefined }
+        | { kind: 'file'; folder?: undefined; file: WorkspaceFileRecord }
+      > = [
+        ...snapshot.folders
+          .filter((f) => selectedKeys.has(`folder-${f.id}`))
+          .map((folder) => ({ kind: 'folder' as const, folder })),
+        ...snapshot.files
+          .filter((f) => selectedKeys.has(`file-${f.id}`))
+          .map((file) => ({ kind: 'file' as const, file })),
+      ];
+      if (selectedRows.length === 0) return;
+      e.preventDefault();
+      const runDelete = async () => {
+        for (const r of selectedRows) {
+          if (r.kind === 'folder' && r.folder) {
+            await window.twhDesk?.deleteWorkspaceFolder(r.folder.id);
+          } else if (r.kind === 'file' && r.file) {
+            await window.twhDesk?.deleteWorkspaceFile(r.file.id);
+          }
+        }
+        const delF = new Set(selectedRows.map((r) => r.folder?.id).filter(Boolean));
+        const delFiles = new Set(selectedRows.map((r) => r.file?.id).filter(Boolean));
+        setSnapshot((prev) => ({
+          folders: prev.folders.filter((f) => !delF.has(f.id)),
+          files: prev.files.filter((f) => !delFiles.has(f.id)),
+        }));
+        setSelectedKeys(new Set());
+        emitDataChanged();
+        pushToast(`Removed ${selectedRows.length} item(s)`);
+      };
+      if (!settings.general.confirmDelete) {
+        void runDelete();
+        return;
+      }
+      setConfirmState({
+        title: `Delete ${selectedRows.length} Selected`,
+        message: `Remove ${selectedRows.length} selected item(s) from TWH File Explorer? (Linked PC files are never deleted from disk.)`,
+        onConfirm: runDelete,
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    pushToast,
+    selectedKeys,
+    settings.general.confirmDelete,
+    snapshot.files,
+    snapshot.folders,
+  ]);
 
   const navigateTo = useCallback(
     (nextLoc: ExplorerLocation, nextPreviewKey: string | null = null) => {
@@ -1181,37 +1247,43 @@ export function FileExplorerPage({
                         (r.kind === 'file' || r.kind === 'folder')
                     );
                     if (selectedRows.length === 0) {
-                      pushToast('Only folders and files can be deleted here.', 'info');
+                      pushToast('Select at least one file or folder.', 'info');
+                      return;
+                    }
+                    const runDelete = async () => {
+                      for (const r of selectedRows) {
+                        if (r.kind === 'folder' && r.folder) {
+                          await window.twhDesk?.deleteWorkspaceFolder(r.folder.id);
+                        } else if (r.kind === 'file' && r.file) {
+                          await window.twhDesk?.deleteWorkspaceFile(r.file.id);
+                        }
+                      }
+                      const deletedFolderIds = new Set(
+                        selectedRows.map((r) => r.folder?.id).filter(Boolean)
+                      );
+                      const deletedFileIds = new Set(
+                        selectedRows.map((r) => r.file?.id).filter(Boolean)
+                      );
+                      setSnapshot((prev) => ({
+                        folders: prev.folders.filter(
+                          (f) => !deletedFolderIds.has(f.id)
+                        ),
+                        files: prev.files.filter(
+                          (f) => !deletedFileIds.has(f.id)
+                        ),
+                      }));
+                      setSelectedKeys(new Set());
+                      emitDataChanged();
+                      pushToast(`Removed ${selectedRows.length} item(s)`);
+                    };
+                    if (!settings.general.confirmDelete) {
+                      void runDelete();
                       return;
                     }
                     setConfirmState({
                       title: `Delete ${selectedRows.length} Selected`,
                       message: `Remove ${selectedRows.length} selected item(s) from TWH File Explorer? (Linked PC files are never deleted from disk.)`,
-                      onConfirm: async () => {
-                        for (const r of selectedRows) {
-                          if (r.kind === 'folder' && r.folder) {
-                            await window.twhDesk?.deleteWorkspaceFolder(r.folder.id);
-                          } else if (r.kind === 'file' && r.file) {
-                            await window.twhDesk?.deleteWorkspaceFile(r.file.id);
-                          }
-                        }
-                        const deletedFolderIds = new Set(
-                          selectedRows.map((r) => r.folder?.id).filter(Boolean)
-                        );
-                        const deletedFileIds = new Set(
-                          selectedRows.map((r) => r.file?.id).filter(Boolean)
-                        );
-                        setSnapshot((prev) => ({
-                          folders: prev.folders.filter(
-                            (f) => !deletedFolderIds.has(f.id)
-                          ),
-                          files: prev.files.filter(
-                            (f) => !deletedFileIds.has(f.id)
-                          ),
-                        }));
-                        setSelectedKeys(new Set());
-                        pushToast(`Removed ${selectedRows.length} item(s)`);
-                      },
+                      onConfirm: runDelete,
                     });
                   }}
                   className="twh-btn twh-btn-danger h-7 px-2.5 text-xs"

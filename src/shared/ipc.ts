@@ -132,6 +132,8 @@ export const IPC_CHANNELS = {
   STORAGE_PICK_DIRECTORY: 'storage:pick-directory',
   STORAGE_EXPORT_JSON: 'storage:export-json',
   STORAGE_IMPORT_JSON: 'storage:import-json',
+  STORAGE_CLEAR_ALL_DATA: 'storage:clear-all-data',
+  APP_DATA_CHANGED: 'app:data-changed',
   PRIVACY_SET_PIN: 'privacy:set-pin',
   PRIVACY_VERIFY_PIN: 'privacy:verify-pin',
   PRIVACY_CLEAR_PIN: 'privacy:clear-pin',
@@ -298,6 +300,8 @@ export interface TwhDeskApi {
   pickStorageDirectory: () => Promise<string | null>;
   exportWorkspaceJson: () => Promise<string | null>;
   importWorkspaceJson: () => Promise<{ ok: boolean; message: string } | null>;
+  clearAllWorkspaceData: () => Promise<{ ok: boolean; message: string }>;
+  onDataChanged: (callback: () => void) => () => void;
   setAppPin: (pin: string) => Promise<boolean>;
   verifyAppPin: (pin: string) => Promise<boolean>;
   clearAppPin: () => Promise<boolean>;

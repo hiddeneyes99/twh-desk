@@ -43,7 +43,7 @@ export function SettingRow({
 }) {
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-outline-variant bg-surface-container-low/70 px-4 py-3.5 transition-colors ${
+      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3.5 transition-colors ${
         highlighted ? 'ring-1 ring-secondary/60 bg-primary-container/20' : ''
       }`}
     >

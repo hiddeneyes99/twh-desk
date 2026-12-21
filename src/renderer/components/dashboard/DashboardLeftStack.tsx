@@ -3,6 +3,7 @@ import type { DashboardProject, DashboardTask, PriorityLevel } from './types';
 
 interface DashboardLeftStackProps {
   tasks: DashboardTask[];
+  focusTask: DashboardTask | null;
   projects: DashboardProject[];
   totalTasksCount: number;
   completedTasksCount: number;
@@ -38,6 +39,7 @@ function getProjectBarClasses(variant: DashboardProject['barVariant']): string {
 
 export function DashboardLeftStack({
   tasks,
+  focusTask,
   projects,
   totalTasksCount,
   completedTasksCount,
@@ -81,21 +83,23 @@ export function DashboardLeftStack({
                 className="inline-flex items-center rounded-full border border-error/30 bg-error/15 px-2.5 py-0.5 text-error"
               >
                 <span data-design-text-token="label-sm" className="font-label text-label-sm">
-                  High
+                  {focusTask ? focusTask.priority : 'Ready'}
                 </span>
               </span>
             </div>
             <h2
               data-design-text-token="headline-md"
-              className="mt-1 font-headline text-headline-md text-on-surface"
+              className="mt-1 font-headline text-headline-md text-on-surface truncate"
             >
-              Complete TWH 4.0 planning
+              {focusTask ? focusTask.title : 'No active focus task yet'}
             </h2>
             <p
               data-design-text-token="body-sm"
               className="font-body text-body-sm text-on-surface-variant"
             >
-              This is your most important task for today.
+              {focusTask
+                ? 'Your top-priority active task from My Tasks.'
+                : 'Add a task in Quick Capture or My Tasks to begin.'}
             </p>
           </div>
 
@@ -246,7 +250,12 @@ export function DashboardLeftStack({
         </header>
 
         <div className="flex flex-col gap-gutter-md">
-          {projects.map((project) => (
+          {projects.length === 0 ? (
+            <div className="rounded-md border border-dashed border-outline-variant bg-surface-container-low/40 px-3 py-4 text-center font-body text-body-sm text-on-surface-variant">
+              No active projects yet.
+            </div>
+          ) : (
+            projects.map((project) => (
             <button
               key={project.id}
               type="button"
@@ -274,7 +283,8 @@ export function DashboardLeftStack({
                 {project.progress}%
               </span>
             </button>
-          ))}
+          ))
+          )}
         </div>
 
         <footer className="mt-auto pt-gutter-md border-t border-outline-variant flex items-center justify-between gap-2">

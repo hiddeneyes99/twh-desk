@@ -10,6 +10,12 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
+import {
+  DATA_CHANGED_EVENT,
+  emitDataChanged,
+  hasOpenModalDialog,
+  isTextEditingElement,
+} from '../../utils/data-sync';
 import { getTaskCode } from '../tasks/task-utils';
 import { NoteEditorPage } from './NoteEditorPage';
 import { NOTE_TEMPLATES, type NoteTemplate } from './note-utils';
@@ -147,6 +153,9 @@ export function NotesPage({
 
   useEffect(() => {
     void loadAll();
+    const onChanged = () => void loadAll();
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
   }, [loadAll]);
 
   useEffect(() => {
@@ -208,6 +217,7 @@ export function NotesPage({
       if (!created) return null;
       setNotes((prev) => [created, ...prev]);
       if (openEditor) setSelectedNoteId(created.id);
+      emitDataChanged();
       pushToast(`Created "${created.title}"`);
       return created;
     },
@@ -219,6 +229,7 @@ export function NotesPage({
       const updated = await window.twhDesk?.updateNote(id, input);
       if (!updated) return;
       setNotes((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      emitDataChanged();
     },
     []
   );
@@ -250,10 +261,56 @@ export function NotesPage({
         return next;
       });
       if (selectedNoteId === id) setSelectedNoteId(null);
+      emitDataChanged();
       pushToast('Note deleted', 'info');
     },
     [pushToast, selectedNoteId, setSelectedNoteId]
   );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' || isTextEditingElement(e.target) || hasOpenModalDialog()) {
+        return;
+      }
+      if (selectedIds.size > 0) {
+        e.preventDefault();
+        const ids = Array.from(selectedIds);
+        const runDelete = async () => {
+          for (const id of ids) {
+            await handleDeleteNote(id);
+          }
+          setSelectedIds(new Set());
+        };
+        if (!settings.general.confirmDelete) {
+          void runDelete();
+          return;
+        }
+        setConfirmState({
+          title: 'Delete Selected Notes',
+          message: `Delete ${ids.length} selected notes?`,
+          onConfirm: runDelete,
+        });
+      } else if (selectedNoteId) {
+        e.preventDefault();
+        if (!settings.general.confirmDelete) {
+          void handleDeleteNote(selectedNoteId);
+          return;
+        }
+        setConfirmState({
+          title: 'Delete Note',
+          message: 'Delete this note permanently?',
+          onConfirm: () => handleDeleteNote(selectedNoteId),
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    handleDeleteNote,
+    selectedIds,
+    selectedNoteId,
+    settings.general.confirmDelete,
+  ]);
 
   const handleAttachFile = useCallback(
     async (noteId: string) => {
@@ -970,18 +1027,23 @@ export function NotesPage({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const runDelete = async () => {
+                      for (const id of selectedIds) {
+                        await handleDeleteNote(id);
+                      }
+                      setSelectedIds(new Set());
+                    };
+                    if (!settings.general.confirmDelete) {
+                      void runDelete();
+                      return;
+                    }
                     setConfirmState({
                       title: 'Delete Selected Notes',
                       message: `Delete ${selectedIds.size} selected notes?`,
-                      onConfirm: async () => {
-                        for (const id of selectedIds) {
-                          await handleDeleteNote(id);
-                        }
-                        setSelectedIds(new Set());
-                      },
-                    })
-                  }
+                      onConfirm: runDelete,
+                    });
+                  }}
                   className="twh-btn twh-btn-danger h-9 px-3"
                 >
                   Delete

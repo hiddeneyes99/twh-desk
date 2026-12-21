@@ -267,6 +267,12 @@ body.theme-light .text-on-surface {
 body.theme-light .text-on-surface-variant {
   color: #475569 !important;
 }
+body.theme-light .text-on-surface\/90 {
+  color: rgba(15, 23, 42, 0.9) !important;
+}
+body.theme-light .text-on-surface-variant\/60 {
+  color: rgba(71, 85, 105, 0.72) !important;
+}
 body.theme-light .border-outline-variant {
   border-color: #e2e8f0 !important;
 }
@@ -651,13 +657,36 @@ body.theme-light .twh-keep-going-card > div.bg-gradient-to-t {
 }
 
 /* Light Mode Overrides for Stitch Buttons, Dropdowns & Surfaces */
-body.theme-light .bg-surface-container-low {
+body.theme-light .bg-surface-container-low,
+body.theme-light .bg-surface-container-low\/90,
+body.theme-light .bg-surface-container-low\/70,
+body.theme-light .bg-surface-container-low\/50,
+body.theme-light .bg-surface-container-low\/40,
+body.theme-light .bg-surface-container-low\/35 {
   background-color: #f8fafc !important;
 }
+body.theme-light .bg-surface-container\/95,
+body.theme-light .bg-surface-container\/60 {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+}
+body.theme-light .bg-surface\/80,
+body.theme-light .bg-surface\/55,
+body.theme-light .bg-surface\/50 {
+  background-color: rgba(241, 245, 249, 0.85) !important;
+}
+body.theme-light .twh-btn-danger {
+  background-color: rgba(239, 68, 68, 0.1) !important;
+  color: #dc2626 !important;
+  border-color: rgba(220, 38, 38, 0.35) !important;
+}
+body.theme-light .twh-btn-danger:hover:not(:disabled) {
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+}
 body.theme-light .twh-btn-secondary {
-  background-color: #ffffff;
-  color: #0f172a;
-  border-color: #cbd5e1;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
 }
 body.theme-light .twh-btn-secondary:hover:not(:disabled) {
   background-color: #f1f5f9;

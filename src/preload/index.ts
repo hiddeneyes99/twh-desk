@@ -275,6 +275,17 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('storage:export-json'),
   importWorkspaceJson: (): Promise<{ ok: boolean; message: string } | null> =>
     ipcRenderer.invoke('storage:import-json'),
+  clearAllWorkspaceData: (): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('storage:clear-all-data'),
+  onDataChanged: (callback: () => void): (() => void) => {
+    const listener = () => {
+      callback();
+    };
+    ipcRenderer.on('app:data-changed', listener);
+    return () => {
+      ipcRenderer.removeListener('app:data-changed', listener);
+    };
+  },
   setAppPin: (pin: string): Promise<boolean> =>
     ipcRenderer.invoke('privacy:set-pin', pin),
   verifyAppPin: (pin: string): Promise<boolean> =>
