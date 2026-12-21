@@ -232,6 +232,13 @@ export function ProjectsPage({
   const handleToggleMilestone = useCallback(async (id: string) => {
     const updated = await window.twhDesk?.toggleMilestone(id);
     if (!updated) return;
+    if (updated.isCompleted) {
+      window.dispatchEvent(
+        new CustomEvent('twh:milestone-completed', {
+          detail: { id: updated.id, title: updated.title },
+        })
+      );
+    }
     setProjects((prev) =>
       prev.map((p) =>
         p.id === updated.projectId

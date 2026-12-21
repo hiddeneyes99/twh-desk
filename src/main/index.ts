@@ -1333,7 +1333,7 @@ function registerIpcHandlers(): void {
     return true;
   });
 
-  ipcMain.handle(IPC_CHANNELS.NOTIFICATIONS_TEST, () => {
+  const deliverDesktopNotification = (title: string, body: string) => {
     if (!cachedSettings.notifications.enabled) {
       return {
         delivered: false,
@@ -1363,10 +1363,10 @@ function registerIpcHandlers(): void {
       Notification.isSupported()
     ) {
       new Notification({
-        title: 'TWH Desk',
+        title,
         body: cachedSettings.privacy.hideSensitive
           ? 'You have an active reminder.'
-          : 'Desktop notifications are active and working.',
+          : body,
         silent: cachedSettings.notifications.sound === 'Silent',
       }).show();
       return { delivered: true };
@@ -1375,7 +1375,20 @@ function registerIpcHandlers(): void {
       delivered: true,
       reason: 'In-App Banner delivered.',
     };
-  });
+  };
+
+  ipcMain.handle(IPC_CHANNELS.NOTIFICATIONS_TEST, () =>
+    deliverDesktopNotification(
+      'TWH Desk',
+      'Desktop notifications are active and working.'
+    )
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.NOTIFICATIONS_SEND,
+    (_e, payload: { title: string; body: string }) =>
+      deliverDesktopNotification(payload.title, payload.body)
+  );
 
   ipcMain.handle(
     IPC_CHANNELS.WIDGETS_SYNC,

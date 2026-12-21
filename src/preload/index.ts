@@ -282,6 +282,11 @@ const api: TwhDeskApi = {
   clearAppPin: (): Promise<boolean> => ipcRenderer.invoke('privacy:clear-pin'),
   sendTestNotification: (): Promise<{ delivered: boolean; reason?: string }> =>
     ipcRenderer.invoke('notifications:test'),
+  sendNotification: (payload: {
+    title: string;
+    body: string;
+  }): Promise<{ delivered: boolean; reason?: string }> =>
+    ipcRenderer.invoke('notifications:send', payload),
   syncDesktopWidgets: (
     widgets: DesktopWidgetInstance[],
     enabled: boolean,

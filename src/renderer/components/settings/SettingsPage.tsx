@@ -7,6 +7,7 @@ import {
   type StorageStatsSummary,
 } from '../../../shared/settings';
 import { useAppSettings } from '../../contexts/SettingsContext';
+import { playNotificationSound } from '../../utils/notifications';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CustomDropdown } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
@@ -2631,6 +2632,7 @@ export function SettingsPage({
                     onClick={async () => {
                       const res = await window.twhDesk?.sendTestNotification();
                       if (res?.delivered) {
+                        playNotificationSound(notif.sound);
                         updateSettings((prev) => ({
                           ...prev,
                           notifications: {

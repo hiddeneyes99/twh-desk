@@ -136,6 +136,7 @@ export const IPC_CHANNELS = {
   PRIVACY_VERIFY_PIN: 'privacy:verify-pin',
   PRIVACY_CLEAR_PIN: 'privacy:clear-pin',
   NOTIFICATIONS_TEST: 'notifications:test',
+  NOTIFICATIONS_SEND: 'notifications:send',
   WIDGETS_SYNC: 'widgets:sync',
   WIDGETS_CLOSE_ONE: 'widgets:close-one',
   WIDGETS_RESIZE_ONE: 'widgets:resize-one',
@@ -301,6 +302,10 @@ export interface TwhDeskApi {
   verifyAppPin: (pin: string) => Promise<boolean>;
   clearAppPin: () => Promise<boolean>;
   sendTestNotification: () => Promise<{ delivered: boolean; reason?: string }>;
+  sendNotification: (payload: {
+    title: string;
+    body: string;
+  }) => Promise<{ delivered: boolean; reason?: string }>;
   syncDesktopWidgets: (
     widgets: DesktopWidgetInstance[],
     enabled: boolean,

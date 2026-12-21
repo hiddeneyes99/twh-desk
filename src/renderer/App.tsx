@@ -6,6 +6,7 @@ import { Dashboard } from './components/dashboard/Dashboard';
 import { ModulePlaceholder } from './components/layout/ModulePlaceholder';
 import { useAppSettings } from './contexts/SettingsContext';
 import { APP_ROUTES, getRouteById, type AppRouteId } from './navigation/routes';
+import { NotificationEngine } from './utils/notifications';
 
 interface NavEntry {
   route: AppRouteId;
@@ -603,6 +604,7 @@ export function App() {
           </form>
         </div>
       )}
+      <NotificationEngine />
     </AppShell>
   );
 }
