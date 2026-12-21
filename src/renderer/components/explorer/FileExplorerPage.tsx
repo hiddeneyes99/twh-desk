@@ -576,13 +576,32 @@ export function FileExplorerPage({
     .toLowerCase();
 
   const visibleRows = useMemo(() => {
-    if (!combinedSearch) return rawRows;
-    return rawRows.filter((r) =>
-      `${r.name} ${r.subtitle} ${r.typeLabel}`
-        .toLowerCase()
-        .includes(combinedSearch)
-    );
-  }, [rawRows, combinedSearch]);
+    const base = !combinedSearch
+      ? rawRows
+      : rawRows.filter((r) =>
+          `${r.name} ${r.subtitle} ${r.typeLabel}`
+            .toLowerCase()
+            .includes(combinedSearch)
+        );
+    const sortMode = settings.notes.explorerSort;
+    return [...base].sort((a, b) => {
+      if (sortMode === 'Last Modified') {
+        return (
+          new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime()
+        );
+      }
+      if (sortMode === 'Size') {
+        return (b.file?.sizeBytes ?? 0) - (a.file?.sizeBytes ?? 0);
+      }
+      if (sortMode === 'Type') {
+        return (
+          a.typeLabel.localeCompare(b.typeLabel) ||
+          a.name.localeCompare(b.name)
+        );
+      }
+      return a.name.localeCompare(b.name);
+    });
+  }, [rawRows, combinedSearch, settings.notes.explorerSort]);
 
   const toggleSelectRow = (rowKey: string) => {
     setSelectedKeys((prev) => {
@@ -760,7 +779,13 @@ export function FileExplorerPage({
           })
           .filter((p): p is string => Boolean(p));
         if (paths.length > 0) {
-          void handleImportFiles(e.shiftKey ? 'copy' : 'link', paths);
+          const defaultMode = settings.notes.dragDropDefaultMode;
+          const mode = e.shiftKey
+            ? defaultMode === 'copy'
+              ? 'link'
+              : 'copy'
+            : defaultMode;
+          void handleImportFiles(mode, paths);
         } else if (files.length > 0) {
           pushToast(
             'Restart TWH Desk once to activate file-drop path bridge, or use "Link Video / File".',
@@ -1106,7 +1131,9 @@ export function FileExplorerPage({
           )}
           {dragOver && (
             <div className="pointer-events-none mb-3 rounded-lg border border-dashed border-secondary bg-secondary/10 px-4 py-2.5 text-center font-label text-label-sm text-secondary">
-              Drop files anywhere here to Link from PC (hold Shift to Copy into Workspace)
+              {settings.notes.dragDropDefaultMode === 'copy'
+                ? 'Drop files anywhere here to Copy into Workspace (hold Shift to Link from PC)'
+                : 'Drop files anywhere here to Link from PC (hold Shift to Copy into Workspace)'}
             </div>
           )}
 
@@ -1391,7 +1418,9 @@ export function FileExplorerPage({
               {visibleRows.length === 1 ? 'item' : 'items'}
             </span>
             <span>
-              Click to open · Drag &amp; drop to Link (hold Shift to Copy) · Right-click to Move
+              {settings.notes.dragDropDefaultMode === 'copy'
+                ? 'Click to open · Drag & drop to Copy (hold Shift to Link) · Right-click to Move'
+                : 'Click to open · Drag & drop to Link (hold Shift to Copy) · Right-click to Move'}
             </span>
           </div>
         </main>
@@ -1789,26 +1818,31 @@ export function FileExplorerPage({
                 onClick={() => {
                   const r = ctxMenu.row;
                   setCtxMenu(null);
+                  const performDelete = async () => {
+                    if (r.kind === 'folder' && r.folder) {
+                      await window.twhDesk?.deleteWorkspaceFolder(r.folder.id);
+                      setSnapshot((prev) => ({
+                        ...prev,
+                        folders: prev.folders.filter(
+                          (f) => f.id !== r.folder!.id
+                        ),
+                      }));
+                    } else if (r.kind === 'file' && r.file) {
+                      await window.twhDesk?.deleteWorkspaceFile(r.file.id);
+                      setSnapshot((prev) => ({
+                        ...prev,
+                        files: prev.files.filter((f) => f.id !== r.file!.id),
+                      }));
+                    }
+                  };
+                  if (!settings.general.confirmDelete) {
+                    void performDelete();
+                    return;
+                  }
                   setConfirmState({
                     title: `Delete ${r.kind === 'folder' ? 'Folder' : 'File'}`,
                     message: `Remove "${r.name}" from TWH File Explorer? (Linked PC files are never deleted from disk.)`,
-                    onConfirm: async () => {
-                      if (r.kind === 'folder' && r.folder) {
-                        await window.twhDesk?.deleteWorkspaceFolder(r.folder.id);
-                        setSnapshot((prev) => ({
-                          ...prev,
-                          folders: prev.folders.filter(
-                            (f) => f.id !== r.folder!.id
-                          ),
-                        }));
-                      } else if (r.kind === 'file' && r.file) {
-                        await window.twhDesk?.deleteWorkspaceFile(r.file.id);
-                        setSnapshot((prev) => ({
-                          ...prev,
-                          files: prev.files.filter((f) => f.id !== r.file!.id),
-                        }));
-                      }
-                    },
+                    onConfirm: performDelete,
                   });
                 }}
                 className="twh-dd-option text-error"

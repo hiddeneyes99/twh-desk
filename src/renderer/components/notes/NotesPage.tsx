@@ -179,15 +179,31 @@ export function NotesPage({
       },
       openEditor = true
     ) => {
+      const tplMatch =
+        opts?.title === undefined && opts?.content === undefined
+          ? NOTE_TEMPLATES.find((t) => {
+              if (settings.notes.defaultTemplate === 'Meeting Minutes') {
+                return t.id === 'meeting';
+              }
+              if (settings.notes.defaultTemplate === 'Architecture Spec') {
+                return t.id === 'architecture';
+              }
+              if (settings.notes.defaultTemplate === 'Daily Log') {
+                return t.id === 'incident';
+              }
+              return t.id === 'blank';
+            })
+          : undefined;
+
       const created = await window.twhDesk?.createNote({
-        title: opts?.title ?? 'Untitled Note',
-        content: opts?.content ?? '',
+        title: opts?.title ?? tplMatch?.defaultTitle ?? 'Untitled Note',
+        content: opts?.content ?? tplMatch?.content ?? '',
         folderId:
           opts?.folderId !== undefined ? opts.folderId : activeFolderId,
         projectId: opts?.projectId ?? null,
         taskId: opts?.taskId ?? null,
-        tags: opts?.tags ?? [],
-        templateId: opts?.templateId ?? null,
+        tags: opts?.tags ?? tplMatch?.tags ?? [],
+        templateId: opts?.templateId ?? tplMatch?.id ?? null,
       });
       if (!created) return null;
       setNotes((prev) => [created, ...prev]);
@@ -195,7 +211,7 @@ export function NotesPage({
       pushToast(`Created "${created.title}"`);
       return created;
     },
-    [activeFolderId, pushToast, setSelectedNoteId]
+    [activeFolderId, pushToast, setSelectedNoteId, settings.notes.defaultTemplate]
   );
 
   const handleUpdateNote = useCallback(

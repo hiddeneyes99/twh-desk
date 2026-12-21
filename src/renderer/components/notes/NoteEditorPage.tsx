@@ -828,6 +828,7 @@ export function NoteEditorPage({
                     >
                       <NoteMarkdownPreview
                         content={contentDraft}
+                        monospaceCode={settings.notes.monospaceCode}
                         onToggleCheckbox={handleToggleCheckbox}
                       />
                     </div>

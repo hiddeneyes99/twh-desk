@@ -2,17 +2,20 @@ import { useState, type ReactNode } from 'react';
 
 interface NoteMarkdownPreviewProps {
   content: string;
+  monospaceCode?: boolean;
   onToggleCheckbox?: (lineIndex: number) => void;
 }
 
-function renderInline(text: string): ReactNode[] {
+function renderInline(text: string, monospaceCode = true): ReactNode[] {
   const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
       return (
         <code
           key={idx}
-          className="rounded bg-surface-container-highest px-1.5 py-0.5 font-mono text-[12px] text-secondary"
+          className={`rounded bg-surface-container-highest px-1.5 py-0.5 ${
+            monospaceCode ? 'font-mono' : 'font-body'
+          } text-[12px] text-secondary`}
         >
           {part.slice(1, -1)}
         </code>
@@ -36,7 +39,15 @@ function renderInline(text: string): ReactNode[] {
   });
 }
 
-function CodeBlock({ lang, code }: { lang: string; code: string }) {
+function CodeBlock({
+  lang,
+  code,
+  monospaceCode = true,
+}: {
+  lang: string;
+  code: string;
+  monospaceCode?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -62,7 +73,11 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-[12.5px] leading-relaxed">
+      <pre
+        className={`overflow-x-auto p-3 ${
+          monospaceCode ? 'font-mono' : 'font-body'
+        } text-[12.5px] leading-relaxed`}
+      >
         <code>{code}</code>
       </pre>
     </div>
@@ -71,6 +86,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 
 export function NoteMarkdownPreview({
   content,
+  monospaceCode = true,
   onToggleCheckbox,
 }: NoteMarkdownPreviewProps) {
   if (!content.trim()) {
@@ -97,7 +113,14 @@ export function NoteMarkdownPreview({
         codeLines.push(lines[i]);
         i++;
       }
-      nodes.push(<CodeBlock key={`code-${i}`} lang={lang} code={codeLines.join('\n')} />);
+      nodes.push(
+        <CodeBlock
+          key={`code-${i}`}
+          lang={lang}
+          code={codeLines.join('\n')}
+          monospaceCode={monospaceCode}
+        />
+      );
       i++;
       continue;
     }
@@ -111,19 +134,19 @@ export function NoteMarkdownPreview({
     } else if (trimmed.startsWith('### ')) {
       nodes.push(
         <h3 key={`h3-${i}`} className="mt-2 font-headline text-title-md text-on-surface">
-          {renderInline(trimmed.slice(4))}
+          {renderInline(trimmed.slice(4), monospaceCode)}
         </h3>
       );
     } else if (trimmed.startsWith('## ')) {
       nodes.push(
         <h2 key={`h2-${i}`} className="mt-3 font-headline text-title-lg text-secondary">
-          {renderInline(trimmed.slice(3))}
+          {renderInline(trimmed.slice(3), monospaceCode)}
         </h2>
       );
     } else if (trimmed.startsWith('# ')) {
       nodes.push(
         <h1 key={`h1-${i}`} className="mt-1 font-headline text-headline-md text-on-surface">
-          {renderInline(trimmed.slice(2))}
+          {renderInline(trimmed.slice(2), monospaceCode)}
         </h1>
       );
     } else if (trimmed.startsWith('> ')) {
@@ -132,7 +155,7 @@ export function NoteMarkdownPreview({
           key={`q-${i}`}
           className="my-1 border-l-2 border-secondary bg-surface-container-low/80 px-3 py-1.5 font-body text-body-sm italic text-on-surface/90 rounded-r"
         >
-          {renderInline(trimmed.slice(2))}
+          {renderInline(trimmed.slice(2), monospaceCode)}
         </blockquote>
       );
     } else if (
@@ -165,7 +188,7 @@ export function NoteMarkdownPreview({
               checked ? 'line-through text-on-surface-variant' : 'text-on-surface'
             }`}
           >
-            {renderInline(trimmed.slice(6))}
+            {renderInline(trimmed.slice(6), monospaceCode)}
           </span>
         </button>
       );
@@ -173,13 +196,13 @@ export function NoteMarkdownPreview({
       nodes.push(
         <div key={`li-${i}`} className="flex items-start gap-2 pl-1 font-body text-body-sm text-on-surface">
           <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-secondary shrink-0" />
-          <span>{renderInline(trimmed.slice(2))}</span>
+          <span>{renderInline(trimmed.slice(2), monospaceCode)}</span>
         </div>
       );
     } else {
       nodes.push(
         <p key={`p-${i}`} className="font-body text-body-sm text-on-surface/90 leading-relaxed">
-          {renderInline(trimmed)}
+          {renderInline(trimmed, monospaceCode)}
         </p>
       );
     }
