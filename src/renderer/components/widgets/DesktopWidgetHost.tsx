@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CalendarEventRecord } from '../../../shared/calendar';
 import type { SystemTelemetrySnapshot } from '../../../shared/ipc';
+import type { NoteRecord } from '../../../shared/notes';
 import type { ProjectRecord } from '../../../shared/projects';
 import type { DesktopWidgetInstance } from '../../../shared/settings';
 import type { TaskRecord } from '../../../shared/tasks';
@@ -37,6 +38,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [events, setEvents] = useState<CalendarEventRecord[]>([]);
+  const [notes, setNotes] = useState<NoteRecord[]>([]);
   const [telemetry, setTelemetry] = useState<SystemTelemetrySnapshot>({
     cpuPercent: 0,
     cpuCores: 4,
@@ -245,6 +247,14 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
           .listProjects()
           .then((list) => {
             if (active) setProjects(list);
+          })
+          .catch(() => undefined);
+      }
+      if (inst.type === 'notes') {
+        void api
+          .listNotes()
+          .then((list) => {
+            if (active) setNotes(list);
           })
           .catch(() => undefined);
       }
@@ -564,11 +574,15 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
           />
         ) : inst.type === 'notes' ? (
           <QuickNotesWidget
+            notes={notes}
             onSaveNote={async (noteTitle, noteContent) => {
-              await window.twhDesk?.createNote({
+              const created = await window.twhDesk?.createNote({
                 title: noteTitle,
                 content: noteContent,
               });
+              if (created) {
+                setNotes((prev) => [created, ...prev]);
+              }
             }}
             initialStyle={inst.style}
             accent={accent}
@@ -576,7 +590,7 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             font={inst.font}
             showRuledLines={inst.showDigitalTime ?? true}
             showTitleInput={inst.showDate ?? true}
-            showWordCount={inst.extra ?? true}
+            showQuickAddShortcut={inst.extra ?? true}
             dialMode={inst.dialMode}
             dialColor1={inst.dialColor1}
             dialColor2={inst.dialColor2}

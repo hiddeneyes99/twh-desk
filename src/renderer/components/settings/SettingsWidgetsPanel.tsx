@@ -226,13 +226,27 @@ function WidgetVisualPreview({
     return (
       <div className={`bg-transparent ${previewDimCls} shrink-0`}>
         <QuickNotesWidget
+          notes={[
+            {
+              id: 'n1',
+              title: 'Video Script Ideas',
+              content: 'Hook: 30s desktop workflow tour + live widgets demo.',
+              isPinned: true,
+            },
+            {
+              id: 'n2',
+              title: 'API Rate Limits',
+              content: 'Batch requests every 5s and cache responses locally.',
+              isFavorite: true,
+            },
+          ]}
           initialStyle={styleName}
           accent={accent}
           compact={size === 'S'}
           font={opts?.font ?? 'sans'}
           showRuledLines={opts?.showDigitalTime ?? true}
           showTitleInput={opts?.showDate ?? true}
-          showWordCount={opts?.extra ?? true}
+          showQuickAddShortcut={opts?.extra ?? true}
           dialMode={opts?.dialMode}
           dialColor1={opts?.dialColor1}
           dialColor2={opts?.dialColor2}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { WatchFont } from './Clock3DWidget';
 
 export type NotesFaceId = 'sticky' | 'notepad' | 'memo' | 'bullets';
@@ -22,7 +22,17 @@ export function normalizeNotesStyle(style?: string): NotesFaceId {
   return 'sticky';
 }
 
+export interface QuickNoteItem {
+  id: string;
+  title: string;
+  content: string;
+  isPinned?: boolean;
+  isFavorite?: boolean;
+  updatedAt?: string;
+}
+
 interface QuickNotesWidgetProps {
+  notes: QuickNoteItem[];
   onSaveNote?: (title: string, content: string) => Promise<void> | void;
   initialStyle?: string;
   accent?: string;
@@ -30,7 +40,7 @@ interface QuickNotesWidgetProps {
   font?: WatchFont;
   showRuledLines?: boolean;
   showTitleInput?: boolean;
-  showWordCount?: boolean;
+  showQuickAddShortcut?: boolean;
   dialMode?: 'glass' | 'solid';
   dialColor1?: string;
   dialColor2?: string;
@@ -47,7 +57,16 @@ const FONT_STACK: Record<WatchFont, string> = {
   rounded: "ui-rounded, 'SF Pro Rounded', 'Mulish', system-ui, sans-serif",
 };
 
+function stripMarkdownPreview(raw: string): string {
+  return raw
+    .replace(/^#+\s*/gm, '')
+    .replace(/[*_`~>-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function QuickNotesWidget({
+  notes,
   onSaveNote,
   initialStyle,
   accent = '#F59E0B',
@@ -55,7 +74,7 @@ export function QuickNotesWidget({
   font = 'sans',
   showRuledLines = true,
   showTitleInput = true,
-  showWordCount = true,
+  showQuickAddShortcut = true,
   dialMode = 'glass',
   dialColor1,
   dialColor2,
@@ -66,14 +85,47 @@ export function QuickNotesWidget({
   const [face, setFace] = useState<NotesFaceId>(() =>
     normalizeNotesStyle(initialStyle)
   );
+  const [composing, setComposing] = useState(false);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [saved, setSaved] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [boxH, setBoxH] = useState(compact ? 165 : 210);
 
   useEffect(() => {
     setFace(normalizeNotesStyle(initialStyle));
   }, [initialStyle]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.height > 0) setBoxH(rect.height);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const sortedNotes = useMemo(() => {
+    return [...notes].sort((a, b) => {
+      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+        return a.isPinned ? -1 : 1;
+      }
+      if (Boolean(a.isFavorite) !== Boolean(b.isFavorite)) {
+        return a.isFavorite ? -1 : 1;
+      }
+      return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+    });
+  }, [notes]);
+
+  const selectedNote = useMemo(
+    () => sortedNotes.find((n) => n.id === selectedNoteId) ?? null,
+    [sortedNotes, selectedNoteId]
+  );
 
   const activeFont = FONT_STACK[font] ?? FONT_STACK.sans;
   const c1 = dialColor1 || '#FFFFFF';
@@ -133,12 +185,9 @@ export function QuickNotesWidget({
     ? {
         backgroundImage: isLightSticky
           ? 'repeating-linear-gradient(to bottom, transparent 0px, transparent 21px, rgba(180,83,9,0.14) 21px, rgba(180,83,9,0.14) 22px)'
-          : 'repeating-linear-gradient(to bottom, transparent 0px, transparent 21px, rgba(255,255,255,0.09) 21px, rgba(255,255,255,0.09) 22px)',
-        lineHeight: '22px',
+          : 'repeating-linear-gradient(to bottom, transparent 0px, transparent 21px, rgba(255,255,255,0.08) 21px, rgba(255,255,255,0.08) 22px)',
       }
-    : { lineHeight: '20px' };
-
-  const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
+    : {};
 
   const handleSave = async () => {
     const body = content.trim();
@@ -148,9 +197,13 @@ export function QuickNotesWidget({
     await onSaveNote?.(noteTitle, body);
     setTitle('');
     setContent('');
+    setComposing(false);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1800);
   };
+
+  const maxVisibleNotes = boxH < 170 ? 2 : boxH < 225 ? 3 : 4;
+  const visibleNotes = sortedNotes.slice(0, maxVisibleNotes);
 
   return (
     <div
@@ -160,7 +213,7 @@ export function QuickNotesWidget({
         isLightSticky ? 'text-slate-900' : 'text-slate-100'
       }`}
     >
-      {/* Top Note Strip / Header */}
+      {/* Top Note Header Strip */}
       <div
         className={`flex items-center justify-between gap-2 px-3 py-1.5 ${
           face === 'sticky'
@@ -175,92 +228,177 @@ export function QuickNotesWidget({
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
+          {(selectedNote || composing) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNoteId(null);
+                setComposing(false);
+              }}
+              className="px-1.5 py-0.5 rounded bg-white/12 hover:bg-white/20 text-[10px] font-semibold shrink-0"
+            >
+              ‹ Back
+            </button>
+          )}
           <span
             className="h-2 w-2 rounded-full shrink-0"
             style={{ backgroundColor: effectiveAccent }}
           />
           <span className="text-[11px] font-bold truncate">
-            {face === 'sticky'
-              ? 'Sticky Note'
+            {composing
+              ? 'New Quick Note'
+              : selectedNote
+              ? selectedNote.title
+              : face === 'sticky'
+              ? `Saved Notes (${notes.length})`
               : face === 'notepad'
-              ? 'Notepad'
+              ? `Notepad (${notes.length})`
               : face === 'memo'
-              ? 'Glass Memo'
-              : 'Scratchpad'}
+              ? `Glass Memos (${notes.length})`
+              : `Notes (${notes.length})`}
           </span>
         </div>
-        {face === 'bullets' && (
-          <button
-            type="button"
-            title="Insert bullet"
-            onClick={() =>
-              setContent((prev) =>
-                prev && !prev.endsWith('\n') ? `${prev}\n• ` : `${prev}• `
-              )
-            }
-            className="px-1.5 py-0.5 rounded bg-white/12 hover:bg-white/20 text-[10px] font-mono"
-          >
-            + •
-          </button>
-        )}
+
+        <div className="flex items-center gap-1 shrink-0">
+          {saved && (
+            <span className="text-[9px] font-semibold text-emerald-400">
+              Saved ✓
+            </span>
+          )}
+          {showQuickAddShortcut && onSaveNote && !composing && (
+            <button
+              type="button"
+              title="Quick Note Shortcut"
+              onClick={() => {
+                setSelectedNoteId(null);
+                setComposing(true);
+              }}
+              className="h-5 w-5 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-sm transition-transform hover:scale-105"
+              style={{ backgroundColor: effectiveAccent }}
+            >
+              +
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Note Writing Area */}
-      <div className="flex-1 flex flex-col min-h-0 px-3 py-1.5 gap-1">
-        {showTitleInput && (
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Note title..."
-            className={`w-full bg-transparent text-xs font-bold outline-none border-b pb-0.5 ${
+      {/* MODE A: QUICK-NOTE COMPOSER SHORTCUT */}
+      {composing ? (
+        <div className="flex-1 flex flex-col min-h-0 px-3 py-1.5 gap-1">
+          {showTitleInput && (
+            <input
+              type="text"
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Note title..."
+              className={`w-full bg-transparent text-xs font-bold outline-none border-b pb-0.5 ${
+                isLightSticky
+                  ? 'border-amber-900/15 text-slate-900 placeholder:text-slate-500'
+                  : 'border-white/12 text-white placeholder:text-slate-300/60'
+              }`}
+            />
+          )}
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="Write a quick note..."
+            style={ruledBg}
+            className={`flex-1 w-full bg-transparent text-xs resize-none outline-none leading-[22px] ${
               isLightSticky
-                ? 'border-amber-900/15 text-slate-900 placeholder:text-slate-500'
-                : 'border-white/12 text-white placeholder:text-slate-300/60'
+                ? 'text-slate-800 placeholder:text-slate-500/80'
+                : 'text-white/95 placeholder:text-slate-300/60'
             }`}
           />
-        )}
-
-        <textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder={
-            compact ? 'Jot a quick note...' : 'Write a quick note to your TWH Vault...'
-          }
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setComposing(false)}
+              className="px-2 py-0.5 rounded-full bg-white/10 text-[10px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-white"
+              style={{ backgroundColor: effectiveAccent }}
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      ) : selectedNote ? (
+        /* MODE B: READ SAVED NOTE FULL VIEW */
+        <div
           style={ruledBg}
-          className={`flex-1 w-full bg-transparent text-xs resize-none outline-none ${
-            isLightSticky
-              ? 'text-slate-800 placeholder:text-slate-500/80'
-              : 'text-white/95 placeholder:text-slate-300/60'
-          }`}
-        />
-      </div>
-
-      {/* Footer Actions */}
-      <div
-        className={`flex items-center justify-between gap-2 px-3 py-1.5 border-t ${
-          isLightSticky ? 'border-amber-900/10' : 'border-white/10'
-        }`}
-      >
-        <span
-          className={`text-[10px] font-mono ${
-            isLightSticky ? 'text-slate-600' : 'text-slate-300/80'
-          }`}
+          className="flex-1 px-3 py-2 overflow-y-auto text-xs leading-[22px] whitespace-pre-wrap"
         >
-          {showWordCount ? `${wordCount} words` : ''}
-        </span>
-
-        <button
-          type="button"
-          onClick={() => void handleSave()}
-          className="px-2.5 py-1 rounded-full text-[10px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
-          style={{
-            backgroundColor: saved ? '#10B981' : effectiveAccent,
-          }}
+          {selectedNote.content || 'Empty note.'}
+        </div>
+      ) : (
+        /* MODE C: SAVED NOTES LIST (Default) */
+        <div
+          style={ruledBg}
+          className="flex-1 flex flex-col justify-start gap-1.5 px-3 py-2 min-h-0 overflow-hidden"
         >
-          {saved ? 'Saved ✓' : 'Save to Notes'}
-        </button>
-      </div>
+          {visibleNotes.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => setSelectedNoteId(n.id)}
+              className={`w-full text-left rounded-lg px-2.5 py-1.5 transition-colors border ${
+                isLightSticky
+                  ? 'bg-amber-200/35 hover:bg-amber-200/60 border-amber-700/15'
+                  : face === 'bullets'
+                  ? 'bg-transparent hover:bg-white/8 border-transparent border-b-white/10 rounded-none px-1'
+                  : 'bg-white/7 hover:bg-white/14 border-white/10'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {face === 'bullets' && (
+                    <span
+                      className="h-1.5 w-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: effectiveAccent }}
+                    />
+                  )}
+                  <span className="text-xs font-bold truncate">
+                    {n.title || 'Untitled Note'}
+                  </span>
+                </div>
+                {(n.isPinned || n.isFavorite) && (
+                  <span className="text-[10px] shrink-0 text-amber-400">
+                    {n.isPinned ? '📌' : '★'}
+                  </span>
+                )}
+              </div>
+              <div
+                className={`text-[10px] truncate mt-0.5 ${
+                  isLightSticky ? 'text-slate-700' : 'text-slate-300/85'
+                }`}
+              >
+                {stripMarkdownPreview(n.content) || 'No content'}
+              </div>
+            </button>
+          ))}
+          {visibleNotes.length === 0 && (
+            <div className="flex-1 flex flex-col items-center justify-center gap-1 text-center opacity-80">
+              <span className="text-xs">No saved notes yet</span>
+              {showQuickAddShortcut && onSaveNote && (
+                <button
+                  type="button"
+                  onClick={() => setComposing(true)}
+                  className="px-2.5 py-1 rounded-full text-[10px] font-semibold text-white"
+                  style={{ backgroundColor: effectiveAccent }}
+                >
+                  + Create First Note
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Folded Corner Accent on Glass Memo */}
       {face === 'memo' && (
