@@ -12,6 +12,8 @@ import {
 
 interface TaskBoardViewProps {
   tasks: readonly TaskRecord[];
+  overdueHighlight?: boolean;
+  completedDisplay?: 'Strikethrough' | 'Dimmed Text' | 'Collapsed Group';
   onOpenDetails: (taskId: string) => void;
   onChangeStatus: (taskId: string, status: TaskStatus) => void;
   onComplete: (taskId: string) => void;
@@ -58,6 +60,8 @@ const BOARD_COLUMNS: readonly {
 
 export function TaskBoardView({
   tasks,
+  overdueHighlight = true,
+  completedDisplay = 'Strikethrough',
   onOpenDetails,
   onChangeStatus,
   onComplete,
@@ -221,7 +225,7 @@ export function TaskBoardView({
               ) : (
                 colTasks.map((t) => {
                   const isCompleted = t.status === 'completed';
-                  const overdue = isTaskOverdue(t);
+                  const overdue = overdueHighlight && isTaskOverdue(t);
                   const doneSub = t.subtasks.filter((s) => s.isCompleted).length;
                   const pct = t.subtasks.length
                     ? Math.round((doneSub / t.subtasks.length) * 100)
@@ -292,7 +296,9 @@ export function TaskBoardView({
                         <div
                           className={`font-title text-title-md leading-snug ${
                             isCompleted
-                              ? 'line-through text-on-surface-variant'
+                              ? completedDisplay === 'Dimmed Text'
+                                ? 'text-on-surface-variant/60'
+                                : 'line-through text-on-surface-variant'
                               : 'text-on-surface'
                           }`}
                         >

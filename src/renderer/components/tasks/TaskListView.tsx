@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TaskRecord } from '../../../shared/tasks';
 import {
   formatCompactDate,
@@ -18,6 +18,12 @@ interface TaskListViewProps {
   tasks: readonly TaskRecord[];
   categoryTab: TaskCategoryTab;
   groupBy: TaskGroupBy;
+  overdueHighlight?: boolean;
+  completedDisplay?: 'Strikethrough' | 'Dimmed Text' | 'Collapsed Group';
+  completionBehaviour?:
+    | 'Mark Done & Keep Visible'
+    | 'Move to Completed Section'
+    | 'Archive After 24 Hours';
   selectedIds: ReadonlySet<string>;
   onToggleSelect: (taskId: string) => void;
   onOpenDetails: (taskId: string) => void;
@@ -32,6 +38,9 @@ export function TaskListView({
   tasks,
   categoryTab,
   groupBy,
+  overdueHighlight = true,
+  completedDisplay = 'Strikethrough',
+  completionBehaviour = 'Move to Completed Section',
   selectedIds,
   onToggleSelect,
   onOpenDetails,
@@ -41,13 +50,28 @@ export function TaskListView({
   onResetFilters,
   onOpenCreate,
 }: TaskListViewProps) {
-  const [completedCollapsed, setCompletedCollapsed] = useState(false);
+  const [completedCollapsed, setCompletedCollapsed] = useState(
+    completedDisplay === 'Collapsed Group'
+  );
 
-  const activeList = tasks.filter((t) => t.status !== 'completed');
-  const completedList = tasks.filter((t) => t.status === 'completed');
+  useEffect(() => {
+    setCompletedCollapsed(completedDisplay === 'Collapsed Group');
+  }, [completedDisplay]);
+
+  const keepCompletedInline =
+    completionBehaviour === 'Mark Done & Keep Visible' &&
+    categoryTab !== 'Completed';
+
+  const activeList = keepCompletedInline
+    ? [...tasks]
+    : tasks.filter((t) => t.status !== 'completed');
+  const completedList = keepCompletedInline
+    ? []
+    : tasks.filter((t) => t.status === 'completed');
 
   const showActiveCard = categoryTab !== 'Completed';
   const showCompletedCard =
+    !keepCompletedInline &&
     (categoryTab === 'all' || categoryTab === 'Completed') &&
     completedList.length > 0;
 
@@ -79,7 +103,7 @@ export function TaskListView({
 
   const renderRow = (t: TaskRecord) => {
     const isCompleted = t.status === 'completed';
-    const overdue = isTaskOverdue(t);
+    const overdue = overdueHighlight && isTaskOverdue(t);
     const doneSub = t.subtasks.filter((s) => s.isCompleted).length;
     const isCheckedBulk = selectedIds.has(t.id);
     const code = getTaskCode(t);
@@ -155,7 +179,9 @@ export function TaskListView({
                 data-design-text-token="title-md"
                 className={`font-title text-title-md truncate ${
                   isCompleted
-                    ? 'line-through text-on-surface-variant'
+                    ? completedDisplay === 'Dimmed Text'
+                      ? 'text-on-surface-variant/60'
+                      : 'line-through text-on-surface-variant'
                     : 'text-on-surface'
                 }`}
               >

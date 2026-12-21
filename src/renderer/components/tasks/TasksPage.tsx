@@ -355,8 +355,18 @@ export function TasksPage({
       searchQuery: combinedSearch,
       sortBy,
     });
-    if (settings.tasks.hideCompleted && categoryTab !== 'Completed') {
-      return filtered.filter((t) => t.status !== 'completed');
+    if (categoryTab !== 'Completed') {
+      if (settings.tasks.hideCompleted) {
+        return filtered.filter((t) => t.status !== 'completed');
+      }
+      if (settings.tasks.completionBehaviour === 'Archive After 24 Hours') {
+        const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+        return filtered.filter((t) => {
+          if (t.status !== 'completed' || !t.completedAt) return true;
+          const completedMs = new Date(t.completedAt).getTime();
+          return Number.isNaN(completedMs) || completedMs >= cutoff;
+        });
+      }
     }
     return filtered;
   }, [
@@ -368,6 +378,7 @@ export function TasksPage({
     combinedSearch,
     sortBy,
     settings.tasks.hideCompleted,
+    settings.tasks.completionBehaviour,
   ]);
 
   const todayIso = getTodayIso();
@@ -871,6 +882,9 @@ export function TasksPage({
           tasks={visibleTasks}
           categoryTab={categoryTab}
           groupBy={groupBy}
+          overdueHighlight={settings.tasks.overdueHighlight}
+          completedDisplay={settings.tasks.completedDisplay}
+          completionBehaviour={settings.tasks.completionBehaviour}
           selectedIds={selectedIds}
           onToggleSelect={toggleSelectTask}
           onOpenDetails={(id) => setSelectedTaskId(id)}
@@ -889,6 +903,8 @@ export function TasksPage({
       ) : viewMode === 'board' ? (
         <TaskBoardView
           tasks={visibleTasks}
+          overdueHighlight={settings.tasks.overdueHighlight}
+          completedDisplay={settings.tasks.completedDisplay}
           onOpenDetails={(id) => setSelectedTaskId(id)}
           onChangeStatus={(id, nextStatus) =>
             void handleUpdate(id, { status: nextStatus })
