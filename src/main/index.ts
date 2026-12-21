@@ -1248,19 +1248,54 @@ function registerIpcHandlers(): void {
     if (res.canceled || res.filePaths.length === 0) return null;
     const raw = await fs.readFile(res.filePaths[0], 'utf8');
     const parsed = JSON.parse(raw) as {
-      tasks?: Array<{ title: string; priority?: string; notes?: string }>;
+      tasks?: Array<{
+        title: string;
+        priority?: string;
+        description?: string;
+        notes?: string;
+      }>;
+      projects?: Array<{
+        name: string;
+        description?: string;
+        priority?: string;
+      }>;
       notes?: Array<{ title: string; content?: string }>;
       calendarEvents?: Array<{
         title: string;
         eventDate: string;
         startTime?: string;
         endTime?: string;
+        isAllDay?: boolean;
       }>;
     };
     let importedCount = 0;
+    if (Array.isArray(parsed.projects) && projectRepo) {
+      for (const p of parsed.projects.slice(0, 50)) {
+        if (p && typeof p.name === 'string' && p.name.trim()) {
+          await projectRepo.create({
+            name: p.name.trim(),
+            description: typeof p.description === 'string' ? p.description : '',
+            priority:
+              p.priority === 'urgent' ||
+              p.priority === 'high' ||
+              p.priority === 'medium' ||
+              p.priority === 'low'
+                ? p.priority
+                : 'medium',
+          });
+          importedCount += 1;
+        }
+      }
+    }
     if (Array.isArray(parsed.tasks)) {
       for (const t of parsed.tasks.slice(0, 100)) {
         if (t && typeof t.title === 'string' && t.title.trim()) {
+          const desc =
+            typeof t.description === 'string'
+              ? t.description
+              : typeof t.notes === 'string'
+              ? t.notes
+              : '';
           await taskRepo.create({
             title: t.title.trim(),
             priority:
@@ -1270,7 +1305,7 @@ function registerIpcHandlers(): void {
               t.priority === 'low'
                 ? t.priority
                 : 'medium',
-            description: typeof t.notes === 'string' ? t.notes : '',
+            description: desc,
           });
           importedCount += 1;
         }
@@ -1282,6 +1317,26 @@ function registerIpcHandlers(): void {
           await noteRepo.create({
             title: n.title.trim(),
             content: typeof n.content === 'string' ? n.content : '',
+          });
+          importedCount += 1;
+        }
+      }
+    }
+    if (Array.isArray(parsed.calendarEvents)) {
+      for (const ev of parsed.calendarEvents.slice(0, 100)) {
+        if (
+          ev &&
+          typeof ev.title === 'string' &&
+          ev.title.trim() &&
+          typeof ev.eventDate === 'string' &&
+          ev.eventDate.trim()
+        ) {
+          await calendarRepo.createEvent({
+            title: ev.title.trim(),
+            eventDate: ev.eventDate.trim(),
+            startTime: typeof ev.startTime === 'string' ? ev.startTime : null,
+            endTime: typeof ev.endTime === 'string' ? ev.endTime : null,
+            isAllDay: Boolean(ev.isAllDay),
           });
           importedCount += 1;
         }
@@ -1719,6 +1774,46 @@ if (!gotSingleInstanceLock) {
         cachedSettings.widgets.global.alwaysOnTop
       );
     });
+
+    if (
+      cachedSettings.storage.autoBackup &&
+      (cachedSettings.storage.backupFreq === 'Daily' ||
+        cachedSettings.storage.backupFreq === 'Weekly') &&
+      activeStorageConfig &&
+      dbAdapter
+    ) {
+      const storageCfg = activeStorageConfig;
+      const adapterRef = dbAdapter;
+      const maxAgeMs =
+        cachedSettings.storage.backupFreq === 'Weekly'
+          ? 7 * 24 * 60 * 60 * 1000
+          : 24 * 60 * 60 * 1000;
+      void (async () => {
+        try {
+          const backupsDir = path.join(storageCfg.dataRoot, 'Backups');
+          await fs.mkdir(backupsDir, { recursive: true });
+          const names = await fs.readdir(backupsDir);
+          let latestMs = 0;
+          for (const name of names) {
+            if (!name.endsWith('.db')) continue;
+            const st = await fs.stat(path.join(backupsDir, name));
+            if (st.mtimeMs > latestMs) latestMs = st.mtimeMs;
+          }
+          if (Date.now() - latestMs >= maxAgeMs) {
+            await adapterRef
+              .exec('PRAGMA wal_checkpoint(TRUNCATE);')
+              .catch(() => undefined);
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+            await fs.copyFile(
+              storageCfg.databaseFile,
+              path.join(backupsDir, `twh-desk-auto-${stamp}.db`)
+            );
+          }
+        } catch {
+          // Non-fatal startup backup failure
+        }
+      })();
+    }
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
