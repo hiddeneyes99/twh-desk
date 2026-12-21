@@ -173,9 +173,15 @@ function createMainWindow(): BrowserWindow {
     const launchedMinimized =
       process.argv.includes('--minimized') ||
       (cachedSettings.general.startWithWindows &&
-        cachedSettings.general.launchMinimized &&
-        cachedSettings.general.minimizeToTray);
-    if (!launchedMinimized) {
+        cachedSettings.general.launchMinimized);
+    if (launchedMinimized) {
+      if (cachedSettings.general.minimizeToTray) {
+        ensureTray();
+      } else {
+        win.showInactive();
+        win.minimize();
+      }
+    } else {
       win.show();
     }
   });
@@ -1693,8 +1699,14 @@ if (!gotSingleInstanceLock) {
       }
     });
 
-    mainWindow = createMainWindow();
+    if (process.platform === 'win32' || process.platform === 'darwin') {
+      app.setLoginItemSettings({
+        openAtLogin: cachedSettings.general.startWithWindows,
+        args: cachedSettings.general.launchMinimized ? ['--minimized'] : [],
+      });
+    }
 
+    // Spawn pinned desktop widgets in their saved positions BEFORE loading the main window
     widgetManager = new DesktopWidgetManager({
       devServerUrl: DEV_SERVER_URL,
       preloadPath: path.join(__dirname, '..', 'preload', 'index.js'),
@@ -1736,6 +1748,8 @@ if (!gotSingleInstanceLock) {
         );
       }
     }
+
+    mainWindow = createMainWindow();
 
     // Global Ctrl+Q shortcut: open/focus Quick Notes widget in compose mode from anywhere on PC
     globalShortcut.register('CommandOrControl+Q', () => {
