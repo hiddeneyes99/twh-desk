@@ -1764,6 +1764,13 @@ export function FileExplorerPage({
                 onClick={() => {
                   const fp = ctxMenu.row.file!.filePath;
                   setCtxMenu(null);
+                  if (!settings.integrations.windowsExplorerShell) {
+                    pushToast(
+                      'Windows Explorer Shell is disabled in Settings → Integrations.',
+                      'info'
+                    );
+                    return;
+                  }
                   void window.twhDesk?.revealInWindowsExplorer(fp);
                 }}
                 className="twh-dd-option"
