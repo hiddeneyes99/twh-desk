@@ -7,6 +7,7 @@ import {
   type WidgetSize,
 } from '../../../shared/settings';
 import { CustomDropdown } from '../common/CustomDropdown';
+import { BriefingWidget } from '../widgets/BriefingWidget';
 import { Clock3DWidget } from '../widgets/Clock3DWidget';
 import { DigitalClockWidget } from '../widgets/DigitalClockWidget';
 import {
@@ -31,7 +32,7 @@ interface WidgetCatalogItem {
 }
 
 export const WIDGET_CATALOG: WidgetCatalogItem[] = [
-  { type: 'briefing', name: "Today's Briefing", category: 'Productivity', desc: 'Morning command summary: today’s tasks, overdue count & next events at a glance.', sizes: ['M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Frosted Glass', 'Midnight'] },
+  { type: 'briefing', name: "Today's Briefing", category: 'Productivity', desc: '4 modern daily command faces (Executive Glass, Focus Strip, Split Agenda & Compact Pill) with live tasks & next event.', sizes: ['S', 'M', 'L', 'W'], styles: ['Executive Glass', 'Focus Strip', 'Split Agenda', 'Compact Pill'] },
   { type: 'tasks', name: "Today's Tasks", category: 'Productivity', desc: 'Interactive checklist of today’s due & scheduled tasks with 1-click completion.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
   { type: 'focus', name: 'Focus Timer', category: 'Productivity', desc: '25m / 45m Pomodoro countdown with Start, Pause & Reset controls.', sizes: ['S', 'M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Minimal', 'Midnight'] },
   { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: 'Upcoming events and task deadlines for today and the next 7 days.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
@@ -205,6 +206,64 @@ function WidgetVisualPreview({
         <div className="text-xs" style={{ color: preset.muted }}>
           {now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
         </div>
+      </div>
+    );
+  }
+
+  if (type === 'briefing') {
+    const previewDimCls =
+      size === 'S'
+        ? 'w-[240px] h-[160px]'
+        : size === 'W'
+        ? 'w-[340px] h-[155px]'
+        : size === 'L'
+        ? 'w-[300px] h-[210px]'
+        : 'w-[270px] h-[185px]';
+
+    return (
+      <div className={`bg-transparent ${previewDimCls} shrink-0`}>
+        <BriefingWidget
+          greeting="Good Afternoon"
+          dateLabel={now.toLocaleDateString('en-US', {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+          })}
+          dueTodayCount={3}
+          overdueCount={1}
+          completedTodayCount={2}
+          topTasks={[
+            {
+              id: 'p1',
+              title: 'Finish UI polish & release notes',
+              priority: 'high',
+            },
+            {
+              id: 'p2',
+              title: 'Review PR #42 architecture',
+              priority: 'medium',
+            },
+          ]}
+          nextEvent={{
+            id: 'e1',
+            title: 'Design Sync',
+            startTime: '4:30 PM',
+          }}
+          todayEventsCount={2}
+          initialStyle={styleName}
+          accent={accent}
+          compact={size === 'S'}
+          font={opts?.font ?? 'sans'}
+          showGreeting={opts?.showDate ?? true}
+          showNextEvent={opts?.showDigitalTime ?? true}
+          showStats={opts?.extra ?? true}
+          dialMode={opts?.dialMode}
+          dialColor1={opts?.dialColor1}
+          dialColor2={opts?.dialColor2}
+          useGradient={opts?.useGradient}
+          opacity={opts?.opacity ?? wg.transparency}
+          radius={opts?.radius ?? wg.borderRadius}
+        />
       </div>
     );
   }
@@ -445,7 +504,7 @@ export function SettingsWidgetsPanel({
       anim: customOverride?.anim ?? 'Subtle',
       onTop: customOverride?.onTop ?? wg.alwaysOnTop,
       lock: customOverride?.lock ?? false,
-      extra: customOverride?.extra ?? (type === 'sysmon'),
+      extra: customOverride?.extra ?? (type === 'sysmon' || type === 'briefing'),
       showDigitalTime: customOverride?.showDigitalTime ?? true,
       showDate: customOverride?.showDate ?? true,
       dialMode: customOverride?.dialMode ?? 'glass',
@@ -609,7 +668,7 @@ export function SettingsWidgetsPanel({
         anim: 'Subtle',
         onTop: wg.alwaysOnTop,
         lock: false,
-        extra: newType === 'sysmon',
+        extra: newType === 'sysmon' || newType === 'briefing',
         showDigitalTime: true,
         showDate: true,
         dialMode: 'glass',
@@ -1667,11 +1726,17 @@ export function SettingsWidgetsPanel({
                   </select>
                 </div>
 
-                {(editingInstance.type === 'clock3d' || editingInstance.type === 'neonclock') && (
+                {(editingInstance.type === 'clock3d' ||
+                  editingInstance.type === 'neonclock' ||
+                  editingInstance.type === 'briefing') && (
                   <>
                     <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
                       <span className="font-body text-body-sm text-on-surface">
-                        {editingInstance.type === 'neonclock' ? 'Show Seconds (:SS)' : 'Show Digital Time'}
+                        {editingInstance.type === 'neonclock'
+                          ? 'Show Seconds (:SS)'
+                          : editingInstance.type === 'briefing'
+                          ? 'Show Next Event'
+                          : 'Show Digital Time'}
                       </span>
                       <input
                         type="checkbox"
@@ -1687,7 +1752,9 @@ export function SettingsWidgetsPanel({
                     </label>
                     <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
                       <span className="font-body text-body-sm text-on-surface">
-                        Show Month &amp; Date
+                        {editingInstance.type === 'briefing'
+                          ? 'Show Greeting & Date'
+                          : 'Show Month & Date'}
                       </span>
                       <input
                         type="checkbox"
@@ -1706,12 +1773,14 @@ export function SettingsWidgetsPanel({
 
                 {(editingInstance.type === 'clock3d' ||
                   editingInstance.type === 'neonclock' ||
-                  editingInstance.type === 'sysmon') && (
+                  editingInstance.type === 'sysmon' ||
+                  editingInstance.type === 'briefing') && (
                     /* Surface Mode: Glass Effect vs Solid Color */
                     <div className="sm:col-span-2 flex flex-col gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low p-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-label text-label-sm text-on-surface-variant">
-                          {editingInstance.type === 'sysmon'
+                          {editingInstance.type === 'sysmon' ||
+                          editingInstance.type === 'briefing'
                             ? 'Surface Effect'
                             : 'Watch Surface Effect'}
                         </span>

@@ -5,6 +5,7 @@ import type { ProjectRecord } from '../../../shared/projects';
 import type { DesktopWidgetInstance } from '../../../shared/settings';
 import type { TaskRecord } from '../../../shared/tasks';
 import { computeProjectProgress } from '../projects/project-utils';
+import { BriefingWidget } from './BriefingWidget';
 import { Clock3DWidget } from './Clock3DWidget';
 import { DigitalClockWidget } from './DigitalClockWidget';
 import { SysmonWidget } from './SysmonWidget';
@@ -281,10 +282,17 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
       (t) => t.dueDate && t.dueDate.slice(0, 10) < todayKey
     );
     const todayEvents = events.filter((e) => e.eventDate === todayKey);
+    const completedTodayCount = tasks.filter(
+      (t) =>
+        t.status === 'completed' &&
+        (t.completedAt?.slice(0, 10) === todayKey ||
+          t.dueDate?.slice(0, 10) === todayKey)
+    ).length;
     const topTasks = (dueToday.length > 0 ? dueToday : active).slice(0, 3);
     return {
       dueTodayCount: dueToday.length,
       overdueCount: overdue.length,
+      completedTodayCount,
       todayEventsCount: todayEvents.length,
       nextEvent: todayEvents[0] ?? null,
       topTasks,
@@ -390,7 +398,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
   const isCleanWidget =
     inst.type === 'clock3d' ||
     inst.type === 'neonclock' ||
-    inst.type === 'sysmon';
+    inst.type === 'sysmon' ||
+    inst.type === 'briefing';
 
   return (
     <div
@@ -498,51 +507,37 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
       {/* Widget Body */}
       <div className={`flex-1 flex flex-col justify-center min-h-0 ${isCleanWidget ? 'py-0' : 'py-1.5'}`}>
         {inst.type === 'briefing' ? (
-          <div className="flex flex-col gap-2 min-h-0">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-semibold text-white">
-                {getGreeting(now.getHours())} — Today&apos;s Plan
-              </div>
-              <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">
-                  {briefingData.dueTodayCount} today
-                </span>
-                {briefingData.overdueCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">
-                    {briefingData.overdueCount} overdue
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1 overflow-y-auto" style={noDragStyle}>
-              {briefingData.topTasks.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={async () => {
-                    await window.twhDesk?.completeTask(t.id);
-                    setTasks((prev) => prev.filter((x) => x.id !== t.id));
-                  }}
-                  className="w-full text-left rounded bg-white/5 hover:bg-white/10 px-2 py-1 text-xs flex items-center gap-2"
-                >
-                  <span className="h-3 w-3 rounded border border-cyan-400 shrink-0" />
-                  <span className="truncate">{t.title}</span>
-                </button>
-              ))}
-              {briefingData.topTasks.length === 0 && (
-                <span className="text-xs text-emerald-300">
-                  All caught up for today!
-                </span>
-              )}
-            </div>
-
-            {briefingData.nextEvent && (
-              <div className="text-[11px] text-slate-300 truncate border-t border-white/10 pt-1">
-                Next: {briefingData.nextEvent.title}
-              </div>
-            )}
-          </div>
+          <BriefingWidget
+            greeting={getGreeting(now.getHours())}
+            dateLabel={now.toLocaleDateString('en-US', {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+            })}
+            dueTodayCount={briefingData.dueTodayCount}
+            overdueCount={briefingData.overdueCount}
+            completedTodayCount={briefingData.completedTodayCount}
+            topTasks={briefingData.topTasks}
+            nextEvent={briefingData.nextEvent}
+            todayEventsCount={briefingData.todayEventsCount}
+            onCompleteTask={async (taskId) => {
+              await window.twhDesk?.completeTask(taskId);
+              setTasks((prev) => prev.filter((x) => x.id !== taskId));
+            }}
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            font={inst.font}
+            showGreeting={inst.showDate ?? true}
+            showNextEvent={inst.showDigitalTime ?? true}
+            showStats={inst.extra ?? true}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
+            opacity={inst.opacity}
+            radius={inst.radius}
+          />
         ) : inst.type === 'clock3d' ? (
           <Clock3DWidget
             initialStyle={inst.style}
