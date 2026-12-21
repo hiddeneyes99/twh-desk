@@ -10,6 +10,7 @@ import { BriefingWidget } from './BriefingWidget';
 import { Clock3DWidget } from './Clock3DWidget';
 import { TasksWidget } from './TasksWidget';
 import { DigitalClockWidget } from './DigitalClockWidget';
+import { ProjectProgressWidget } from './ProjectProgressWidget';
 import { SysmonWidget } from './SysmonWidget';
 import { startTelemetryPoller } from './telemetry-poller';
 
@@ -362,7 +363,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     inst.type === 'sysmon' ||
     inst.type === 'briefing' ||
     inst.type === 'tasks' ||
-    inst.type === 'agenda';
+    inst.type === 'agenda' ||
+    inst.type === 'project';
 
   return (
     <div
@@ -602,30 +604,36 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             anim={inst.anim}
           />
         ) : inst.type === 'project' ? (
-          <div className="flex flex-col gap-2 overflow-y-auto">
-            {projects.slice(0, 3).map((p) => {
+          <ProjectProgressWidget
+            items={projects.map((p) => {
               const stats = computeProjectProgress(p, tasks);
-              return (
-                <div key={p.id} className="rounded bg-white/5 px-2.5 py-1.5 flex flex-col gap-1">
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="truncate font-medium">{p.name}</span>
-                    <span className="font-mono text-[10px] text-cyan-300 shrink-0">
-                      {stats.percent}%
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-violet-500 to-cyan-400"
-                      style={{ width: `${stats.percent}%` }}
-                    />
-                  </div>
-                </div>
-              );
+              return {
+                id: p.id,
+                name: p.name,
+                status: p.status,
+                icon: p.iconValue,
+                iconType: p.iconType,
+                color: p.accentColor,
+                percent: stats.percent,
+                completedTasks: stats.completedTasks,
+                totalTasks: stats.totalTasks,
+                completedMilestones: stats.completedMilestones,
+                totalMilestones: stats.totalMilestones,
+              };
             })}
-            {projects.length === 0 && (
-              <span className="text-xs text-slate-400">No active projects</span>
-            )}
-          </div>
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            font={inst.font}
+            showTaskCounts={inst.showDigitalTime ?? true}
+            showMilestones={inst.showDate ?? true}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
+            opacity={inst.opacity}
+            radius={inst.radius}
+          />
         ) : inst.type === 'tasks' ? (
           <TasksWidget
             tasks={tasks}
