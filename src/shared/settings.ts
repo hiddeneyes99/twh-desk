@@ -323,12 +323,12 @@ export const DEFAULT_WIDGET_LAYOUTS: Record<string, DesktopWidgetInstance[]> = {
   ],
   'Deep Work': [
     {
-      id: 'w-focus',
-      type: 'focus',
+      id: 'w-briefing-dw',
+      type: 'briefing',
       x: 32,
       y: 32,
       size: 'M',
-      style: 'Aurora',
+      style: 'Focus Strip',
       opacity: 92,
       bgColor: '#0C1224',
       accent: '#7545F5',
@@ -757,8 +757,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   },
   widgets: {
     tab: 'gallery',
-    favorites: ['clock3d', 'tasks', 'focus', 'sysmon', 'pipeline'],
-    recentlyUsed: ['clock3d', 'tasks', 'focus', 'minical', 'sysmon'],
+    favorites: ['clock3d', 'tasks', 'briefing', 'sysmon', 'pipeline'],
+    recentlyUsed: ['clock3d', 'tasks', 'briefing', 'minical', 'sysmon'],
     cardPrefs: {},
     global: {
       transparency: 88,

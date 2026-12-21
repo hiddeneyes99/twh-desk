@@ -43,9 +43,6 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     uptimeSeconds: 0,
     hostname: '',
   });
-  const [focusMinutes, setFocusMinutes] = useState<25 | 45>(25);
-  const [focusSec, setFocusSec] = useState(25 * 60);
-  const [focusRunning, setFocusRunning] = useState(false);
   const [quickNote, setQuickNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
   const [resizeMode, setResizeMode] = useState(false);
@@ -174,32 +171,21 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     return () => unsub();
   }, [widgetId]);
 
-  // Smart clock/timer tick: only 1s when widget displays seconds/active timer; 60s otherwise
+  // Smart clock/timer tick: only 1s when widget displays seconds; 60s otherwise
   useEffect(() => {
     const needs1s =
-      inst?.type === 'neonclock' ||
-      inst?.type === 'flipclock' ||
-      (inst?.type === 'focus' && focusRunning);
+      inst?.type === 'neonclock' || inst?.type === 'flipclock';
     if (inst?.type === 'clock3d') return;
 
     const timer = window.setInterval(
       () => {
-        if (document.hidden && !focusRunning) return;
+        if (document.hidden) return;
         setNow(new Date());
-        if (focusRunning) {
-          setFocusSec((prev) => {
-            if (prev <= 1) {
-              setFocusRunning(false);
-              return 0;
-            }
-            return prev - 1;
-          });
-        }
       },
       needs1s ? 1000 : 60000
     );
     return () => window.clearInterval(timer);
-  }, [inst?.type, focusRunning]);
+  }, [inst?.type]);
 
   // Live SQLite & OS telemetry refresh (paused when hidden to save CPU/RAM)
   useEffect(() => {
@@ -569,44 +555,6 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             dialColor2={inst.dialColor2}
             useGradient={inst.useGradient}
           />
-        ) : inst.type === 'focus' ? (
-          <div className="flex flex-col items-center gap-2">
-            <div className="font-mono text-3xl font-bold tabular-nums">
-              {String(Math.floor(focusSec / 60)).padStart(2, '0')}:
-              {String(focusSec % 60).padStart(2, '0')}
-            </div>
-            <div className="flex items-center gap-1.5" style={noDragStyle}>
-              <button
-                type="button"
-                onClick={() => setFocusRunning((v) => !v)}
-                className="px-3 py-1 rounded bg-violet-600 hover:bg-violet-500 text-xs font-semibold"
-              >
-                {focusRunning ? 'Pause' : 'Start'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextMin = focusMinutes === 25 ? 45 : 25;
-                  setFocusMinutes(nextMin);
-                  setFocusRunning(false);
-                  setFocusSec(nextMin * 60);
-                }}
-                className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-mono"
-              >
-                {focusMinutes}m
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFocusRunning(false);
-                  setFocusSec(focusMinutes * 60);
-                }}
-                className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs"
-              >
-                Reset
-              </button>
-            </div>
-          </div>
         ) : inst.type === 'agenda' ? (
           <div className="flex flex-col gap-1.5 overflow-y-auto">
             {agendaItems.map((item) => (

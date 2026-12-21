@@ -35,7 +35,6 @@ interface WidgetCatalogItem {
 export const WIDGET_CATALOG: WidgetCatalogItem[] = [
   { type: 'briefing', name: "Today's Briefing", category: 'Productivity', desc: '4 modern daily command faces (Executive Glass, Focus Strip, Split Agenda & Compact Pill) with live tasks & next event.', sizes: ['S', 'M', 'L', 'W'], styles: ['Executive Glass', 'Focus Strip', 'Split Agenda', 'Compact Pill'] },
   { type: 'tasks', name: "Today's Tasks", category: 'Productivity', desc: '4 distinct action-checklist faces (Minimal Checklist, Timeline Queue, Kanban Strip & Floating Pills) with Quick-Add & filters.', sizes: ['S', 'M', 'L', 'W'], styles: ['Minimal Checklist', 'Timeline Queue', 'Kanban Strip', 'Floating Pills'] },
-  { type: 'focus', name: 'Focus Timer', category: 'Productivity', desc: '25m / 45m Pomodoro countdown with Start, Pause & Reset controls.', sizes: ['S', 'M', 'L', 'W'], styles: ['Aurora', 'Neon Glass', 'Minimal', 'Midnight'] },
   { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: 'Upcoming events and task deadlines for today and the next 7 days.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
   { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: 'Live active projects with real task completion progress bars.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Frosted Glass', 'Cyber HUD', 'Minimal'] },
   { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
@@ -46,7 +45,7 @@ export const WIDGET_CATALOG: WidgetCatalogItem[] = [
 
 const DESKTOP_LAYOUT_META: Record<string, { tag: string; desc: string }> = {
   'TWH Cyber Desk': { tag: 'Signature', desc: "Today's Briefing, 3D Analog Clock & Today's Tasks with neon glass depth." },
-  'Deep Work': { tag: 'Focus', desc: "Focus Timer & Today's Tasks tuned for distraction-free blocks." },
+  'Deep Work': { tag: 'Focus', desc: "Today's Briefing & Today's Tasks tuned for distraction-free blocks." },
   'Creator Workspace': { tag: 'Creator', desc: 'Project Progress, Quick Notes & Agenda for video and project execution.' },
   'Developer Desk': { tag: 'Engineering', desc: 'System Monitor & Project Progress in HUD/Terminal styling.' },
   'Minimal Workspace': { tag: 'Clean', desc: 'Digital Clock & Quick Notes with low visual noise.' },
