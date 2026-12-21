@@ -2633,6 +2633,17 @@ export function SettingsPage({
                       const res = await window.twhDesk?.sendTestNotification();
                       if (res?.delivered) {
                         playNotificationSound(notif.sound);
+                        window.dispatchEvent(
+                          new CustomEvent('twh:preview-notification', {
+                            detail: {
+                              title: 'TWH Desk',
+                              body: pr.hideSensitive
+                                ? 'You have an active reminder in TWH Desk.'
+                                : `Live alert preview (${notif.sound}) — Notifications active.`,
+                              kind: 'System',
+                            },
+                          })
+                        );
                         updateSettings((prev) => ({
                           ...prev,
                           notifications: {

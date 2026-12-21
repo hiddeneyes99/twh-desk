@@ -79,7 +79,38 @@ interface BannerToast {
   title: string;
   body: string;
   kind: NotificationHistoryItem['kind'];
+  time: string;
 }
+
+const KIND_STYLE: Record<
+  NotificationHistoryItem['kind'],
+  { icon: string; border: string; badge: string; bar: string }
+> = {
+  Task: {
+    icon: 'task_alt',
+    border: 'border-l-warning',
+    badge: 'bg-warning/15 text-warning border-warning/30',
+    bar: 'bg-warning',
+  },
+  Event: {
+    icon: 'event',
+    border: 'border-l-secondary',
+    badge: 'bg-secondary/15 text-secondary border-secondary/30',
+    bar: 'bg-secondary',
+  },
+  Milestone: {
+    icon: 'flag',
+    border: 'border-l-success',
+    badge: 'bg-success/15 text-success border-success/30',
+    bar: 'bg-success',
+  },
+  System: {
+    icon: 'notifications_active',
+    border: 'border-l-primary',
+    badge: 'bg-primary/20 text-tertiary border-primary/35',
+    bar: 'bg-primary',
+  },
+};
 
 export function NotificationEngine() {
   const { settings, updateSettings } = useAppSettings();
@@ -120,19 +151,18 @@ export function NotificationEngine() {
 
       playNotificationSound(settings.notifications.sound);
 
-      const bannerId = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setBanners((prev) => [
-        ...prev.slice(-2),
-        { id: bannerId, title, body: safeBody, kind },
-      ]);
-      window.setTimeout(() => {
-        setBanners((prev) => prev.filter((b) => b.id !== bannerId));
-      }, 5000);
-
       const timeStr = now.toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
       });
+      const bannerId = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setBanners((prev) => [
+        ...prev.slice(-2),
+        { id: bannerId, title, body: safeBody, kind, time: timeStr },
+      ]);
+      window.setTimeout(() => {
+        setBanners((prev) => prev.filter((b) => b.id !== bannerId));
+      }, 5000);
       updateSettings((prev) => ({
         ...prev,
         notifications: {
@@ -175,8 +205,39 @@ export function NotificationEngine() {
       );
     };
     window.addEventListener('twh:milestone-completed', onMilestone);
-    return () =>
+    const onPreview = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{
+          title?: string;
+          body?: string;
+          kind?: NotificationHistoryItem['kind'];
+        }>
+      ).detail;
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const bannerId = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setBanners((prev) => [
+        ...prev.slice(-2),
+        {
+          id: bannerId,
+          title: detail?.title || 'TWH Desk',
+          body: detail?.body || 'Desktop notifications and sound are active.',
+          kind: detail?.kind || 'System',
+          time: timeStr,
+        },
+      ]);
+      window.setTimeout(() => {
+        setBanners((prev) => prev.filter((b) => b.id !== bannerId));
+      }, 5000);
+    };
+    window.addEventListener('twh:preview-notification', onPreview);
+    return () => {
       window.removeEventListener('twh:milestone-completed', onMilestone);
+      window.removeEventListener('twh:preview-notification', onPreview);
+    };
   }, [
     settings.notifications.enabled,
     settings.notifications.milestones,
@@ -305,42 +366,59 @@ export function NotificationEngine() {
   if (banners.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[85] flex flex-col gap-2 max-w-sm pointer-events-none">
-      {banners.map((b) => (
-        <div
-          key={b.id}
-          className="pointer-events-auto animate-modal-enter rounded-xl border border-primary/40 bg-surface-container/95 p-3.5 shadow-xl shadow-primary/20 backdrop-blur-md flex items-start gap-3"
-        >
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 text-secondary">
-            <span className="material-symbols-outlined text-base">
-              notifications_active
-            </span>
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="font-label text-label-sm text-secondary">
-                {b.title}
-              </span>
-              <span className="rounded bg-surface-container-high px-1.5 py-0.5 font-mono text-[10px] text-on-surface-variant">
-                {b.kind}
-              </span>
-            </div>
-            <p className="font-body text-body-sm text-on-surface truncate mt-0.5">
-              {b.body}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              setBanners((prev) => prev.filter((x) => x.id !== b.id))
-            }
-            aria-label="Dismiss notification"
-            className="text-on-surface-variant hover:text-on-surface"
+    <div className="fixed bottom-4 right-4 z-[85] flex flex-col gap-2.5 w-80 sm:w-96 pointer-events-none">
+      {banners.map((b) => {
+        const style = KIND_STYLE[b.kind] ?? KIND_STYLE.System;
+        return (
+          <div
+            key={b.id}
+            className={`pointer-events-auto animate-modal-enter rounded-xl border border-outline/80 border-l-[3px] ${style.border} bg-surface-container/95 shadow-2xl shadow-primary/25 backdrop-blur-md overflow-hidden`}
           >
-            <span className="material-symbols-outlined text-sm">close</span>
-          </button>
-        </div>
-      ))}
+            <div className="p-3.5 flex items-start gap-3">
+              <span
+                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${style.badge}`}
+              >
+                <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                  {style.icon}
+                </span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-title text-title-sm text-on-surface truncate">
+                      {b.title}
+                    </span>
+                    <span
+                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${style.badge}`}
+                    >
+                      {b.kind}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-on-surface-variant shrink-0">
+                    {b.time}
+                  </span>
+                </div>
+                <p className="font-body text-body-sm text-on-surface-variant line-clamp-2 mt-0.5">
+                  {b.body}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setBanners((prev) => prev.filter((x) => x.id !== b.id))
+                }
+                aria-label="Dismiss notification"
+                className="text-on-surface-variant hover:text-on-surface shrink-0"
+              >
+                <span className="material-symbols-outlined text-sm">close</span>
+              </button>
+            </div>
+            <div className="h-0.5 w-full bg-outline-variant/40">
+              <div className={`h-full ${style.bar} w-full opacity-80`} />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
