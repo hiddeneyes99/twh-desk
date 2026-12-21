@@ -21,3 +21,6 @@ Thumbs.db
 *.db
 *.db-wal
 *.db-shm
+
+# Local Git Learning Kit (not part of app repository)
+git-mastery-kit/
