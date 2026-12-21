@@ -15,37 +15,44 @@ export function playNotificationSound(sound: NotificationSoundPreset): void {
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
 
-    if (sound === 'Subtle Pulse') {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(sound === 'Chime' ? 2400 : 1500, now);
+    filter.Q.setValueAtTime(0.7, now);
+    filter.connect(ctx.destination);
+
+    const playTone = (
+      freq: number,
+      start: number,
+      dur: number,
+      vol: number,
+      type: OscillatorType = 'sine'
+    ) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.06, now + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.24);
-      window.setTimeout(() => void ctx.close(), 350);
-    } else {
-      const notes = [587.33, 880];
-      notes.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const start = now + idx * 0.11;
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(0.08, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.3);
-      });
+      gain.connect(filter);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    };
+
+    if (sound === 'Subtle Pulse') {
+      playTone(440, now, 0.34, 0.11, 'sine');
+      playTone(880, now, 0.22, 0.035, 'sine');
+      playTone(659.25, now + 0.06, 0.36, 0.075, 'sine');
       window.setTimeout(() => void ctx.close(), 550);
+    } else {
+      playTone(523.25, now, 0.72, 0.085, 'sine');
+      playTone(659.25, now + 0.055, 0.75, 0.075, 'sine');
+      playTone(783.99, now + 0.11, 0.8, 0.07, 'sine');
+      playTone(1174.66, now + 0.165, 0.9, 0.045, 'sine');
+      playTone(1177.5, now + 0.165, 0.9, 0.025, 'triangle');
+      window.setTimeout(() => void ctx.close(), 1200);
     }
   } catch {
     // Ignore audio context errors when autoplay is blocked
@@ -84,31 +91,41 @@ interface BannerToast {
 
 const KIND_STYLE: Record<
   NotificationHistoryItem['kind'],
-  { icon: string; border: string; badge: string; bar: string }
+  {
+    label: string;
+    icon: string;
+    accentHex: string;
+    glow: string;
+    badge: string;
+  }
 > = {
   Task: {
+    label: 'Task Due',
     icon: 'task_alt',
-    border: 'border-l-warning',
-    badge: 'bg-warning/15 text-warning border-warning/30',
-    bar: 'bg-warning',
+    accentHex: '#F59E0B',
+    glow: 'rgba(245, 158, 11, 0.2)',
+    badge: 'bg-warning/15 text-warning border-warning/35',
   },
   Event: {
+    label: 'Calendar',
     icon: 'event',
-    border: 'border-l-secondary',
-    badge: 'bg-secondary/15 text-secondary border-secondary/30',
-    bar: 'bg-secondary',
+    accentHex: '#38BDF8',
+    glow: 'rgba(56, 189, 248, 0.2)',
+    badge: 'bg-secondary/15 text-secondary border-secondary/35',
   },
   Milestone: {
+    label: 'Milestone',
     icon: 'flag',
-    border: 'border-l-success',
-    badge: 'bg-success/15 text-success border-success/30',
-    bar: 'bg-success',
+    accentHex: '#34D399',
+    glow: 'rgba(52, 211, 153, 0.2)',
+    badge: 'bg-success/15 text-success border-success/35',
   },
   System: {
+    label: 'TWH Desk',
     icon: 'notifications_active',
-    border: 'border-l-primary',
+    accentHex: '#A78BFA',
+    glow: 'rgba(139, 92, 246, 0.22)',
     badge: 'bg-primary/20 text-tertiary border-primary/35',
-    bar: 'bg-primary',
   },
 };
 
@@ -372,49 +389,72 @@ export function NotificationEngine() {
         return (
           <div
             key={b.id}
-            className={`pointer-events-auto animate-modal-enter rounded-xl border border-outline/80 border-l-[3px] ${style.border} bg-surface-container/95 shadow-2xl shadow-primary/25 backdrop-blur-md overflow-hidden`}
+            style={{
+              backgroundImage: `radial-gradient(120% 90% at 0% 0%, ${style.glow}, transparent 58%)`,
+              boxShadow:
+                '0 20px 44px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+            }}
+            className="pointer-events-auto group animate-modal-enter rounded-2xl border border-outline/80 bg-surface-container/95 backdrop-blur-xl overflow-hidden"
           >
             <div className="p-3.5 flex items-start gap-3">
-              <span
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${style.badge}`}
+              <div
+                className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${style.badge}`}
               >
-                <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                <span
+                  className="material-symbols-outlined text-lg"
+                  aria-hidden="true"
+                >
                   {style.icon}
                 </span>
-              </span>
+                <span
+                  className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full"
+                  style={{
+                    backgroundColor: style.accentHex,
+                    boxShadow: `0 0 8px ${style.accentHex}`,
+                  }}
+                />
+              </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-title text-title-sm text-on-surface truncate">
-                      {b.title}
-                    </span>
-                    <span
-                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${style.badge}`}
-                    >
-                      {b.kind}
-                    </span>
-                  </div>
-                  <span className="font-mono text-[11px] text-on-surface-variant shrink-0">
-                    {b.time}
+                  <span
+                    className="font-mono text-[11px] uppercase tracking-wider font-semibold"
+                    style={{ color: style.accentHex }}
+                  >
+                    {style.label}
                   </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono text-[11px] text-on-surface-variant">
+                      {b.time}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBanners((prev) => prev.filter((x) => x.id !== b.id))
+                      }
+                      aria-label="Dismiss notification"
+                      className="opacity-60 hover:opacity-100 text-on-surface-variant hover:text-on-surface transition-opacity"
+                    >
+                      <span className="material-symbols-outlined text-sm">
+                        close
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <div className="font-title text-title-sm text-on-surface truncate mt-0.5">
+                  {b.title}
                 </div>
                 <p className="font-body text-body-sm text-on-surface-variant line-clamp-2 mt-0.5">
                   {b.body}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setBanners((prev) => prev.filter((x) => x.id !== b.id))
-                }
-                aria-label="Dismiss notification"
-                className="text-on-surface-variant hover:text-on-surface shrink-0"
-              >
-                <span className="material-symbols-outlined text-sm">close</span>
-              </button>
             </div>
-            <div className="h-0.5 w-full bg-outline-variant/40">
-              <div className={`h-full ${style.bar} w-full opacity-80`} />
+            <div className="h-[2px] w-full bg-outline-variant/40">
+              <div
+                className="h-full w-full opacity-85"
+                style={{
+                  background: `linear-gradient(90deg, ${style.accentHex}, transparent)`,
+                }}
+              />
             </div>
           </div>
         );
