@@ -7,6 +7,7 @@ import {
   type WidgetSize,
 } from '../../../shared/settings';
 import { CustomDropdown } from '../common/CustomDropdown';
+import { AgendaCalendarWidget } from '../widgets/AgendaCalendarWidget';
 import { BriefingWidget } from '../widgets/BriefingWidget';
 import { Clock3DWidget } from '../widgets/Clock3DWidget';
 import { TasksWidget } from '../widgets/TasksWidget';
@@ -35,7 +36,7 @@ interface WidgetCatalogItem {
 export const WIDGET_CATALOG: WidgetCatalogItem[] = [
   { type: 'briefing', name: "Today's Briefing", category: 'Productivity', desc: '4 modern daily command faces (Executive Glass, Focus Strip, Split Agenda & Compact Pill) with live tasks & next event.', sizes: ['S', 'M', 'L', 'W'], styles: ['Executive Glass', 'Focus Strip', 'Split Agenda', 'Compact Pill'] },
   { type: 'tasks', name: "Today's Tasks", category: 'Productivity', desc: '4 distinct action-checklist faces (Minimal Checklist, Timeline Queue, Kanban Strip & Floating Pills) with Quick-Add & filters.', sizes: ['S', 'M', 'L', 'W'], styles: ['Minimal Checklist', 'Timeline Queue', 'Kanban Strip', 'Floating Pills'] },
-  { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: 'Upcoming events and task deadlines for today and the next 7 days.', sizes: ['M', 'L', 'W'], styles: ['Frosted Glass', 'Neon Glass', 'Minimal', 'Midnight'] },
+  { type: 'agenda', name: 'Agenda & Schedule', category: 'Time & Calendar', desc: '4 modern Calendar + Schedule faces (Calendar Split, Week Strip, Month Grid & Upcoming Feed) with interactive date filter & quick-add event.', sizes: ['S', 'M', 'L', 'W'], styles: ['Calendar Split', 'Week Strip', 'Month Grid', 'Upcoming Feed'] },
   { type: 'project', name: 'Project Progress', category: 'Projects & Development', desc: 'Live active projects with real task completion progress bars.', sizes: ['S', 'M', 'L', 'W'], styles: ['Neon Glass', 'Frosted Glass', 'Cyber HUD', 'Minimal'] },
   { type: 'notes', name: 'Quick Notes', category: 'Productivity', desc: 'Desktop scratchpad that saves notes directly into your TWH Notes vault.', sizes: ['S', 'M', 'L', 'W'], styles: ['Frosted Glass', 'Minimal', 'Monochrome', 'Aurora'] },
   { type: 'clock3d', name: '3D Analog Clock', category: 'Time & Calendar', desc: '7 live 3D watchfaces featuring Anime Mt. Fuji (Sunrise/Day/Sunset/Night), Transparent Liquid Glass, Obsidian, Tourbillon, Aurora, Ceramic & Orbitron.', sizes: ['S', 'M', 'L', 'W'], styles: ['Mt. Fuji', 'Liquid Glass', 'Obsidian', 'Tourbillon', 'Aurora', 'Ceramic', 'Orbitron'] },
@@ -206,6 +207,65 @@ function WidgetVisualPreview({
         <div className="text-xs" style={{ color: preset.muted }}>
           {now.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
         </div>
+      </div>
+    );
+  }
+
+  if (type === 'agenda') {
+    const previewDimCls =
+      size === 'S'
+        ? 'w-[250px] h-[175px]'
+        : size === 'W'
+        ? 'w-[340px] h-[170px]'
+        : size === 'L'
+        ? 'w-[320px] h-[225px]'
+        : 'w-[290px] h-[195px]';
+    const todayIso = now.toISOString().slice(0, 10);
+
+    return (
+      <div className={`bg-transparent ${previewDimCls} shrink-0`}>
+        <AgendaCalendarWidget
+          events={[
+            {
+              id: 'ev1',
+              title: 'Product Review',
+              eventDate: todayIso,
+              startTime: '4:30 PM',
+              isAllDay: false,
+              color: '#7545F5',
+            },
+            {
+              id: 'ev2',
+              title: 'Team Standup',
+              eventDate: todayIso,
+              startTime: '10:00 AM',
+              isAllDay: false,
+              color: '#38BDF8',
+            },
+          ]}
+          tasks={[
+            {
+              id: 'tk1',
+              title: 'Release Checklist',
+              status: 'todo',
+              dueDate: todayIso,
+            },
+          ]}
+          todayKey={todayIso}
+          initialStyle={styleName}
+          accent={accent}
+          compact={size === 'S'}
+          font={opts?.font ?? 'sans'}
+          showTaskDeadlines={opts?.showDigitalTime ?? true}
+          showQuickAdd={opts?.showDate ?? true}
+          showEventDots={opts?.extra ?? true}
+          dialMode={opts?.dialMode}
+          dialColor1={opts?.dialColor1}
+          dialColor2={opts?.dialColor2}
+          useGradient={opts?.useGradient}
+          opacity={opts?.opacity ?? wg.transparency}
+          radius={opts?.radius ?? wg.borderRadius}
+        />
       </div>
     );
   }
@@ -562,7 +622,10 @@ export function SettingsWidgetsPanel({
       lock: customOverride?.lock ?? false,
       extra:
         customOverride?.extra ??
-        (type === 'sysmon' || type === 'briefing' || type === 'tasks'),
+        (type === 'sysmon' ||
+          type === 'briefing' ||
+          type === 'tasks' ||
+          type === 'agenda'),
       showDigitalTime: customOverride?.showDigitalTime ?? true,
       showDate: customOverride?.showDate ?? true,
       dialMode: customOverride?.dialMode ?? 'glass',
@@ -729,7 +792,8 @@ export function SettingsWidgetsPanel({
         extra:
           newType === 'sysmon' ||
           newType === 'briefing' ||
-          newType === 'tasks',
+          newType === 'tasks' ||
+          newType === 'agenda',
         showDigitalTime: true,
         showDate: true,
         dialMode: 'glass',
@@ -1790,7 +1854,8 @@ export function SettingsWidgetsPanel({
                 {(editingInstance.type === 'clock3d' ||
                   editingInstance.type === 'neonclock' ||
                   editingInstance.type === 'briefing' ||
-                  editingInstance.type === 'tasks') && (
+                  editingInstance.type === 'tasks' ||
+                  editingInstance.type === 'agenda') && (
                   <>
                     <label className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 cursor-pointer">
                       <span className="font-body text-body-sm text-on-surface">
@@ -1800,6 +1865,8 @@ export function SettingsWidgetsPanel({
                           ? 'Show Next Event'
                           : editingInstance.type === 'tasks'
                           ? 'Show Quick-Add (+)'
+                          : editingInstance.type === 'agenda'
+                          ? 'Show Task Deadlines'
                           : 'Show Digital Time'}
                       </span>
                       <input
@@ -1820,6 +1887,8 @@ export function SettingsWidgetsPanel({
                           ? 'Show Greeting & Date'
                           : editingInstance.type === 'tasks'
                           ? 'Show Filter Tabs'
+                          : editingInstance.type === 'agenda'
+                          ? 'Show Quick-Add Event (+)'
                           : 'Show Month & Date'}
                       </span>
                       <input
@@ -1841,14 +1910,16 @@ export function SettingsWidgetsPanel({
                   editingInstance.type === 'neonclock' ||
                   editingInstance.type === 'sysmon' ||
                   editingInstance.type === 'briefing' ||
-                  editingInstance.type === 'tasks') && (
+                  editingInstance.type === 'tasks' ||
+                  editingInstance.type === 'agenda') && (
                     /* Surface Mode: Glass Effect vs Solid Color */
                     <div className="sm:col-span-2 flex flex-col gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low p-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-label text-label-sm text-on-surface-variant">
                           {editingInstance.type === 'sysmon' ||
                           editingInstance.type === 'briefing' ||
-                          editingInstance.type === 'tasks'
+                          editingInstance.type === 'tasks' ||
+                          editingInstance.type === 'agenda'
                             ? 'Surface Effect'
                             : 'Watch Surface Effect'}
                         </span>

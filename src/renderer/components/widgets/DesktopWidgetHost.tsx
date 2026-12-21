@@ -5,6 +5,7 @@ import type { ProjectRecord } from '../../../shared/projects';
 import type { DesktopWidgetInstance } from '../../../shared/settings';
 import type { TaskRecord } from '../../../shared/tasks';
 import { computeProjectProgress } from '../projects/project-utils';
+import { AgendaCalendarWidget } from './AgendaCalendarWidget';
 import { BriefingWidget } from './BriefingWidget';
 import { Clock3DWidget } from './Clock3DWidget';
 import { TasksWidget } from './TasksWidget';
@@ -286,33 +287,6 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     };
   }, [tasks, events, todayKey]);
 
-  const agendaItems = useMemo(() => {
-    const rows: { id: string; date: string; title: string; tag: string }[] = [];
-    for (const ev of events) {
-      if (ev.eventDate >= todayKey) {
-        rows.push({
-          id: `ev-${ev.id}`,
-          date: ev.eventDate,
-          title: ev.title,
-          tag: ev.isAllDay ? 'All day' : ev.startTime ?? 'Event',
-        });
-      }
-    }
-    for (const t of tasks) {
-      if (t.status === 'completed') continue;
-      const d = t.scheduledDate?.slice(0, 10) ?? t.dueDate?.slice(0, 10);
-      if (d && d >= todayKey) {
-        rows.push({
-          id: `t-${t.id}`,
-          date: d,
-          title: t.title,
-          tag: t.dueDate?.slice(0, 10) === d ? 'Due' : 'Scheduled',
-        });
-      }
-    }
-    return rows.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
-  }, [events, tasks, todayKey]);
-
   if (!inst) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-transparent text-xs text-slate-300">
@@ -387,7 +361,8 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
     inst.type === 'neonclock' ||
     inst.type === 'sysmon' ||
     inst.type === 'briefing' ||
-    inst.type === 'tasks';
+    inst.type === 'tasks' ||
+    inst.type === 'agenda';
 
   return (
     <div
@@ -556,24 +531,35 @@ export function DesktopWidgetHost({ widgetId }: DesktopWidgetHostProps) {
             useGradient={inst.useGradient}
           />
         ) : inst.type === 'agenda' ? (
-          <div className="flex flex-col gap-1.5 overflow-y-auto">
-            {agendaItems.map((item) => (
-              <div
-                key={item.id}
-                className="rounded bg-white/5 px-2.5 py-1.5 flex items-center justify-between text-xs gap-2"
-              >
-                <span className="truncate font-medium">{item.title}</span>
-                <span className="font-mono text-[10px] text-cyan-300 shrink-0">
-                  {item.date.slice(5)} · {item.tag}
-                </span>
-              </div>
-            ))}
-            {agendaItems.length === 0 && (
-              <span className="text-xs text-slate-400">
-                No upcoming events or deadlines.
-              </span>
-            )}
-          </div>
+          <AgendaCalendarWidget
+            events={events}
+            tasks={tasks}
+            todayKey={todayKey}
+            onQuickAddEvent={async (title, eventDate) => {
+              const created = await window.twhDesk?.createCalendarEvent({
+                title,
+                eventDate,
+                isAllDay: true,
+                color: accent,
+              });
+              if (created) {
+                setEvents((prev) => [...prev, created]);
+              }
+            }}
+            initialStyle={inst.style}
+            accent={accent}
+            compact={inst.size === 'S'}
+            font={inst.font}
+            showTaskDeadlines={inst.showDigitalTime ?? true}
+            showQuickAdd={inst.showDate ?? true}
+            showEventDots={inst.extra ?? true}
+            dialMode={inst.dialMode}
+            dialColor1={inst.dialColor1}
+            dialColor2={inst.dialColor2}
+            useGradient={inst.useGradient}
+            opacity={inst.opacity}
+            radius={inst.radius}
+          />
         ) : inst.type === 'notes' ? (
           <div className="flex flex-col gap-1.5 h-full" style={noDragStyle}>
             <textarea
