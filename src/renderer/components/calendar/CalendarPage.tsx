@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   CalendarEventCategory,
   CalendarEventRecord,
@@ -1729,32 +1730,46 @@ export function CalendarPage({
       </section>
 
       {/* Create / Edit Calendar Event Modal */}
-      {eventModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEventModalOpen(false);
-          }}
-        >
-          <form
-            onSubmit={(e) => void handleSaveEvent(e)}
-            className="animate-modal-enter w-full max-w-lg rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
+      {eventModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[60] overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setEventModalOpen(false);
+            }}
           >
-            <h2 className="font-headline text-title-lg text-on-surface">
-              {editingEventId ? 'Edit Calendar Event' : 'New Calendar Event'}
-            </h2>
+            <form
+              onSubmit={(e) => void handleSaveEvent(e)}
+              className="animate-modal-enter m-auto w-full max-w-lg max-h-[calc(100vh-2rem)] rounded-xl border border-outline bg-surface-container shadow-2xl flex flex-col overflow-hidden"
+            >
+              <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  {editingEventId ? 'Edit Calendar Event' : 'New Calendar Event'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setEventModalOpen(false)}
+                  aria-label="Close modal"
+                  className="twh-btn-icon h-8 w-8"
+                >
+                  <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+              </header>
 
-            <input
-              type="text"
-              autoFocus
-              required
-              value={evTitle}
-              onChange={(e) => setEvTitle(e.target.value)}
-              placeholder="Event title (e.g. YouTube Video Shoot)"
-              className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-            />
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 flex flex-col gap-4">
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  value={evTitle}
+                  onChange={(e) => setEvTitle(e.target.value)}
+                  placeholder="Event title (e.g. YouTube Video Shoot)"
+                  className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
@@ -1865,29 +1880,31 @@ export function CalendarPage({
               />
             </div>
 
-            <textarea
-              rows={3}
-              value={evDescription}
-              onChange={(e) => setEvDescription(e.target.value)}
-              placeholder="Notes or agenda..."
-              className="rounded-lg border border-outline-variant bg-surface-container-low p-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-            />
+                <textarea
+                  rows={3}
+                  value={evDescription}
+                  onChange={(e) => setEvDescription(e.target.value)}
+                  placeholder="Notes or agenda..."
+                  className="rounded-lg border border-outline-variant bg-surface-container-low p-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
 
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setEventModalOpen(false)}
-                className="twh-btn twh-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button type="submit" className="twh-btn twh-btn-primary">
-                {editingEventId ? 'Save Changes' : 'Create Event'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+              <footer className="shrink-0 flex justify-end gap-2 border-t border-outline-variant bg-surface-container px-6 py-4">
+                <button
+                  type="button"
+                  onClick={() => setEventModalOpen(false)}
+                  className="twh-btn twh-btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="twh-btn twh-btn-primary">
+                  {editingEventId ? 'Save Changes' : 'Create Event'}
+                </button>
+              </footer>
+            </form>
+          </div>,
+          document.body
+        )}
 
       <ConfirmDialog
         open={confirmState !== null}

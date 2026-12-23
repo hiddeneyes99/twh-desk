@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { AppInfo, DatabaseHealthSummary } from '../../../shared/ipc';
 import {
   DEFAULT_APP_SETTINGS,
@@ -3521,12 +3522,13 @@ export function SettingsPage({
       />
 
       {/* PIN Configuration Modal */}
-      {pinModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4">
-          <form
-            onSubmit={handlePinSubmit}
-            className="w-full max-w-md rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
-          >
+      {pinModalOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50 overflow-y-auto flex bg-surface/80 backdrop-blur-sm p-3 sm:p-4">
+            <form
+              onSubmit={handlePinSubmit}
+              className="animate-modal-enter m-auto w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
+            >
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <h3 className="font-headline text-headline-md text-on-surface">
                 Configure Application PIN
@@ -3590,13 +3592,15 @@ export function SettingsPage({
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Info Modal */}
-      {infoModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4">
+      {infoModal.open &&
+        createPortal(
+          <div className="fixed inset-0 z-50 overflow-y-auto flex bg-surface/80 backdrop-blur-sm p-3 sm:p-4">
+            <div className="animate-modal-enter m-auto w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <h3 className="font-headline text-headline-md text-on-surface">
                 {infoModal.title}
@@ -3624,7 +3628,8 @@ export function SettingsPage({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ToastStack

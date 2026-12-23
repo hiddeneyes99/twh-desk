@@ -1743,10 +1743,10 @@ export function SettingsWidgetsPanel({
                 setEditingNewType(null);
               }
             }}
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-[90] overflow-y-auto flex bg-black/70 backdrop-blur-sm p-3 sm:p-4"
           >
-          <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-5">
-            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
+          <div className="animate-modal-enter m-auto w-full max-w-4xl max-h-[calc(100vh-2rem)] rounded-xl border border-outline bg-surface-container shadow-2xl flex flex-col overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
               <div>
                 <h3 className="font-headline text-headline-md text-on-surface">
                   {editingNewType ? 'Add & Customize: ' : 'Customize: '}
@@ -1770,6 +1770,7 @@ export function SettingsWidgetsPanel({
               </button>
             </div>
 
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
@@ -2240,8 +2241,9 @@ export function SettingsWidgetsPanel({
                 </div>
               </div>
             </div>
+            </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-outline-variant pt-3">
+            <div className="shrink-0 flex flex-wrap items-center justify-end gap-2.5 border-t border-outline-variant bg-surface-container px-6 py-4">
               <button
                 type="button"
                 onClick={() => {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   NoteFolderRecord,
   NoteRecord,
@@ -1338,58 +1339,60 @@ export function NotesPage({
       </div>
 
       {/* QUICK CAPTURE MODAL */}
-      {quickCaptureOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="qc-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 sm:p-6"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setQuickCaptureOpen(false);
-          }}
-        >
-          <div className="animate-modal-enter w-full max-w-2xl rounded-xl border border-outline bg-surface-container shadow-2xl shadow-primary/25 flex flex-col overflow-hidden">
-            <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-tertiary/35 bg-tertiary/15 text-tertiary">
-                  <span className="material-symbols-outlined text-xl">bolt</span>
-                </span>
-                <div>
-                  <h2 id="qc-modal-title" className="font-headline text-headline-md text-on-surface">
-                    Quick Capture
-                  </h2>
-                  <p className="font-body text-body-sm text-on-surface-variant">
-                    Save an idea instantly and optionally connect it to a project or task.
-                  </p>
+      {quickCaptureOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="qc-modal-title"
+            className="fixed inset-0 z-50 overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-6"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setQuickCaptureOpen(false);
+            }}
+          >
+            <div className="animate-modal-enter m-auto w-full max-w-2xl max-h-[calc(100vh-2rem)] rounded-xl border border-outline bg-surface-container shadow-2xl shadow-primary/25 flex flex-col overflow-hidden">
+              <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-tertiary/35 bg-tertiary/15 text-tertiary">
+                    <span className="material-symbols-outlined text-xl">bolt</span>
+                  </span>
+                  <div>
+                    <h2 id="qc-modal-title" className="font-headline text-headline-md text-on-surface">
+                      Quick Capture
+                    </h2>
+                    <p className="font-body text-body-sm text-on-surface-variant">
+                      Save an idea instantly and optionally connect it to a project or task.
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuickCaptureOpen(false)}
-                className="twh-btn-icon h-9 w-9"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-              </button>
-            </header>
+                <button
+                  type="button"
+                  onClick={() => setQuickCaptureOpen(false)}
+                  className="twh-btn-icon h-9 w-9"
+                >
+                  <span className="material-symbols-outlined text-lg">close</span>
+                </button>
+              </header>
 
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!qcTitle.trim()) return;
-                await handleCreateNote(
-                  {
-                    title: qcTitle.trim(),
-                    content: qcContent,
-                    folderId: qcFolderId || null,
-                    projectId: qcProjectId || null,
-                    taskId: qcTaskId || null,
-                  },
-                  false
-                );
-                setQuickCaptureOpen(false);
-              }}
-              className="p-6 flex flex-col gap-4"
-            >
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!qcTitle.trim()) return;
+                  await handleCreateNote(
+                    {
+                      title: qcTitle.trim(),
+                      content: qcContent,
+                      folderId: qcFolderId || null,
+                      projectId: qcProjectId || null,
+                      taskId: qcTaskId || null,
+                    },
+                    false
+                  );
+                  setQuickCaptureOpen(false);
+                }}
+                className="flex-1 min-h-0 flex flex-col overflow-hidden"
+              >
+                <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-4">
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-label-lg text-on-surface-variant">
                   Title *
@@ -1452,60 +1455,63 @@ export function NotesPage({
                     onChange={setQcTaskId}
                   />
                 </div>
-              </div>
+                  </div>
+                </div>
 
-              <footer className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-outline-variant">
-                <button
-                  type="button"
-                  onClick={() => setQuickCaptureOpen(false)}
-                  className="twh-btn twh-btn-secondary h-10 px-4"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await handleCreateNote(
-                      {
-                        title: qcTitle.trim() || 'Untitled Note',
-                        content: qcContent,
-                        folderId: qcFolderId || null,
-                        projectId: qcProjectId || null,
-                        taskId: qcTaskId || null,
-                      },
-                      true
-                    );
-                    setQuickCaptureOpen(false);
-                  }}
-                  className="twh-btn twh-btn-secondary h-10 px-4"
-                >
-                  <span className="material-symbols-outlined text-base text-secondary">
-                    open_in_full
-                  </span>
-                  <span>Expand Editor</span>
-                </button>
-                <button type="submit" className="twh-btn twh-btn-primary h-10 px-5">
-                  Save Note
-                </button>
-              </footer>
-            </form>
-          </div>
-        </div>
-      )}
+                <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-outline-variant bg-surface-container">
+                  <button
+                    type="button"
+                    onClick={() => setQuickCaptureOpen(false)}
+                    className="twh-btn twh-btn-secondary h-10 px-4"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleCreateNote(
+                        {
+                          title: qcTitle.trim() || 'Untitled Note',
+                          content: qcContent,
+                          folderId: qcFolderId || null,
+                          projectId: qcProjectId || null,
+                          taskId: qcTaskId || null,
+                        },
+                        true
+                      );
+                      setQuickCaptureOpen(false);
+                    }}
+                    className="twh-btn twh-btn-secondary h-10 px-4"
+                  >
+                    <span className="material-symbols-outlined text-base text-secondary">
+                      open_in_full
+                    </span>
+                    <span>Expand Editor</span>
+                  </button>
+                  <button type="submit" className="twh-btn twh-btn-primary h-10 px-5">
+                    Save Note
+                  </button>
+                </footer>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* TEMPLATES MODAL */}
-      {templatesModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Note Templates"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 sm:p-6"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setTemplatesModalOpen(false);
-          }}
-        >
-          <div className="animate-modal-enter w-full max-w-3xl rounded-xl border border-outline bg-surface-container shadow-2xl flex flex-col overflow-hidden">
-            <header className="flex items-center justify-between border-b border-outline-variant px-6 py-4">
+      {templatesModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Note Templates"
+            className="fixed inset-0 z-50 overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-6"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setTemplatesModalOpen(false);
+            }}
+          >
+            <div className="animate-modal-enter m-auto w-full max-w-3xl max-h-[calc(100vh-2rem)] rounded-xl border border-outline bg-surface-container shadow-2xl flex flex-col overflow-hidden">
+              <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
               <div className="flex items-center gap-3">
                 <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-primary/35 bg-primary/15 text-secondary">
                   <span className="material-symbols-outlined text-xl">
@@ -1530,7 +1536,7 @@ export function NotesPage({
               </button>
             </header>
 
-            <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex-1 min-h-0 overflow-y-auto p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
               {NOTE_TEMPLATES.map((tpl: NoteTemplate) => (
                 <button
                   key={tpl.id}
@@ -1565,24 +1571,26 @@ export function NotesPage({
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* FOLDER CREATE / RENAME MODAL */}
-      {folderModalState.open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Manage Folder"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setFolderModalState({ open: false, editing: null, parentId: null });
-            }
-          }}
-        >
-          <div className="animate-modal-enter w-full max-w-md rounded-xl border border-outline bg-surface-container shadow-2xl overflow-hidden">
-            <header className="flex items-center justify-between border-b border-outline-variant px-6 py-4">
+      {folderModalState.open &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Manage Folder"
+            className="fixed inset-0 z-[60] overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setFolderModalState({ open: false, editing: null, parentId: null });
+              }
+            }}
+          >
+            <div className="animate-modal-enter m-auto w-full max-w-md max-h-[calc(100vh-2rem)] rounded-xl border border-outline bg-surface-container shadow-2xl flex flex-col overflow-hidden">
+              <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
               <h2 className="font-headline text-title-lg text-on-surface">
                 {folderModalState.editing ? 'Rename Folder' : 'Create Folder'}
               </h2>
@@ -1634,7 +1642,8 @@ export function NotesPage({
               </footer>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Note Right-Click Context Menu */}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   NoteExportFormat,
   NoteFolderRecord,
@@ -984,17 +985,18 @@ export function NoteEditorPage({
       </div>
 
       {/* Stitch Export Modal (.md / .txt / .html / .pdf) */}
-      {exportModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="export-modal-title"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setExportModalOpen(false);
-          }}
-        >
-          <div className="animate-modal-enter w-full max-w-2xl max-h-[85vh] rounded-xl border border-outline bg-surface-container shadow-2xl flex flex-col overflow-hidden">
+      {exportModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="export-modal-title"
+            className="fixed inset-0 z-[60] overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setExportModalOpen(false);
+            }}
+          >
+            <div className="animate-modal-enter m-auto w-full max-w-2xl max-h-[calc(100vh-2rem)] rounded-xl border border-outline bg-surface-container shadow-2xl flex flex-col overflow-hidden">
             <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
               <div className="flex items-center gap-2.5">
                 <span className="material-symbols-outlined text-xl text-secondary">
@@ -1080,7 +1082,8 @@ export function NoteEditorPage({
               </footer>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmDialog

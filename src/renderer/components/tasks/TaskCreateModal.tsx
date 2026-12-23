@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ProjectRecord } from '../../../shared/projects';
 import type {
   CreateTaskInput,
@@ -172,15 +173,18 @@ export function TaskCreateModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 overflow-y-auto flex bg-surface/80 backdrop-blur-sm p-3 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="animate-modal-enter w-full max-w-lg rounded-lg border border-outline bg-surface-container p-gutter-xl shadow-2xl shadow-primary/20 flex flex-col gap-gutter-lg">
-        <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
+      <div className="animate-modal-enter m-auto w-full max-w-lg max-h-[calc(100vh-2rem)] rounded-lg border border-outline bg-surface-container shadow-2xl shadow-primary/20 flex flex-col overflow-hidden">
+        <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span
               className="material-symbols-outlined text-xl text-primary"
@@ -213,12 +217,13 @@ export function TaskCreateModal({
           </button>
         </header>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
-          {error && (
-            <div className="rounded-md border border-error/40 bg-error/15 px-3 py-2 font-body text-body-sm text-error">
-              {error}
-            </div>
-          )}
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 flex flex-col gap-gutter-md">
+            {error && (
+              <div className="rounded-md border border-error/40 bg-error/15 px-3 py-2 font-body text-body-sm text-error">
+                {error}
+              </div>
+            )}
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">
@@ -384,8 +389,9 @@ export function TaskCreateModal({
               />
             </label>
           </div>
+          </div>
 
-          <footer className="flex items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+          <footer className="shrink-0 flex items-center justify-end gap-gutter-sm border-t border-outline-variant bg-surface-container px-6 py-4">
             <button
               type="button"
               onClick={onClose}
@@ -403,6 +409,7 @@ export function TaskCreateModal({
           </footer>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

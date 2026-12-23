@@ -1500,181 +1500,188 @@ export function FileExplorerPage({
       </div>
 
       {/* New Folder Modal */}
-      {newFolderOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setNewFolderOpen(false);
-          }}
-        >
-          <form
-            onSubmit={(e) => void handleCreateFolder(e)}
-            className="animate-modal-enter w-full max-w-md rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
+      {newFolderOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[60] overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setNewFolderOpen(false);
+            }}
           >
-            <h2 className="font-headline text-title-lg text-on-surface">
-              Create Workspace Folder
-            </h2>
-            <input
-              type="text"
-              autoFocus
-              required
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder="e.g. YouTube Raw Videos"
-              className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setNewFolderOpen(false)}
-                className="twh-btn twh-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button type="submit" className="twh-btn twh-btn-primary">
-                Create Folder
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <form
+              onSubmit={(e) => void handleCreateFolder(e)}
+              className="animate-modal-enter m-auto w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
+            >
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Create Workspace Folder
+              </h2>
+              <input
+                type="text"
+                autoFocus
+                required
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="e.g. YouTube Raw Videos"
+                className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewFolderOpen(false)}
+                  className="twh-btn twh-btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="twh-btn twh-btn-primary">
+                  Create Folder
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
       {/* New Text / Markdown File Modal */}
-      {newTextOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setNewTextOpen(false);
-          }}
-        >
-          <form
-            onSubmit={(e) => void handleCreateTextFile(e)}
-            className="animate-modal-enter w-full max-w-lg rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
+      {newTextOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[60] overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setNewTextOpen(false);
+            }}
           >
-            <h2 className="font-headline text-title-lg text-on-surface">
-              Create Text / Markdown File
-            </h2>
-            <input
-              type="text"
-              autoFocus
-              required
-              value={newTextName}
-              onChange={(e) => setNewTextName(e.target.value)}
-              placeholder="e.g. video-script.md or notes.txt"
-              className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-            <textarea
-              rows={6}
-              value={newTextBody}
-              onChange={(e) => setNewTextBody(e.target.value)}
-              placeholder="Initial file content..."
-              className="rounded-lg border border-outline-variant bg-surface-container-low p-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setNewTextOpen(false)}
-                className="twh-btn twh-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button type="submit" className="twh-btn twh-btn-primary">
-                Create File
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <form
+              onSubmit={(e) => void handleCreateTextFile(e)}
+              className="animate-modal-enter m-auto w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
+            >
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Create Text / Markdown File
+              </h2>
+              <input
+                type="text"
+                autoFocus
+                required
+                value={newTextName}
+                onChange={(e) => setNewTextName(e.target.value)}
+                placeholder="e.g. video-script.md or notes.txt"
+                className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+              <textarea
+                rows={6}
+                value={newTextBody}
+                onChange={(e) => setNewTextBody(e.target.value)}
+                placeholder="Initial file content..."
+                className="rounded-lg border border-outline-variant bg-surface-container-low p-3 font-mono text-mono-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewTextOpen(false)}
+                  className="twh-btn twh-btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="twh-btn twh-btn-primary">
+                  Create File
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
       {/* Rename Modal */}
-      {renameState && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setRenameState(null);
-          }}
-        >
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!renameState.name.trim()) return;
-              if (renameState.kind === 'folder') {
-                const updated = await window.twhDesk?.updateWorkspaceFolder(
-                  renameState.id,
-                  { name: renameState.name.trim() }
-                );
-                if (updated) {
-                  setSnapshot((prev) => ({
-                    ...prev,
-                    folders: prev.folders.map((f) =>
-                      f.id === updated.id ? updated : f
-                    ),
-                  }));
-                }
-              } else {
-                const updated = await window.twhDesk?.updateWorkspaceFile(
-                  renameState.id,
-                  { name: renameState.name.trim() }
-                );
-                if (updated) {
-                  setSnapshot((prev) => ({
-                    ...prev,
-                    files: prev.files.map((f) =>
-                      f.id === updated.id ? updated : f
-                    ),
-                  }));
-                }
-              }
-              setRenameState(null);
+      {renameState &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[60] overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setRenameState(null);
             }}
-            className="animate-modal-enter w-full max-w-sm rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
           >
-            <h2 className="font-headline text-title-lg text-on-surface">
-              Rename {renameState.kind === 'folder' ? 'Folder' : 'File'}
-            </h2>
-            <input
-              type="text"
-              autoFocus
-              required
-              value={renameState.name}
-              onChange={(e) =>
-                setRenameState({ ...renameState, name: e.target.value })
-              }
-              className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRenameState(null)}
-                className="twh-btn twh-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button type="submit" className="twh-btn twh-btn-primary">
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!renameState.name.trim()) return;
+                if (renameState.kind === 'folder') {
+                  const updated = await window.twhDesk?.updateWorkspaceFolder(
+                    renameState.id,
+                    { name: renameState.name.trim() }
+                  );
+                  if (updated) {
+                    setSnapshot((prev) => ({
+                      ...prev,
+                      folders: prev.folders.map((f) =>
+                        f.id === updated.id ? updated : f
+                      ),
+                    }));
+                  }
+                } else {
+                  const updated = await window.twhDesk?.updateWorkspaceFile(
+                    renameState.id,
+                    { name: renameState.name.trim() }
+                  );
+                  if (updated) {
+                    setSnapshot((prev) => ({
+                      ...prev,
+                      files: prev.files.map((f) =>
+                        f.id === updated.id ? updated : f
+                      ),
+                    }));
+                  }
+                }
+                setRenameState(null);
+              }}
+              className="animate-modal-enter m-auto w-full max-w-sm max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4"
+            >
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Rename {renameState.kind === 'folder' ? 'Folder' : 'File'}
+              </h2>
+              <input
+                type="text"
+                autoFocus
+                required
+                value={renameState.name}
+                onChange={(e) =>
+                  setRenameState({ ...renameState, name: e.target.value })
+                }
+                className="h-10 rounded-lg border border-outline-variant bg-surface-container-low px-3 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameState(null)}
+                  className="twh-btn twh-btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="twh-btn twh-btn-primary">
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
       {/* Move File Modal */}
-      {moveFileState && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMoveFileState(null);
-          }}
-        >
-          <div className="animate-modal-enter w-full max-w-md rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4">
+      {moveFileState &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[60] overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMoveFileState(null);
+            }}
+          >
+            <div className="animate-modal-enter m-auto w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4">
             <h2 className="font-headline text-title-lg text-on-surface">
               {moveFileState.files.length === 1
                 ? `Move "${moveFileState.files[0].name}"`
@@ -1750,7 +1757,8 @@ export function FileExplorerPage({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Right-Click Context Menu (Portaled to document.body for exact cursor coords) */}

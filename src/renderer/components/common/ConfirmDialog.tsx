@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -17,14 +19,14 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[95] overflow-y-auto flex bg-surface/80 backdrop-blur-sm p-3 sm:p-4"
     >
-      <div className="animate-modal-enter w-full max-w-sm rounded-lg border border-outline bg-surface-container p-gutter-xl shadow-2xl shadow-error/10 flex flex-col gap-gutter-md">
+      <div className="animate-modal-enter m-auto w-full max-w-sm max-h-[calc(100vh-2rem)] overflow-y-auto rounded-lg border border-outline bg-surface-container p-gutter-xl shadow-2xl shadow-error/10 flex flex-col gap-gutter-md">
         <div className="flex items-center gap-2 text-error">
           <span className="material-symbols-outlined text-xl" aria-hidden="true">
             warning
@@ -61,6 +63,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

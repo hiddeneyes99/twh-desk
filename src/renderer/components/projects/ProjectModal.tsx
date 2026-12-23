@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DEFAULT_COVER_SETTINGS,
   type CreateProjectInput,
@@ -398,18 +399,18 @@ export function ProjectModal({
     </div>
   );
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="project-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 overflow-y-auto flex bg-black/65 backdrop-blur-sm p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-modal-enter w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-outline bg-surface-container p-gutter-xl shadow-2xl shadow-primary/25 flex flex-col gap-gutter-md">
-        <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
+      <div className="animate-modal-enter m-auto w-full max-w-2xl max-h-[calc(100vh-2rem)] rounded-xl border border-outline bg-surface-container shadow-2xl shadow-primary/25 flex flex-col overflow-hidden">
+        <header className="shrink-0 flex items-center justify-between border-b border-outline-variant px-6 py-4">
           <div className="flex items-center gap-2">
             <span
               className="material-symbols-outlined text-xl text-tertiary"
@@ -440,34 +441,35 @@ export function ProjectModal({
           </button>
         </header>
 
-        {/* Live Cover + Icon Preview */}
-        <div className="relative rounded-lg border border-outline-variant overflow-hidden">
-          <ProjectCoverBanner
-            coverImage={coverImage}
-            coverSettings={coverSettings}
-            className="h-28"
-          />
-          <div className="absolute bottom-2.5 left-3 flex items-center gap-3">
-            <ProjectIconBadge
-              iconType={iconType}
-              iconValue={iconValue}
-              name={name || 'New Project'}
-              size="md"
-            />
-            <span className="font-headline text-title-lg text-white drop-shadow">
-              {name.trim() || 'Untitled Project'}
-            </span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
-          {error && (
-            <div className="rounded-md border border-error/40 bg-error/15 px-3 py-2 font-body text-body-sm text-error">
-              {error}
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 flex flex-col gap-gutter-md">
+            {/* Live Cover + Icon Preview */}
+            <div className="relative shrink-0 rounded-lg border border-outline-variant overflow-hidden">
+              <ProjectCoverBanner
+                coverImage={coverImage}
+                coverSettings={coverSettings}
+                className="h-28"
+              />
+              <div className="absolute bottom-2.5 left-3 flex items-center gap-3">
+                <ProjectIconBadge
+                  iconType={iconType}
+                  iconValue={iconValue}
+                  name={name || 'New Project'}
+                  size="md"
+                />
+                <span className="font-headline text-title-lg text-white drop-shadow">
+                  {name.trim() || 'Untitled Project'}
+                </span>
+              </div>
             </div>
-          )}
 
-          {bannerFirst && bannerSection}
+            {error && (
+              <div className="rounded-md border border-error/40 bg-error/15 px-3 py-2 font-body text-body-sm text-error">
+                {error}
+              </div>
+            )}
+
+            {bannerFirst && bannerSection}
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">
@@ -694,9 +696,10 @@ export function ProjectModal({
             )}
           </div>
 
-          {!bannerFirst && bannerSection}
+            {!bannerFirst && bannerSection}
+          </div>
 
-          <footer className="flex items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+          <footer className="shrink-0 flex items-center justify-end gap-gutter-sm border-t border-outline-variant bg-surface-container px-6 py-4">
             <button
               type="button"
               onClick={onClose}
@@ -744,6 +747,7 @@ export function ProjectModal({
           setCropTarget(null);
         }}
       />
-    </div>
+    </div>,
+    document.body
   );
 }

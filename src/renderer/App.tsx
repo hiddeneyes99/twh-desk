@@ -538,7 +538,7 @@ export function App() {
         />
       )}
       {locked && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface/95 backdrop-blur-md p-4">
+        <div className="fixed inset-0 z-[100] overflow-y-auto flex bg-surface/95 backdrop-blur-md p-3 sm:p-4">
           <form
             onSubmit={async (e: FormEvent) => {
               e.preventDefault();
@@ -551,7 +551,7 @@ export function App() {
                 setUnlockError('Incorrect PIN. Please try again.');
               }
             }}
-            className="w-full max-w-sm rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4 text-center"
+            className="m-auto w-full max-w-sm max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-outline bg-surface-container p-6 shadow-2xl flex flex-col gap-4 text-center"
           >
             <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/20 text-secondary border border-primary/35">
               <span className="material-symbols-outlined text-2xl">lock</span>
