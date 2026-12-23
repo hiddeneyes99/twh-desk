@@ -15,8 +15,13 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
+import { NoteMarkdownPreview } from '../notes/NoteMarkdownPreview';
 import { TargetRemindersCard } from '../reminders/TargetRemindersCard';
 import { TaskCreateModal } from '../tasks/TaskCreateModal';
+import {
+  computeSmartEditorKeyEdit,
+  computeSmartUrlPaste,
+} from '../../utils/markdown-editor-keys';
 import {
   formatCompactDate,
   getPriorityBadgeClasses,
@@ -71,51 +76,6 @@ function formatShortTime(iso: string): string {
     day: 'numeric',
     year: 'numeric',
   });
-}
-
-function BriefMarkdownView({ text }: { text: string }) {
-  const lines = text.split(/\r?\n/);
-  return (
-    <div className="flex flex-col gap-1.5 font-body text-body-sm text-on-surface leading-relaxed">
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-        if (!trimmed) return <div key={i} className="h-1.5" />;
-        if (trimmed.startsWith('## ')) {
-          return (
-            <h3
-              key={i}
-              className="mt-2 font-headline text-title-md text-secondary"
-            >
-              {trimmed.slice(3)}
-            </h3>
-          );
-        }
-        if (trimmed.startsWith('# ')) {
-          return (
-            <h2
-              key={i}
-              className="mt-2 font-headline text-title-lg text-on-surface"
-            >
-              {trimmed.slice(2)}
-            </h2>
-          );
-        }
-        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-          return (
-            <div key={i} className="flex items-start gap-2 pl-1">
-              <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-secondary shrink-0" />
-              <span>{trimmed.slice(2)}</span>
-            </div>
-          );
-        }
-        return (
-          <p key={i} className="text-on-surface/90">
-            {trimmed}
-          </p>
-        );
-      })}
-    </div>
-  );
 }
 
 export function ProjectDetailsPage({
@@ -769,7 +729,7 @@ export function ProjectDetailsPage({
                 </div>
 
                 {project.brief ? (
-                  <BriefMarkdownView text={project.brief} />
+                  <NoteMarkdownPreview content={project.brief} />
                 ) : (
                   <p className="font-body text-body-sm text-on-surface-variant">
                     No project brief written yet. Open the <strong>Brief</strong> tab to write documentation in Markdown.
@@ -1013,6 +973,51 @@ export function ProjectDetailsPage({
                     rows={14}
                     value={briefDraft}
                     onChange={(e) => setBriefDraft(e.target.value)}
+                    onPaste={(e) => {
+                      const el = e.currentTarget;
+                      const pasted = e.clipboardData?.getData('text') ?? '';
+                      const smart = computeSmartUrlPaste(
+                        briefDraft,
+                        el.selectionStart,
+                        el.selectionEnd,
+                        pasted
+                      );
+                      if (!smart) return;
+                      e.preventDefault();
+                      setBriefDraft(smart.nextValue);
+                      window.setTimeout(() => {
+                        el.focus();
+                        el.setSelectionRange(
+                          smart.nextSelectionStart,
+                          smart.nextSelectionEnd
+                        );
+                      }, 0);
+                    }}
+                    onKeyDown={(e) => {
+                      const el = e.currentTarget;
+                      const smart = computeSmartEditorKeyEdit(
+                        briefDraft,
+                        el.selectionStart,
+                        el.selectionEnd,
+                        e.key,
+                        {
+                          ctrlKey: e.ctrlKey,
+                          metaKey: e.metaKey,
+                          altKey: e.altKey,
+                        }
+                      );
+                      if (smart) {
+                        e.preventDefault();
+                        setBriefDraft(smart.nextValue);
+                        window.setTimeout(() => {
+                          el.focus();
+                          el.setSelectionRange(
+                            smart.nextSelectionStart,
+                            smart.nextSelectionEnd
+                          );
+                        }, 0);
+                      }
+                    }}
                     placeholder="# Project Brief&#10;&#10;## Objectives&#10;- Write detailed specs, architecture notes, and checklists in Markdown..."
                     className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-3 font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
                   />
@@ -1021,7 +1026,7 @@ export function ProjectDetailsPage({
                 {briefMode !== 'write' && (
                   <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4 min-h-[260px]">
                     {briefDraft.trim() ? (
-                      <BriefMarkdownView text={briefDraft} />
+                      <NoteMarkdownPreview content={briefDraft} />
                     ) : (
                       <p className="font-body text-body-sm text-on-surface-variant">
                         Live Markdown preview appears here as you write.

@@ -13,6 +13,10 @@ import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ReminderModal } from '../reminders/ReminderModal';
 import { TargetRemindersCard } from '../reminders/TargetRemindersCard';
+import {
+  computeSmartEditorKeyEdit,
+  computeSmartUrlPaste,
+} from '../../utils/markdown-editor-keys';
 import { getTaskCode } from '../tasks/task-utils';
 import { NoteMarkdownPreview } from './NoteMarkdownPreview';
 import { formatBytes, renderMarkdownToHtml } from './note-utils';
@@ -748,7 +752,7 @@ export function NoteEditorPage({
 
               <div className="ml-auto flex items-center gap-2">
                 <span className="hidden xl:inline font-mono text-mono-sm text-on-surface-variant">
-                  Markdown shortcuts enabled (#, -, [], &gt;)
+                  Auto-pairs (), [], &#123;&#125;, &quot;&quot;, `` · Ctrl+K Link
                 </span>
                 <div className="inline-flex h-7 items-center rounded-lg border border-outline-variant bg-surface-container p-0.5">
                   {(
@@ -805,6 +809,27 @@ export function NoteEditorPage({
                       setContentDraft(next);
                       scheduleAutosave(titleDraft, next);
                     }}
+                    onPaste={(e) => {
+                      const el = e.currentTarget;
+                      const pasted = e.clipboardData?.getData('text') ?? '';
+                      const smart = computeSmartUrlPaste(
+                        contentDraft,
+                        el.selectionStart,
+                        el.selectionEnd,
+                        pasted
+                      );
+                      if (!smart) return;
+                      e.preventDefault();
+                      setContentDraft(smart.nextValue);
+                      scheduleAutosave(titleDraft, smart.nextValue);
+                      window.setTimeout(() => {
+                        el.focus();
+                        el.setSelectionRange(
+                          smart.nextSelectionStart,
+                          smart.nextSelectionEnd
+                        );
+                      }, 0);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Tab') {
                         e.preventDefault();
@@ -821,12 +846,42 @@ export function NoteEditorPage({
                         insertAtCursor('*', '*', 'italic');
                         return;
                       }
+                      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                        e.preventDefault();
+                        insertAtCursor('[', '](https://)', 'link text');
+                        return;
+                      }
                       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
                         e.preventDefault();
                         void commitUpdate({
                           title: titleDraft,
                           content: contentDraft,
                         });
+                        return;
+                      }
+                      const el = e.currentTarget;
+                      const smart = computeSmartEditorKeyEdit(
+                        contentDraft,
+                        el.selectionStart,
+                        el.selectionEnd,
+                        e.key,
+                        {
+                          ctrlKey: e.ctrlKey,
+                          metaKey: e.metaKey,
+                          altKey: e.altKey,
+                        }
+                      );
+                      if (smart) {
+                        e.preventDefault();
+                        setContentDraft(smart.nextValue);
+                        scheduleAutosave(titleDraft, smart.nextValue);
+                        window.setTimeout(() => {
+                          el.focus();
+                          el.setSelectionRange(
+                            smart.nextSelectionStart,
+                            smart.nextSelectionEnd
+                          );
+                        }, 0);
                       }
                     }}
                     placeholder="Write Markdown notes, code blocks, or checklists..."

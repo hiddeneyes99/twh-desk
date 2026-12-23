@@ -1,3 +1,5 @@
+import { tokenizeInlineMarkdown } from '../../utils/markdown-editor-keys';
+
 export interface NoteTemplate {
   id: string;
   label: string;
@@ -92,6 +94,27 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function renderInlineHtml(text: string): string {
+  return tokenizeInlineMarkdown(text)
+    .map((tok) => {
+      switch (tok.type) {
+        case 'code':
+          return `<code>${escapeHtml(tok.text)}</code>`;
+        case 'bold':
+          return `<strong>${escapeHtml(tok.text)}</strong>`;
+        case 'italic':
+          return `<em>${escapeHtml(tok.text)}</em>`;
+        case 'strike':
+          return `<s>${escapeHtml(tok.text)}</s>`;
+        case 'link':
+          return `<a href="${escapeHtml(tok.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(tok.label)}</a>`;
+        default:
+          return escapeHtml(tok.text);
+      }
+    })
+    .join('');
+}
+
 export function renderMarkdownToHtml(markdown: string): string {
   const lines = markdown.split(/\r?\n/);
   const out: string[] = [];
@@ -121,21 +144,21 @@ export function renderMarkdownToHtml(markdown: string): string {
       continue;
     }
     if (line.startsWith('### ')) {
-      out.push(`<h3>${escapeHtml(line.slice(4))}</h3>`);
+      out.push(`<h3>${renderInlineHtml(line.slice(4))}</h3>`);
     } else if (line.startsWith('## ')) {
-      out.push(`<h2>${escapeHtml(line.slice(3))}</h2>`);
+      out.push(`<h2>${renderInlineHtml(line.slice(3))}</h2>`);
     } else if (line.startsWith('# ')) {
-      out.push(`<h1>${escapeHtml(line.slice(2))}</h1>`);
+      out.push(`<h1>${renderInlineHtml(line.slice(2))}</h1>`);
     } else if (line.startsWith('> ')) {
-      out.push(`<blockquote>${escapeHtml(line.slice(2))}</blockquote>`);
+      out.push(`<blockquote>${renderInlineHtml(line.slice(2))}</blockquote>`);
     } else if (line.startsWith('- [x] ') || line.startsWith('- [X] ')) {
-      out.push(`<p>&#9745; <s>${escapeHtml(line.slice(6))}</s></p>`);
+      out.push(`<p>&#9745; <s>${renderInlineHtml(line.slice(6))}</s></p>`);
     } else if (line.startsWith('- [ ] ')) {
-      out.push(`<p>&#9744; ${escapeHtml(line.slice(6))}</p>`);
+      out.push(`<p>&#9744; ${renderInlineHtml(line.slice(6))}</p>`);
     } else if (line.startsWith('- ') || line.startsWith('* ')) {
-      out.push(`<li>${escapeHtml(line.slice(2))}</li>`);
+      out.push(`<li>${renderInlineHtml(line.slice(2))}</li>`);
     } else {
-      out.push(`<p>${escapeHtml(line)}</p>`);
+      out.push(`<p>${renderInlineHtml(line)}</p>`);
     }
   }
 

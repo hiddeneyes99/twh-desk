@@ -18,6 +18,10 @@ import {
   type ReminderDraft,
 } from '../reminders/ReminderModal';
 import {
+  computeSmartEditorKeyEdit,
+  computeSmartUrlPaste,
+} from '../../utils/markdown-editor-keys';
+import {
   DATA_CHANGED_EVENT,
   emitDataChanged,
   hasOpenModalDialog,
@@ -1436,6 +1440,51 @@ export function NotesPage({
                   rows={4}
                   value={qcContent}
                   onChange={(e) => setQcContent(e.target.value)}
+                  onPaste={(e) => {
+                    const el = e.currentTarget;
+                    const pasted = e.clipboardData?.getData('text') ?? '';
+                    const smart = computeSmartUrlPaste(
+                      qcContent,
+                      el.selectionStart,
+                      el.selectionEnd,
+                      pasted
+                    );
+                    if (!smart) return;
+                    e.preventDefault();
+                    setQcContent(smart.nextValue);
+                    window.setTimeout(() => {
+                      el.focus();
+                      el.setSelectionRange(
+                        smart.nextSelectionStart,
+                        smart.nextSelectionEnd
+                      );
+                    }, 0);
+                  }}
+                  onKeyDown={(e) => {
+                    const el = e.currentTarget;
+                    const smart = computeSmartEditorKeyEdit(
+                      qcContent,
+                      el.selectionStart,
+                      el.selectionEnd,
+                      e.key,
+                      {
+                        ctrlKey: e.ctrlKey,
+                        metaKey: e.metaKey,
+                        altKey: e.altKey,
+                      }
+                    );
+                    if (smart) {
+                      e.preventDefault();
+                      setQcContent(smart.nextValue);
+                      window.setTimeout(() => {
+                        el.focus();
+                        el.setSelectionRange(
+                          smart.nextSelectionStart,
+                          smart.nextSelectionEnd
+                        );
+                      }, 0);
+                    }
+                  }}
                   placeholder="Jot down key thoughts, links, or snippets..."
                   className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
                 />

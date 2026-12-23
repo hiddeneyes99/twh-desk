@@ -204,8 +204,13 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
-  // Deny unexpected popup windows from renderer content
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Open safe external http(s) links in default browser while denying unexpected popup windows
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
 
   // Prevent navigation to external origins
   win.webContents.on('will-navigate', (event, url) => {
