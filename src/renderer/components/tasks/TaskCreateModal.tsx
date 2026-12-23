@@ -5,10 +5,18 @@ import type {
   CreateTaskInput,
   RecurrenceRule,
   TaskPriority,
+  TaskRecord,
   TaskStatus,
 } from '../../../shared/tasks';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { useAppSettings } from '../../contexts/SettingsContext';
+import { emitDataChanged } from '../../utils/data-sync';
+import {
+  ReminderFormFields,
+  createDefaultReminderDraft,
+  draftToCreateReminderInput,
+  type ReminderDraft,
+} from '../reminders/ReminderModal';
 import { DatePicker } from '../common/DatePicker';
 import {
   PRIORITY_OPTIONS,
@@ -29,7 +37,7 @@ interface TaskCreateModalProps {
   availableCategories?: readonly string[];
   availableProjects?: readonly ProjectRecord[];
   onClose: () => void;
-  onCreate: (input: CreateTaskInput) => Promise<void>;
+  onCreate: (input: CreateTaskInput) => Promise<TaskRecord | void>;
 }
 
 export function TaskCreateModal({
@@ -83,6 +91,9 @@ export function TaskCreateModal({
     return buildCategoryOptions(availableCategories);
   }, [availableCategories, categoryTick]);
   const [tagsText, setTagsText] = useState('');
+  const [reminderDraft, setReminderDraft] = useState<ReminderDraft>(() =>
+    createDefaultReminderDraft(30)
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,6 +113,7 @@ export function TaskCreateModal({
     if (!availableProjects) {
       void window.twhDesk?.listProjects().then(setFetchedProjects).catch(() => {});
     }
+    setReminderDraft(createDefaultReminderDraft(30));
     setError(null);
   }, [open, defaultStatus, defaultScheduledDate, defaultProjectId, availableProjects]);
 
@@ -142,7 +154,7 @@ export function TaskCreateModal({
         .map((t) => t.trim())
         .filter(Boolean);
 
-      await onCreate({
+      const created = await onCreate({
         title: trimmedTitle,
         description,
         priority,
@@ -157,6 +169,17 @@ export function TaskCreateModal({
         tags,
       });
 
+      if (reminderDraft.enabled && created?.id) {
+        await window.twhDesk?.createReminder(
+          draftToCreateReminderInput(reminderDraft, {
+            targetType: 'task',
+            targetId: created.id,
+            title: created.title,
+          })
+        );
+        emitDataChanged();
+      }
+
       setTitle('');
       setDescription('');
       setPriority('medium');
@@ -165,6 +188,7 @@ export function TaskCreateModal({
       setEstDurationText('1h 00m');
       setRecurrenceRule('none');
       setTagsText('');
+      setReminderDraft(createDefaultReminderDraft(30));
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create task.');
@@ -389,6 +413,64 @@ export function TaskCreateModal({
               />
             </label>
           </div>
+
+            {/* Notification Timing Section */}
+            <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-base text-secondary" aria-hidden="true">
+                    notifications_active
+                  </span>
+                  <span className="font-label text-label-sm text-on-surface">
+                    Notification Timing
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReminderDraft((d) => ({ ...d, enabled: !d.enabled }))
+                  }
+                  className={`twh-btn h-7 px-2.5 text-xs ${
+                    reminderDraft.enabled ? 'twh-btn-primary' : 'twh-btn-secondary'
+                  }`}
+                >
+                  {reminderDraft.enabled ? 'Enabled' : '+ Set Timing'}
+                </button>
+              </div>
+              {reminderDraft.enabled && (
+                <ReminderFormFields
+                  frequency={reminderDraft.frequency}
+                  onFrequencyChange={(v) =>
+                    setReminderDraft((d) => ({ ...d, frequency: v }))
+                  }
+                  remindDate={reminderDraft.remindDate}
+                  onRemindDateChange={(v) =>
+                    setReminderDraft((d) => ({ ...d, remindDate: v }))
+                  }
+                  remindTime={reminderDraft.remindTime}
+                  onRemindTimeChange={(v) =>
+                    setReminderDraft((d) => ({ ...d, remindTime: v }))
+                  }
+                  stopRule={reminderDraft.stopRule}
+                  onStopRuleChange={(v) =>
+                    setReminderDraft((d) => ({ ...d, stopRule: v }))
+                  }
+                  maxCount={reminderDraft.maxCount}
+                  onMaxCountChange={(v) =>
+                    setReminderDraft((d) => ({ ...d, maxCount: v }))
+                  }
+                  repeatIntervalMinutes={reminderDraft.repeatIntervalMinutes}
+                  onRepeatIntervalMinutesChange={(v) =>
+                    setReminderDraft((d) => ({ ...d, repeatIntervalMinutes: v }))
+                  }
+                  note={reminderDraft.note}
+                  onNoteChange={(v) =>
+                    setReminderDraft((d) => ({ ...d, note: v }))
+                  }
+                  targetType="task"
+                />
+              )}
+            </div>
           </div>
 
           <footer className="shrink-0 flex items-center justify-end gap-gutter-sm border-t border-outline-variant bg-surface-container px-6 py-4">

@@ -32,6 +32,7 @@ import {
   MigrationRunner,
   NoteRepository,
   ProjectRepository,
+  ReminderRepository,
   TaskRepository,
   type DatabaseAdapter,
 } from './db';
@@ -39,6 +40,7 @@ import { ensureProjectsSchema } from './db/migrations/ensure-projects-schema';
 import { ensureNotesSchema } from './db/migrations/ensure-notes-schema';
 import { ensureExplorerSchema } from './db/migrations/ensure-explorer-schema';
 import { ensureCalendarSchema } from './db/migrations/ensure-calendar-schema';
+import { ensureRemindersSchema } from './db/migrations/ensure-reminders-schema';
 import { DesktopWidgetManager } from './widgets/widget-manager';
 import type { DesktopWidgetInstance } from '../shared/settings';
 import {
@@ -50,6 +52,11 @@ import type {
   CreateCalendarEventInput,
   UpdateCalendarEventInput,
 } from '../shared/calendar';
+import type {
+  CreateReminderInput,
+  ReminderTargetType,
+  UpdateReminderInput,
+} from '../shared/reminders';
 import type {
   CreateSubtaskInput,
   CreateTaskInput,
@@ -99,6 +106,7 @@ let projectRepo: ProjectRepository | null = null;
 let noteRepo: NoteRepository | null = null;
 let explorerRepo: ExplorerRepository | null = null;
 let calendarRepo: CalendarRepository | null = null;
+let reminderRepo: ReminderRepository | null = null;
 let widgetManager: DesktopWidgetManager | null = null;
 let activeStorageConfig: StorageConfig | null = null;
 
@@ -469,22 +477,32 @@ function registerIpcHandlers(): void {
     IPC_CHANNELS.TASKS_UPDATE,
     async (_e, id: string, input: UpdateTaskInput) => {
       const res = await requireTaskRepo().update(id, input);
+      if (input.status !== undefined) {
+        await reminderRepo?.syncTargetCompleted(
+          'task',
+          id,
+          res.status === 'completed'
+        );
+      }
       broadcastDataChanged();
       return res;
     }
   );
   ipcMain.handle(IPC_CHANNELS.TASKS_COMPLETE, async (_e, id: string) => {
     const res = await requireTaskRepo().completeTask(id);
+    await reminderRepo?.syncTargetCompleted('task', id, true);
     broadcastDataChanged();
     return res;
   });
   ipcMain.handle(IPC_CHANNELS.TASKS_REOPEN, async (_e, id: string) => {
     const res = await requireTaskRepo().reopenTask(id);
+    await reminderRepo?.syncTargetCompleted('task', id, false);
     broadcastDataChanged();
     return res;
   });
   ipcMain.handle(IPC_CHANNELS.TASKS_DELETE, async (_e, id: string) => {
     const res = await requireTaskRepo().delete(id);
+    await reminderRepo?.deleteByTarget('task', id);
     broadcastDataChanged();
     return res;
   });
@@ -498,6 +516,7 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle(IPC_CHANNELS.SUBTASKS_TOGGLE, async (_e, id: string) => {
     const res = await requireTaskRepo().toggleSubtask(id);
+    await reminderRepo?.syncTargetCompleted('subtask', id, res.isCompleted);
     broadcastDataChanged();
     return res;
   });
@@ -505,12 +524,16 @@ function registerIpcHandlers(): void {
     IPC_CHANNELS.SUBTASKS_UPDATE,
     async (_e, id: string, input: UpdateSubtaskInput) => {
       const res = await requireTaskRepo().updateSubtask(id, input);
+      if (input.isCompleted !== undefined) {
+        await reminderRepo?.syncTargetCompleted('subtask', id, res.isCompleted);
+      }
       broadcastDataChanged();
       return res;
     }
   );
   ipcMain.handle(IPC_CHANNELS.SUBTASKS_DELETE, async (_e, id: string) => {
     const res = await requireTaskRepo().deleteSubtask(id);
+    await reminderRepo?.deleteByTarget('subtask', id);
     broadcastDataChanged();
     return res;
   });
@@ -540,12 +563,20 @@ function registerIpcHandlers(): void {
     IPC_CHANNELS.PROJECTS_UPDATE,
     async (_e, id: string, input: UpdateProjectInput) => {
       const res = await requireProjectRepo().update(id, input);
+      if (input.status !== undefined) {
+        await reminderRepo?.syncTargetCompleted(
+          'project',
+          id,
+          res.status === 'completed' || res.status === 'archived'
+        );
+      }
       broadcastDataChanged();
       return res;
     }
   );
   ipcMain.handle(IPC_CHANNELS.PROJECTS_DELETE, async (_e, id: string) => {
     const res = await requireProjectRepo().delete(id);
+    await reminderRepo?.deleteByTarget('project', id);
     broadcastDataChanged();
     return res;
   });
@@ -749,6 +780,7 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle(IPC_CHANNELS.NOTES_DELETE, async (_e, id: string) => {
     const res = await requireNoteRepo().delete(id);
+    await reminderRepo?.deleteByTarget('note', id);
     broadcastDataChanged();
     return res;
   });
@@ -1045,6 +1077,49 @@ function registerIpcHandlers(): void {
     return res;
   });
 
+  // Scheduled Notification Reminders (v1.1.0)
+  const requireReminderRepo = (): ReminderRepository => {
+    if (!reminderRepo) {
+      throw new Error('ReminderRepository is not initialized.');
+    }
+    return reminderRepo;
+  };
+
+  ipcMain.handle(IPC_CHANNELS.REMINDERS_LIST, () =>
+    requireReminderRepo().list()
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.REMINDERS_LIST_BY_TARGET,
+    (_e, targetType: ReminderTargetType, targetId: string) =>
+      requireReminderRepo().listByTarget(targetType, targetId)
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.REMINDERS_CREATE,
+    async (_e, input: CreateReminderInput) => {
+      const res = await requireReminderRepo().create(input);
+      broadcastDataChanged();
+      return res;
+    }
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.REMINDERS_UPDATE,
+    async (_e, id: string, input: UpdateReminderInput) => {
+      const res = await requireReminderRepo().update(id, input);
+      broadcastDataChanged();
+      return res;
+    }
+  );
+  ipcMain.handle(IPC_CHANNELS.REMINDERS_DELETE, async (_e, id: string) => {
+    const res = await requireReminderRepo().delete(id);
+    broadcastDataChanged();
+    return res;
+  });
+  ipcMain.handle(IPC_CHANNELS.REMINDERS_RECORD_FIRED, async (_e, id: string) => {
+    const res = await requireReminderRepo().recordFired(id);
+    broadcastDataChanged();
+    return res;
+  });
+
   // Settings & Storage Management (Phase 8)
   const getDirStats = async (
     dirPath: string
@@ -1230,6 +1305,7 @@ function registerIpcHandlers(): void {
       await ensureNotesSchema(newAdapter);
       await ensureExplorerSchema(newAdapter);
       await ensureCalendarSchema(newAdapter);
+      await ensureRemindersSchema(newAdapter);
 
       dbAdapter = newAdapter;
       taskRepo = new TaskRepository(newAdapter);
@@ -1237,6 +1313,7 @@ function registerIpcHandlers(): void {
       noteRepo = new NoteRepository(newAdapter);
       explorerRepo = new ExplorerRepository(newAdapter);
       calendarRepo = new CalendarRepository(newAdapter);
+      reminderRepo = new ReminderRepository(newAdapter);
 
       const meta = new MetadataRepository(newAdapter);
       const [rec, pinRec] = await Promise.all([
@@ -1463,6 +1540,7 @@ function registerIpcHandlers(): void {
       { sql: 'DELETE FROM workspace_files;', params: [] },
       { sql: 'DELETE FROM workspace_folders;', params: [] },
       { sql: 'DELETE FROM calendar_events;', params: [] },
+      { sql: 'DELETE FROM notification_reminders;', params: [] },
     ]);
 
     const meta = new MetadataRepository(dbAdapter);
@@ -1880,6 +1958,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
   await ensureNotesSchema(adapter);
   await ensureExplorerSchema(adapter);
   await ensureCalendarSchema(adapter);
+  await ensureRemindersSchema(adapter);
 
   dbAdapter = adapter;
   taskRepo = new TaskRepository(adapter);
@@ -1887,6 +1966,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
   noteRepo = new NoteRepository(adapter);
   explorerRepo = new ExplorerRepository(adapter);
   calendarRepo = new CalendarRepository(adapter);
+  reminderRepo = new ReminderRepository(adapter);
 
   const meta = new MetadataRepository(adapter);
   await meta.set(APP_VERSION_KEY, currentVersion);

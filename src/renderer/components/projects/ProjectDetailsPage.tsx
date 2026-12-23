@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
+import { TargetRemindersCard } from '../reminders/TargetRemindersCard';
 import { TaskCreateModal } from '../tasks/TaskCreateModal';
 import {
   formatCompactDate,
@@ -45,7 +46,7 @@ interface ProjectDetailsPageProps {
   onUpdateProject: (id: string, input: UpdateProjectInput) => Promise<void>;
   onDeleteProject: (id: string) => Promise<void>;
   onOpenTask: (taskId: string) => void;
-  onCreateTask: (input: CreateTaskInput) => Promise<void>;
+  onCreateTask: (input: CreateTaskInput) => Promise<TaskRecord | void>;
   onLinkTask: (taskId: string, projectId: string | null) => Promise<void>;
   onCompleteTask: (taskId: string) => Promise<void>;
   onReopenTask: (taskId: string) => Promise<void>;
@@ -1420,6 +1421,13 @@ export function ProjectDetailsPage({
 
         {/* Right 4-Col Properties & Tags */}
         <aside className="col-span-12 lg:col-span-4 flex flex-col gap-section">
+          <TargetRemindersCard
+            targetType="project"
+            targetId={project.id}
+            targetTitle={project.name}
+            compact
+          />
+
           <section className="rounded-lg border border-outline-variant bg-surface-container p-gutter-xl flex flex-col gap-gutter-md">
             <div className="flex items-center gap-2 border-b border-outline-variant pb-gutter-sm">
               <span

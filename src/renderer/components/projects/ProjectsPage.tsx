@@ -200,6 +200,7 @@ export function ProjectsPage({
       setProjects((prev) => [created, ...prev]);
       emitDataChanged();
       pushToast(`Created ${getProjectCode(created)} — ${created.name}`);
+      return created;
     },
     [pushToast]
   );
@@ -379,7 +380,9 @@ export function ProjectsPage({
       const created = await window.twhDesk?.createTask(input);
       if (!created) return;
       setTasks((prev) => [created, ...prev]);
+      emitDataChanged();
       pushToast(`Created task ${created.title}`);
+      return created;
     },
     [pushToast]
   );

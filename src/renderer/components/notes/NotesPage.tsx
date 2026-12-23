@@ -12,6 +12,12 @@ import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import {
+  ReminderFormFields,
+  createDefaultReminderDraft,
+  draftToCreateReminderInput,
+  type ReminderDraft,
+} from '../reminders/ReminderModal';
+import {
   DATA_CHANGED_EVENT,
   emitDataChanged,
   hasOpenModalDialog,
@@ -88,6 +94,9 @@ export function NotesPage({
   const [qcFolderId, setQcFolderId] = useState('');
   const [qcProjectId, setQcProjectId] = useState('');
   const [qcTaskId, setQcTaskId] = useState('');
+  const [qcReminderDraft, setQcReminderDraft] = useState<ReminderDraft>(() =>
+    createDefaultReminderDraft(30)
+  );
 
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
   const [folderModalState, setFolderModalState] = useState<{
@@ -1378,7 +1387,7 @@ export function NotesPage({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (!qcTitle.trim()) return;
-                  await handleCreateNote(
+                  const created = await handleCreateNote(
                     {
                       title: qcTitle.trim(),
                       content: qcContent,
@@ -1388,6 +1397,17 @@ export function NotesPage({
                     },
                     false
                   );
+                  if (qcReminderDraft.enabled && created?.id) {
+                    await window.twhDesk?.createReminder(
+                      draftToCreateReminderInput(qcReminderDraft, {
+                        targetType: 'note',
+                        targetId: created.id,
+                        title: created.title,
+                      })
+                    );
+                    emitDataChanged();
+                  }
+                  setQcReminderDraft(createDefaultReminderDraft(30));
                   setQuickCaptureOpen(false);
                 }}
                 className="flex-1 min-h-0 flex flex-col overflow-hidden"
@@ -1456,6 +1476,64 @@ export function NotesPage({
                   />
                 </div>
                   </div>
+
+                  {/* Notification Timing for Note */}
+                  <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3 flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-base text-secondary" aria-hidden="true">
+                          notifications_active
+                        </span>
+                        <span className="font-label text-label-sm text-on-surface">
+                          Notification Timing
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQcReminderDraft((d) => ({ ...d, enabled: !d.enabled }))
+                        }
+                        className={`twh-btn h-7 px-2.5 text-xs ${
+                          qcReminderDraft.enabled ? 'twh-btn-primary' : 'twh-btn-secondary'
+                        }`}
+                      >
+                        {qcReminderDraft.enabled ? 'Enabled' : '+ Set Timing'}
+                      </button>
+                    </div>
+                    {qcReminderDraft.enabled && (
+                      <ReminderFormFields
+                        frequency={qcReminderDraft.frequency}
+                        onFrequencyChange={(v) =>
+                          setQcReminderDraft((d) => ({ ...d, frequency: v }))
+                        }
+                        remindDate={qcReminderDraft.remindDate}
+                        onRemindDateChange={(v) =>
+                          setQcReminderDraft((d) => ({ ...d, remindDate: v }))
+                        }
+                        remindTime={qcReminderDraft.remindTime}
+                        onRemindTimeChange={(v) =>
+                          setQcReminderDraft((d) => ({ ...d, remindTime: v }))
+                        }
+                        stopRule={qcReminderDraft.stopRule}
+                        onStopRuleChange={(v) =>
+                          setQcReminderDraft((d) => ({ ...d, stopRule: v }))
+                        }
+                        maxCount={qcReminderDraft.maxCount}
+                        onMaxCountChange={(v) =>
+                          setQcReminderDraft((d) => ({ ...d, maxCount: v }))
+                        }
+                        repeatIntervalMinutes={qcReminderDraft.repeatIntervalMinutes}
+                        onRepeatIntervalMinutesChange={(v) =>
+                          setQcReminderDraft((d) => ({ ...d, repeatIntervalMinutes: v }))
+                        }
+                        note={qcReminderDraft.note}
+                        onNoteChange={(v) =>
+                          setQcReminderDraft((d) => ({ ...d, note: v }))
+                        }
+                        targetType="note"
+                      />
+                    )}
+                  </div>
                 </div>
 
                 <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-outline-variant bg-surface-container">
@@ -1469,7 +1547,7 @@ export function NotesPage({
                   <button
                     type="button"
                     onClick={async () => {
-                      await handleCreateNote(
+                      const created = await handleCreateNote(
                         {
                           title: qcTitle.trim() || 'Untitled Note',
                           content: qcContent,
@@ -1479,6 +1557,17 @@ export function NotesPage({
                         },
                         true
                       );
+                      if (qcReminderDraft.enabled && created?.id) {
+                        await window.twhDesk?.createReminder(
+                          draftToCreateReminderInput(qcReminderDraft, {
+                            targetType: 'note',
+                            targetId: created.id,
+                            title: created.title,
+                          })
+                        );
+                        emitDataChanged();
+                      }
+                      setQcReminderDraft(createDefaultReminderDraft(30));
                       setQuickCaptureOpen(false);
                     }}
                     className="twh-btn twh-btn-secondary h-10 px-4"

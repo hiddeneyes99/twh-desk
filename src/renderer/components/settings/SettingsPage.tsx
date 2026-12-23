@@ -2,18 +2,23 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { createPortal } from 'react-dom';
 import type { AppInfo, DatabaseHealthSummary } from '../../../shared/ipc';
 import {
+  formatReminderSummary,
+  type ReminderRecord,
+} from '../../../shared/reminders';
+import {
   DEFAULT_APP_SETTINGS,
   type SettingsCategoryId,
   type StorageBackupItem,
   type StorageStatsSummary,
 } from '../../../shared/settings';
 import { useAppSettings } from '../../contexts/SettingsContext';
-import { emitDataChanged } from '../../utils/data-sync';
+import { DATA_CHANGED_EVENT, emitDataChanged } from '../../utils/data-sync';
 import { playNotificationSound } from '../../utils/notifications';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CustomDropdown } from '../common/CustomDropdown';
 import { ToastStack, type ToastItem } from '../common/ToastStack';
 import { formatBytes } from '../notes/note-utils';
+import { ReminderModal } from '../reminders/ReminderModal';
 import {
   getBannerBackgroundStyle,
   resolveBannerImageUrl,
@@ -82,6 +87,8 @@ export function SettingsPage({
     null
   );
   const [backups, setBackups] = useState<StorageBackupItem[]>([]);
+  const [scheduledReminders, setScheduledReminders] = useState<ReminderRecord[]>([]);
+  const [editingReminder, setEditingReminder] = useState<ReminderRecord | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const [confirmState, setConfirmState] = useState<{
@@ -121,16 +128,21 @@ export function SettingsPage({
   const loadStorageData = useCallback(async () => {
     const api = window.twhDesk;
     if (!api) return;
-    const [stats, backupList] = await Promise.all([
+    const [stats, backupList, remList] = await Promise.all([
       api.getStorageStats().catch(() => null),
       api.listDatabaseBackups().catch(() => []),
+      api.listReminders().catch(() => []),
     ]);
     setStorageStats(stats);
     setBackups(backupList);
+    setScheduledReminders(remList);
   }, []);
 
   useEffect(() => {
     void loadStorageData();
+    const onChanged = () => void loadStorageData();
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
   }, [loadStorageData]);
 
   const q = search.trim().toLowerCase();
@@ -194,12 +206,11 @@ export function SettingsPage({
     if (kind === 'release') {
       setInfoModal({
         open: true,
-        title: `Release Notes — v${appInfo?.version ?? '1.0.0'}`,
+        title: `Release Notes — v${appInfo?.version ?? '1.1.0'}`,
         lines: [
-          '• v1.0.0 Final Release: Full offline-first productivity suite (Dashboard, Tasks, Projects, Notes, File Explorer, Calendar, Desktop Widgets).',
-          '• Smart Startup & Safe Upgrades: Pre-update WAL checkpointed SQLite backups preserve all user data across new installer versions.',
-          '• Notifications & Audio: 30s live reminder scheduler, Quiet Hours, and studio Web Audio chimes.',
-          '• Data Vault & Security: Scrypt PIN lock, full JSON export/import, manual & scheduled backups, and 1-click Clear All Data.',
+          '• v1.1.0 Smart Notification Timing: Schedule exact date/time, daily, or repeating alerts on Tasks, Subtasks, Projects, and Notes — stop after N notifications or auto-stop on completion.',
+          '• v1.1.0 Modal Viewport Polish: Portaled, scroll-safe dialogs prevent top clipping on all screen sizes.',
+          '• v1.0.0 Core Suite: Dashboard, Tasks, Projects, Notes, File Explorer, Calendar, Desktop Widgets, SQLite vault, and Windows installer.',
         ],
       });
     } else if (kind === 'github') {
@@ -229,7 +240,7 @@ export function SettingsPage({
         open: true,
         title: 'Diagnostics & Bug Report',
         lines: [
-          `App Version: ${appInfo?.version ?? '1.0.0'} (${appInfo?.platform ?? 'win32'} ${appInfo?.arch ?? 'x64'})`,
+          `App Version: ${appInfo?.version ?? '1.1.0'} (${appInfo?.platform ?? 'win32'} ${appInfo?.arch ?? 'x64'})`,
           `Database: ${dbHealth?.dialect ?? 'sqlite'} v${dbHealth?.schemaVersion ?? '—'} (${dbHealth?.journalMode ?? 'wal'})`,
           `Integrity: ${dbHealth?.integrityOk ? 'OK' : 'Check Required'}`,
           `Data Root: ${storageStats?.dataRoot ?? '—'}`,
@@ -2684,6 +2695,94 @@ export function SettingsPage({
               </SettingGroup>
 
               <SettingGroup
+                title="Scheduled Item Reminders"
+                subtitle="Custom notification timings configured on Tasks, Subtasks, Projects, and Notes."
+              >
+                {scheduledReminders.length === 0 ? (
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    No custom item reminders yet. Open any Task, Subtask, Project, or Note to schedule timed or daily alerts.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {scheduledReminders.map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="rounded bg-primary/20 px-2 py-0.5 font-mono text-[11px] uppercase text-secondary">
+                              {r.targetType}
+                            </span>
+                            <span className="font-title text-title-sm text-on-surface truncate">
+                              {r.title}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                                r.isCompleted
+                                  ? 'border-success/40 bg-success/10 text-success'
+                                  : r.isEnabled
+                                  ? 'border-secondary/40 bg-secondary/10 text-secondary'
+                                  : 'border-outline-variant text-on-surface-variant'
+                              }`}
+                            >
+                              {r.isCompleted ? 'Completed' : r.isEnabled ? 'Active' : 'Paused'}
+                            </span>
+                          </div>
+                          <p className="mt-1 font-mono text-xs text-on-surface-variant">
+                            {formatReminderSummary(r)}
+                            {r.note ? ` · "${r.note}"` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await window.twhDesk?.updateReminder(r.id, {
+                                isEnabled: !r.isEnabled,
+                                ...(r.isCompleted && !r.isEnabled
+                                  ? { isCompleted: false, resetCounter: true }
+                                  : {}),
+                              });
+                              emitDataChanged();
+                            }}
+                            title={r.isEnabled && !r.isCompleted ? 'Pause' : 'Activate'}
+                            className="twh-btn-icon h-8 w-8"
+                          >
+                            <span className="material-symbols-outlined text-base">
+                              {r.isEnabled && !r.isCompleted
+                                ? 'notifications_active'
+                                : 'notifications_off'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingReminder(r)}
+                            title="Edit Timing"
+                            className="twh-btn-icon h-8 w-8"
+                          >
+                            <span className="material-symbols-outlined text-base">edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await window.twhDesk?.deleteReminder(r.id);
+                              emitDataChanged();
+                              pushToast('Reminder deleted');
+                            }}
+                            title="Delete"
+                            className="twh-btn-icon h-8 w-8 hover:text-error"
+                          >
+                            <span className="material-symbols-outlined text-base">delete</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </SettingGroup>
+
+              <SettingGroup
                 title="Notification History"
                 subtitle="Recent alerts delivered on this device."
               >
@@ -3349,7 +3448,7 @@ export function SettingsPage({
                       {appInfo?.name ?? 'TWH Desk'} — Command Center
                     </h2>
                     <p className="font-mono text-xs text-secondary mt-0.5">
-                      Version {appInfo?.version ?? '1.0.0'} · Electron{' '}
+                      Version {appInfo?.version ?? '1.1.0'} · Electron{' '}
                       {appInfo?.electronVersion ?? '—'} ·{' '}
                       {appInfo?.platform ?? 'win32'} {appInfo?.arch ?? 'x64'}
                     </p>
@@ -3365,7 +3464,7 @@ export function SettingsPage({
                       const res = await window.twhDesk?.checkForUpdates();
                       if (!res) {
                         pushToast(
-                          `TWH Desk v${appInfo?.version ?? '1.0.0'} is active`,
+                          `TWH Desk v${appInfo?.version ?? '1.1.0'} is active`,
                           'info'
                         );
                         return;
@@ -3420,7 +3519,7 @@ export function SettingsPage({
               >
                 <SettingRow
                   title="Release Notes"
-                  description={`View changes in v${appInfo?.version ?? '1.0.0'}.`}
+                  description={`View changes in v${appInfo?.version ?? '1.1.0'}.`}
                 >
                   <button
                     type="button"
@@ -3636,6 +3735,18 @@ export function SettingsPage({
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
+
+      {editingReminder && (
+        <ReminderModal
+          open={true}
+          targetType={editingReminder.targetType}
+          targetId={editingReminder.targetId}
+          parentId={editingReminder.parentId}
+          targetTitle={editingReminder.title}
+          editingReminder={editingReminder}
+          onClose={() => setEditingReminder(null)}
+        />
+      )}
     </div>
   );
 }

@@ -11,6 +11,8 @@ import type { TaskRecord } from '../../../shared/tasks';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
+import { ReminderModal } from '../reminders/ReminderModal';
+import { TargetRemindersCard } from '../reminders/TargetRemindersCard';
 import { getTaskCode } from '../tasks/task-utils';
 import { NoteMarkdownPreview } from './NoteMarkdownPreview';
 import { formatBytes, renderMarkdownToHtml } from './note-utils';
@@ -75,6 +77,7 @@ export function NoteEditorPage({
   const [focusMode, setFocusMode] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [exportFmt, setExportFmt] = useState<NoteExportFormat>(() =>
     settings.notes.exportFormat === 'HTML (.html)'
       ? 'html'
@@ -368,6 +371,17 @@ export function NoteEditorPage({
 
           <button
             type="button"
+            onClick={() => setReminderModalOpen(true)}
+            title="Set Notification Timing"
+            className="twh-btn-icon h-9 w-9 text-secondary"
+          >
+            <span className="material-symbols-outlined text-lg">
+              notifications_active
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setConnectionsOpen((v) => !v)}
             className={`twh-btn h-9 px-3 ${
               connectionsOpen ? 'twh-btn-primary' : 'twh-btn-secondary'
@@ -591,6 +605,15 @@ export function NoteEditorPage({
                 </>
               )}
             </section>
+          )}
+
+          {!focusMode && (
+            <TargetRemindersCard
+              targetType="note"
+              targetId={note.id}
+              targetTitle={titleDraft || note.title}
+              compact
+            />
           )}
 
           {/* Rich Text / Markdown Toolbar & Editor Surface */}
@@ -1095,6 +1118,14 @@ export function NoteEditorPage({
           setConfirmDeleteOpen(false);
           void onDelete(note.id);
         }}
+      />
+
+      <ReminderModal
+        open={reminderModalOpen}
+        targetType="note"
+        targetId={note.id}
+        targetTitle={titleDraft || note.title}
+        onClose={() => setReminderModalOpen(false)}
       />
     </div>
   );

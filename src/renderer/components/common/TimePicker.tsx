@@ -5,6 +5,7 @@ interface TimePickerProps {
   value: string; // HH:mm (24h)
   onChange: (nextTime: string) => void;
   ariaLabel?: string;
+  fullWidth?: boolean;
 }
 
 const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -25,7 +26,12 @@ function formatTime12(val: string): string {
   return `${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${ampm}`;
 }
 
-export function TimePicker({ value, onChange, ariaLabel }: TimePickerProps) {
+export function TimePicker({
+  value,
+  onChange,
+  ariaLabel,
+  fullWidth = true,
+}: TimePickerProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -77,7 +83,9 @@ export function TimePicker({ value, onChange, ariaLabel }: TimePickerProps) {
         type="button"
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
-        className="h-10 w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface hover:border-primary/60 focus:border-primary focus:outline-none flex items-center justify-between gap-2 transition-colors"
+        className={`h-10 ${
+          fullWidth ? 'w-full' : 'w-auto'
+        } rounded-lg border border-outline-variant bg-surface-container-low px-3 font-mono text-mono-sm text-on-surface hover:border-primary/60 focus:border-primary focus:outline-none flex items-center justify-between gap-2 transition-colors`}
       >
         <span>{formatTime12(value)}</span>
         <span className="material-symbols-outlined text-base text-secondary">
@@ -161,6 +169,23 @@ export function TimePicker({ value, onChange, ariaLabel }: TimePickerProps) {
                   ))}
                 </div>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-outline-variant pt-2">
+              <span className="font-label text-[10px] uppercase tracking-wider text-on-surface-variant">
+                Exact Minute
+              </span>
+              <input
+                type="time"
+                value={`${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`}
+                onChange={(e) => {
+                  if (/^\d{2}:\d{2}$/.test(e.target.value)) {
+                    onChange(e.target.value);
+                  }
+                }}
+                aria-label="Exact time input"
+                className="h-8 rounded-md border border-outline-variant bg-surface-container-low px-2 font-mono text-xs text-on-surface focus:border-primary focus:outline-none"
+              />
             </div>
           </div>,
           document.body

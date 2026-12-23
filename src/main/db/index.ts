@@ -9,3 +9,4 @@ export * from './repositories/project-repository';
 export * from './repositories/note-repository';
 export * from './repositories/explorer-repository';
 export * from './repositories/calendar-repository';
+export * from './repositories/reminder-repository';

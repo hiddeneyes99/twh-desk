@@ -10,6 +10,12 @@ import type {
   UpdateCalendarEventInput,
 } from './calendar';
 import type {
+  CreateReminderInput,
+  ReminderRecord,
+  ReminderTargetType,
+  UpdateReminderInput,
+} from './reminders';
+import type {
   CompleteTaskResult,
   CreateSubtaskInput,
   CreateTaskInput,
@@ -123,6 +129,12 @@ export const IPC_CHANNELS = {
   CALENDAR_CREATE: 'calendar:create',
   CALENDAR_UPDATE: 'calendar:update',
   CALENDAR_DELETE: 'calendar:delete',
+  REMINDERS_LIST: 'reminders:list',
+  REMINDERS_LIST_BY_TARGET: 'reminders:list-by-target',
+  REMINDERS_CREATE: 'reminders:create',
+  REMINDERS_UPDATE: 'reminders:update',
+  REMINDERS_DELETE: 'reminders:delete',
+  REMINDERS_RECORD_FIRED: 'reminders:record-fired',
   SETTINGS_GET: 'settings:get',
   SETTINGS_SAVE: 'settings:save',
   SETTINGS_RESET: 'settings:reset',
@@ -291,6 +303,18 @@ export interface TwhDeskApi {
     input: UpdateCalendarEventInput
   ) => Promise<CalendarEventRecord>;
   deleteCalendarEvent: (id: string) => Promise<boolean>;
+  listReminders: () => Promise<ReminderRecord[]>;
+  listRemindersByTarget: (
+    targetType: ReminderTargetType,
+    targetId: string
+  ) => Promise<ReminderRecord[]>;
+  createReminder: (input: CreateReminderInput) => Promise<ReminderRecord>;
+  updateReminder: (
+    id: string,
+    input: UpdateReminderInput
+  ) => Promise<ReminderRecord>;
+  deleteReminder: (id: string) => Promise<boolean>;
+  recordReminderFired: (id: string) => Promise<ReminderRecord>;
   getSettings: () => Promise<AppSettings>;
   saveSettings: (next: AppSettings) => Promise<AppSettings>;
   resetSettings: () => Promise<AppSettings>;

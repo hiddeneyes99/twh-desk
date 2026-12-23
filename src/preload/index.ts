@@ -45,6 +45,12 @@ import type {
   StorageStatsSummary,
 } from '../shared/settings';
 import type {
+  CreateReminderInput,
+  ReminderRecord,
+  ReminderTargetType,
+  UpdateReminderInput,
+} from '../shared/reminders';
+import type {
   CalendarEventRecord,
   CreateCalendarEventInput,
   UpdateCalendarEventInput,
@@ -248,6 +254,24 @@ const api: TwhDeskApi = {
     ipcRenderer.invoke('calendar:update', id, input),
   deleteCalendarEvent: (id: string): Promise<boolean> =>
     ipcRenderer.invoke('calendar:delete', id),
+  listReminders: (): Promise<ReminderRecord[]> =>
+    ipcRenderer.invoke('reminders:list'),
+  listRemindersByTarget: (
+    targetType: ReminderTargetType,
+    targetId: string
+  ): Promise<ReminderRecord[]> =>
+    ipcRenderer.invoke('reminders:list-by-target', targetType, targetId),
+  createReminder: (input: CreateReminderInput): Promise<ReminderRecord> =>
+    ipcRenderer.invoke('reminders:create', input),
+  updateReminder: (
+    id: string,
+    input: UpdateReminderInput
+  ): Promise<ReminderRecord> =>
+    ipcRenderer.invoke('reminders:update', id, input),
+  deleteReminder: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('reminders:delete', id),
+  recordReminderFired: (id: string): Promise<ReminderRecord> =>
+    ipcRenderer.invoke('reminders:record-fired', id),
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke('settings:get'),
   saveSettings: (next: AppSettings): Promise<AppSettings> =>
     ipcRenderer.invoke('settings:save', next),

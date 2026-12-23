@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReminderRecord } from '../../shared/reminders';
 import type { NotificationHistoryItem } from '../../shared/settings';
 import { useAppSettings } from '../contexts/SettingsContext';
+import { DATA_CHANGED_EVENT } from './data-sync';
 
 export type NotificationSoundPreset = 'Subtle Pulse' | 'Chime' | 'Silent';
 
@@ -87,6 +89,7 @@ interface BannerToast {
   body: string;
   kind: NotificationHistoryItem['kind'];
   time: string;
+  reminderId?: string;
 }
 
 const KIND_STYLE: Record<
@@ -105,6 +108,27 @@ const KIND_STYLE: Record<
     accentHex: '#F59E0B',
     glow: 'rgba(245, 158, 11, 0.2)',
     badge: 'bg-warning/15 text-warning border-warning/35',
+  },
+  Subtask: {
+    label: 'Subtask',
+    icon: 'checklist',
+    accentHex: '#C084FC',
+    glow: 'rgba(192, 132, 252, 0.22)',
+    badge: 'bg-tertiary/15 text-tertiary border-tertiary/35',
+  },
+  Project: {
+    label: 'Project',
+    icon: 'folder_special',
+    accentHex: '#60A5FA',
+    glow: 'rgba(96, 165, 250, 0.2)',
+    badge: 'bg-primary/20 text-secondary border-primary/35',
+  },
+  Note: {
+    label: 'Note Alert',
+    icon: 'description',
+    accentHex: '#F472B6',
+    glow: 'rgba(244, 114, 182, 0.2)',
+    badge: 'bg-secondary/15 text-secondary border-secondary/35',
   },
   Event: {
     label: 'Calendar',
@@ -132,6 +156,7 @@ const KIND_STYLE: Record<
 export function NotificationEngine() {
   const { settings, updateSettings } = useAppSettings();
   const firedKeysRef = useRef<Set<string>>(new Set());
+  const inFlightReminderIdsRef = useRef<Set<string>>(new Set());
   const [banners, setBanners] = useState<BannerToast[]>([]);
 
   const emitNotification = useCallback(
@@ -139,7 +164,8 @@ export function NotificationEngine() {
       key: string,
       title: string,
       body: string,
-      kind: NotificationHistoryItem['kind']
+      kind: NotificationHistoryItem['kind'],
+      reminderId?: string
     ) => {
       if (firedKeysRef.current.has(key)) return;
       const now = new Date();
@@ -175,11 +201,11 @@ export function NotificationEngine() {
       const bannerId = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       setBanners((prev) => [
         ...prev.slice(-2),
-        { id: bannerId, title, body: safeBody, kind, time: timeStr },
+        { id: bannerId, title, body: safeBody, kind, time: timeStr, reminderId },
       ]);
       window.setTimeout(() => {
         setBanners((prev) => prev.filter((b) => b.id !== bannerId));
-      }, 5000);
+      }, 7500);
       updateSettings((prev) => ({
         ...prev,
         notifications: {
@@ -360,13 +386,106 @@ export function NotificationEngine() {
           // ignore transient IPC error
         }
       }
+
+      // Check custom Notification Timing reminders (Tasks, Subtasks, Projects, Notes)
+      try {
+        const reminders: ReminderRecord[] = await api.listReminders();
+        const dueReminders = reminders.filter(
+          (r) =>
+            r.isEnabled &&
+            !r.isCompleted &&
+            r.nextFireAt !== null &&
+            new Date(r.nextFireAt).getTime() <= now.getTime()
+        );
+        if (dueReminders.length > 0) {
+          const [tasks, projects] = await Promise.all([
+            api.listTasks().catch(() => []),
+            api.listProjects().catch(() => []),
+          ]);
+          const taskMap = new Map(tasks.map((t) => [t.id, t]));
+          const projectMap = new Map(projects.map((p) => [p.id, p]));
+
+          for (const r of dueReminders) {
+            if (inFlightReminderIdsRef.current.has(r.id)) continue;
+
+            // Stop automatically if item is completed and rule is until_completed
+            if (r.stopRule === 'until_completed') {
+              let targetDone = false;
+              if (r.targetType === 'task') {
+                const t = taskMap.get(r.targetId);
+                targetDone = !t || t.status === 'completed';
+              } else if (r.targetType === 'subtask') {
+                const parent = r.parentId ? taskMap.get(r.parentId) : undefined;
+                const sub = parent?.subtasks.find((s) => s.id === r.targetId);
+                targetDone = !sub || sub.isCompleted || parent?.status === 'completed';
+              } else if (r.targetType === 'project') {
+                const p = projectMap.get(r.targetId);
+                targetDone = !p || p.status === 'completed' || p.status === 'archived';
+              }
+              if (targetDone) {
+                await api.updateReminder(r.id, {
+                  isCompleted: true,
+                  isEnabled: false,
+                });
+                continue;
+              }
+            }
+
+            inFlightReminderIdsRef.current.add(r.id);
+            try {
+              const updated = await api.recordReminderFired(r.id);
+              const kindLabel =
+                r.targetType === 'subtask'
+                  ? 'Subtask'
+                  : r.targetType === 'project'
+                  ? 'Project'
+                  : r.targetType === 'note'
+                  ? 'Note'
+                  : 'Task';
+              const progressSuffix =
+                r.stopRule === 'count' && r.maxCount
+                  ? ` (${updated.fireCount}/${r.maxCount})`
+                  : r.stopRule === 'until_completed'
+                  ? ' · Until completed'
+                  : r.frequency === 'daily'
+                  ? ' · Daily'
+                  : '';
+              const titleText =
+                r.targetType === 'subtask'
+                  ? `Subtask Reminder${progressSuffix}`
+                  : r.targetType === 'project'
+                  ? `Project Reminder${progressSuffix}`
+                  : r.targetType === 'note'
+                  ? `Note Reminder${progressSuffix}`
+                  : `Task Reminder${progressSuffix}`;
+              const bodyText = r.note
+                ? `${r.title} — ${r.note}`
+                : r.title;
+              await emitNotification(
+                `rem-${r.id}-${updated.fireCount}-${Date.now()}`,
+                titleText,
+                bodyText,
+                kindLabel,
+                r.id
+              );
+            } finally {
+              inFlightReminderIdsRef.current.delete(r.id);
+            }
+          }
+        }
+      } catch {
+        // ignore transient IPC error
+      }
     };
 
-    const initTimer = window.setTimeout(() => void checkReminders(), 5000);
-    const interval = window.setInterval(() => void checkReminders(), 30_000);
+    const initTimer = window.setTimeout(() => void checkReminders(), 2000);
+    const interval = window.setInterval(() => void checkReminders(), 15_000);
+    const onDataChange = () => void checkReminders();
+    window.addEventListener(DATA_CHANGED_EVENT, onDataChange);
     return () => {
       window.clearTimeout(initTimer);
       window.clearInterval(interval);
+      window.removeEventListener(DATA_CHANGED_EVENT, onDataChange);
     };
   }, [
     settings.notifications.enabled,
@@ -446,6 +565,29 @@ export function NotificationEngine() {
                 <p className="font-body text-body-sm text-on-surface-variant line-clamp-2 mt-0.5">
                   {b.body}
                 </p>
+                {b.reminderId && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rid = b.reminderId;
+                        setBanners((prev) => prev.filter((x) => x.id !== b.id));
+                        if (rid) {
+                          void window.twhDesk?.updateReminder(rid, {
+                            isCompleted: true,
+                            isEnabled: false,
+                          });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-success/35 bg-success/15 px-2 py-0.5 font-label text-[11px] text-success hover:bg-success/25 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-xs">
+                        check_circle
+                      </span>
+                      <span>Mark Done</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
             <div className="h-[2px] w-full bg-outline-variant/40">

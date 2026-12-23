@@ -8,6 +8,7 @@ import { migration005ProjectsUpgrade } from './005_projects_upgrade';
 import { migration006Notes } from './006_notes';
 import { migration007Explorer } from './007_explorer';
 import { calendarMigration008 } from './008_calendar';
+import { remindersMigration009 } from './009_reminders';
 
 export const CORE_MIGRATIONS: readonly Migration[] = [
   migration001Foundation,
@@ -18,6 +19,7 @@ export const CORE_MIGRATIONS: readonly Migration[] = [
   migration006Notes,
   migration007Explorer,
   calendarMigration008,
+  remindersMigration009,
 ];
 
 export class MigrationRunner {

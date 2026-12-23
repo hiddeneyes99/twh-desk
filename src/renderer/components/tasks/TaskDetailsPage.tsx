@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectRecord } from '../../../shared/projects';
+import type { ReminderRecord } from '../../../shared/reminders';
 import type {
   CreateTaskInput,
   RecurrenceRule,
@@ -13,6 +14,9 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useAppSettings } from '../../contexts/SettingsContext';
 import { CustomDropdown, type DropdownOption } from '../common/CustomDropdown';
 import { DatePicker } from '../common/DatePicker';
+import { DATA_CHANGED_EVENT } from '../../utils/data-sync';
+import { ReminderModal } from '../reminders/ReminderModal';
+import { TargetRemindersCard } from '../reminders/TargetRemindersCard';
 import {
   PRIORITY_OPTIONS,
   RECURRENCE_OPTIONS,
@@ -140,10 +144,35 @@ export function TaskDetailsPage({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [categoryTick, setCategoryTick] = useState(0);
   const [projectsList, setProjectsList] = useState<ProjectRecord[]>([]);
+  const [subtaskReminders, setSubtaskReminders] = useState<ReminderRecord[]>([]);
+  const [subtaskReminderModal, setSubtaskReminderModal] = useState<{
+    subtaskId: string;
+    title: string;
+    editing: ReminderRecord | null;
+  } | null>(null);
 
   useEffect(() => {
     void window.twhDesk?.listProjects().then(setProjectsList).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const loadSubReminders = async () => {
+      try {
+        const all = await window.twhDesk?.listReminders();
+        if (all) {
+          setSubtaskReminders(
+            all.filter((r) => r.targetType === 'subtask' && r.parentId === task.id)
+          );
+        }
+      } catch {
+        // ignore transient IPC error
+      }
+    };
+    void loadSubReminders();
+    const onChanged = () => void loadSubReminders();
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
+  }, [task.id]);
 
   const projectOptions = useMemo<DropdownOption<string>[]>(
     () => [
@@ -750,6 +779,40 @@ export function TaskDetailsPage({
                           {formatCompactDate(sub.dueDate)}
                         </span>
                       )}
+                      {(() => {
+                        const subActive = subtaskReminders.find(
+                          (r) => r.targetId === sub.id && r.isEnabled && !r.isCompleted
+                        );
+                        const subAny = subActive ?? subtaskReminders.find((r) => r.targetId === sub.id);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSubtaskReminderModal({
+                                subtaskId: sub.id,
+                                title: sub.title,
+                                editing: subAny ?? null,
+                              })
+                            }
+                            title={
+                              subActive
+                                ? `Notification: ${subActive.remindTime} (${subActive.frequency})`
+                                : 'Set subtask notification timing'
+                            }
+                            aria-label={`Notification timing for ${sub.title}`}
+                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] transition-colors ${
+                              subActive
+                                ? 'border-secondary/40 bg-secondary/15 text-secondary'
+                                : 'border-outline-variant text-on-surface-variant hover:border-primary hover:text-on-surface'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                              {subActive ? 'notifications_active' : 'alarm_add'}
+                            </span>
+                            {subActive && <span>{subActive.remindTime}</span>}
+                          </button>
+                        );
+                      })()}
                       <button
                         type="button"
                         onClick={() => {
@@ -1115,7 +1178,15 @@ export function TaskDetailsPage({
             </div>
           </section>
 
-          {/* 2. Chronological Activity Timeline (Exact Stitch Dots) */}
+          {/* 2. Notification Timing Card */}
+          <TargetRemindersCard
+            targetType="task"
+            targetId={task.id}
+            targetTitle={task.title}
+            compact
+          />
+
+          {/* 3. Chronological Activity Timeline (Exact Stitch Dots) */}
           <section
             aria-label="Activity Timeline"
             className="rounded-lg border border-outline-variant bg-surface-container p-gutter-xl flex flex-col gap-gutter-md"
@@ -1174,6 +1245,18 @@ export function TaskDetailsPage({
           void onDelete(task.id);
         }}
       />
+
+      {subtaskReminderModal && (
+        <ReminderModal
+          open={true}
+          targetType="subtask"
+          targetId={subtaskReminderModal.subtaskId}
+          parentId={task.id}
+          targetTitle={subtaskReminderModal.title}
+          editingReminder={subtaskReminderModal.editing}
+          onClose={() => setSubtaskReminderModal(null)}
+        />
+      )}
     </div>
   );
 }

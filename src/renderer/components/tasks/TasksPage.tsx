@@ -217,6 +217,7 @@ export function TasksPage({
       setTasks((prev) => [created, ...prev]);
       emitDataChanged();
       pushToast(`Created ${getTaskCode(created)} — ${created.title}`);
+      return created;
     },
     [pushToast]
   );
