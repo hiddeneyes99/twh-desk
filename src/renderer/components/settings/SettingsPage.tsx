@@ -193,13 +193,12 @@ export function SettingsPage({
     if (kind === 'release') {
       setInfoModal({
         open: true,
-        title: `Release Notes — v${appInfo?.version ?? '0.1.0'}`,
+        title: `Release Notes — v${appInfo?.version ?? '1.0.0'}`,
         lines: [
-          '• Phase 8: Full Settings Control Center with 13 categories, Live Previews, and SQLite persistence.',
-          '• Data & Storage: Real SQLite WAL backup creation, backup restore, integrity check, and JSON export/import.',
-          '• Privacy & Security: Scrypt-hashed local Application PIN and auto-lock support.',
-          '• Notifications: Native Windows 11 Toast notifications with Quiet Hours enforcement.',
-          '• Desktop Widgets: 26-widget gallery, 6 layout presets, and interactive desktop stage.',
+          '• v1.0.0 Final Release: Full offline-first productivity suite (Dashboard, Tasks, Projects, Notes, File Explorer, Calendar, Desktop Widgets).',
+          '• Smart Startup & Safe Upgrades: Pre-update WAL checkpointed SQLite backups preserve all user data across new installer versions.',
+          '• Notifications & Audio: 30s live reminder scheduler, Quiet Hours, and studio Web Audio chimes.',
+          '• Data Vault & Security: Scrypt PIN lock, full JSON export/import, manual & scheduled backups, and 1-click Clear All Data.',
         ],
       });
     } else if (kind === 'github') {
@@ -229,7 +228,7 @@ export function SettingsPage({
         open: true,
         title: 'Diagnostics & Bug Report',
         lines: [
-          `App Version: ${appInfo?.version ?? '0.1.0'} (${appInfo?.platform ?? 'win32'} ${appInfo?.arch ?? 'x64'})`,
+          `App Version: ${appInfo?.version ?? '1.0.0'} (${appInfo?.platform ?? 'win32'} ${appInfo?.arch ?? 'x64'})`,
           `Database: ${dbHealth?.dialect ?? 'sqlite'} v${dbHealth?.schemaVersion ?? '—'} (${dbHealth?.journalMode ?? 'wal'})`,
           `Integrity: ${dbHealth?.integrityOk ? 'OK' : 'Check Required'}`,
           `Data Root: ${storageStats?.dataRoot ?? '—'}`,
@@ -3349,7 +3348,7 @@ export function SettingsPage({
                       {appInfo?.name ?? 'TWH Desk'} — Command Center
                     </h2>
                     <p className="font-mono text-xs text-secondary mt-0.5">
-                      Version {appInfo?.version ?? '0.1.0'} · Electron{' '}
+                      Version {appInfo?.version ?? '1.0.0'} · Electron{' '}
                       {appInfo?.electronVersion ?? '—'} ·{' '}
                       {appInfo?.platform ?? 'win32'} {appInfo?.arch ?? 'x64'}
                     </p>
@@ -3358,29 +3357,69 @@ export function SettingsPage({
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    pushToast(
-                      `TWH Desk v${appInfo?.version ?? '0.1.0'} is up to date`
-                    )
-                  }
-                  className="twh-btn twh-btn-primary shrink-0"
-                >
-                  <span className="material-symbols-outlined text-base">
-                    system_update_alt
-                  </span>
-                  <span>Check for Updates</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await window.twhDesk?.checkForUpdates();
+                      if (!res) {
+                        pushToast(
+                          `TWH Desk v${appInfo?.version ?? '1.0.0'} is active`,
+                          'info'
+                        );
+                        return;
+                      }
+                      if (res.hasUpdate && res.latestVersion) {
+                        setInfoModal({
+                          open: true,
+                          title: `Update Available — v${res.latestVersion}`,
+                          lines: [
+                            `Installed Version: v${res.currentVersion}`,
+                            `Latest Official Release: v${res.latestVersion}`,
+                            'Download the new setup .exe and click "Install Update (.exe)" below — TWH Desk automatically creates a safety SQLite backup before updating so zero data is lost.',
+                            ...(res.notes ? [`Release Notes: ${res.notes.slice(0, 260)}`] : []),
+                          ],
+                        });
+                      } else if (res.error) {
+                        pushToast(
+                          `v${res.currentVersion} (${res.error})`,
+                          'info'
+                        );
+                      } else {
+                        pushToast(
+                          `TWH Desk v${res.currentVersion} is up to date`
+                        );
+                      }
+                    }}
+                    className="twh-btn twh-btn-primary"
+                  >
+                    <span className="material-symbols-outlined text-base">
+                      system_update_alt
+                    </span>
+                    <span>Check for Updates</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await window.twhDesk?.installUpdateFromFile();
+                      if (res) {
+                        pushToast(res.message, res.ok ? 'success' : 'info');
+                      }
+                    }}
+                    className="twh-btn twh-btn-secondary"
+                  >
+                    <span>Install Update (.exe)</span>
+                  </button>
+                </div>
               </div>
 
               <SettingGroup
-                title="Resources & Community"
-                subtitle="Release notes, source code, licenses, and feedback channels."
+                title="Resources & Application Control"
+                subtitle="Release notes, runtime details, safe updates, and uninstallation."
               >
                 <SettingRow
                   title="Release Notes"
-                  description={`View changes in v${appInfo?.version ?? '0.1.0'}.`}
+                  description={`View changes in v${appInfo?.version ?? '1.0.0'}.`}
                 >
                   <button
                     type="button"
@@ -3434,6 +3473,34 @@ export function SettingsPage({
                       Roadmap
                     </button>
                   </div>
+                </SettingRow>
+                <SettingRow
+                  title="Uninstall TWH Desk"
+                  description="Launch the Windows uninstaller. Your SQLite database and backups remain preserved unless deleted manually."
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirmState({
+                        open: true,
+                        title: 'Uninstall TWH Desk',
+                        message:
+                          'Launch the Windows Uninstaller for TWH Desk? Your local workspace SQLite vault will be kept safe unless you remove it manually.',
+                        onConfirm: async () => {
+                          const res = await window.twhDesk?.uninstallApp();
+                          if (res && !res.ok) {
+                            pushToast(res.message, 'info');
+                          }
+                        },
+                      })
+                    }
+                    className="twh-btn twh-btn-danger"
+                  >
+                    <span className="material-symbols-outlined text-base">
+                      delete_outline
+                    </span>
+                    <span>Uninstall App</span>
+                  </button>
                 </SettingRow>
               </SettingGroup>
             </>

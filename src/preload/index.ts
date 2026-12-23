@@ -286,6 +286,18 @@ const api: TwhDeskApi = {
       ipcRenderer.removeListener('app:data-changed', listener);
     };
   },
+  onSettingsUpdated: (callback: (settings: AppSettings) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, next: AppSettings) => {
+      callback(next);
+    };
+    ipcRenderer.on('settings:updated', listener);
+    return () => {
+      ipcRenderer.removeListener('settings:updated', listener);
+    };
+  },
+  checkForUpdates: () => ipcRenderer.invoke('app:check-updates'),
+  installUpdateFromFile: () => ipcRenderer.invoke('app:apply-update'),
+  uninstallApp: () => ipcRenderer.invoke('app:uninstall'),
   setAppPin: (pin: string): Promise<boolean> =>
     ipcRenderer.invoke('privacy:set-pin', pin),
   verifyAppPin: (pin: string): Promise<boolean> =>

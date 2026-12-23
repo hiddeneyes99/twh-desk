@@ -89,14 +89,16 @@ export class DesktopWidgetManager {
       }
 
       // Compute clean screen coordinates (clamp inside primary workArea)
-      const rawX =
-        inst.x >= 40
-          ? workArea.x + inst.x
-          : workArea.x + workArea.width - dims.width - 36 - (idx % 3) * 28;
-      const rawY =
-        inst.y >= 40
-          ? workArea.y + inst.y
-          : workArea.y + 42 + (idx % 4) * 56;
+      const hasSavedX =
+        typeof inst.x === 'number' && Number.isFinite(inst.x) && inst.x >= 0;
+      const hasSavedY =
+        typeof inst.y === 'number' && Number.isFinite(inst.y) && inst.y >= 0;
+      const rawX = hasSavedX
+        ? workArea.x + inst.x
+        : workArea.x + workArea.width - dims.width - 36 - (idx % 3) * 28;
+      const rawY = hasSavedY
+        ? workArea.y + inst.y
+        : workArea.y + 42 + (idx % 4) * 56;
       const clampedX = Math.max(
         workArea.x,
         Math.min(workArea.x + workArea.width - dims.width, Math.round(rawX))
@@ -134,19 +136,15 @@ export class DesktopWidgetManager {
       const revealWidget = () => {
         if (win.isDestroyed()) return;
         const keepOnTop = Boolean(inst.onTop || globalAlwaysOnTop);
+        win.setAlwaysOnTop(keepOnTop);
+        win.setBounds({
+          x: clampedX,
+          y: clampedY,
+          width: dims.width,
+          height: dims.height,
+        });
         if (!win.isVisible()) {
           win.showInactive();
-        }
-        // Temporarily raise above the main TWH Desk window on launch so Windows DWM
-        // composites it in front, then restore configured alwaysOnTop state.
-        win.setAlwaysOnTop(true);
-        win.moveTop();
-        if (!keepOnTop) {
-          setTimeout(() => {
-            if (!win.isDestroyed()) {
-              win.setAlwaysOnTop(false);
-            }
-          }, 250);
         }
       };
 
@@ -170,7 +168,7 @@ export class DesktopWidgetManager {
             Math.max(0, wx - workArea.x),
             Math.max(0, wy - workArea.y)
           );
-        }, 300);
+        }, 120);
       });
 
       win.on('closed', () => {

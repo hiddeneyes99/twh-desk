@@ -68,8 +68,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         if (active) setLoading(false);
       });
+    const unsubscribeUpdated = api.onSettingsUpdated?.((updated) => {
+      if (active && updated) {
+        setSettings(updated);
+      }
+    });
     return () => {
       active = false;
+      unsubscribeUpdated?.();
     };
   }, []);
 

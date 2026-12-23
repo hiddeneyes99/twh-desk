@@ -2,7 +2,7 @@
 
 **TWH Desk** is an offline-first personal productivity and Windows desktop workspace application. It unifies **Tasks**, **Projects**, **Markdown Notes**, a **Windows-style File Explorer**, **Calendar Scheduling**, **Live Notifications**, **Desktop Overlay Widgets**, and **Local Settings/Backups** around a single local SQLite database (`WAL` mode).
 
-> **Project Status:** Core application built, verified (`typecheck`, production `vite` + `tsc` build, `9/9` test suites / `55/55` tests passing), and packaged as a customizable Windows x64 NSIS installer (`TWH Desk Setup 0.1.0.exe`).
+> **Project Status:** Version `1.0.0` built, verified (`typecheck`, production `vite` + `tsc` build, `9/9` test suites / `55/55` tests passing), and packaged as a customizable Windows x64 NSIS installer (`TWH Desk Setup 1.0.0.exe`).
 
 ---
 
@@ -57,9 +57,10 @@ pnpm run dist:win
 ```
 
 ### Windows Installer Notes
-- Running `pnpm run dist:win` builds `TWH Desk Setup 0.1.0.exe` and places it directly in the project root (`TWH Desk Setup 0.1.0.exe`).
+- Running `pnpm run dist:win` builds `TWH Desk Setup 1.0.0.exe` and places it directly in the project root (`TWH Desk Setup 1.0.0.exe`).
 - Configured with `oneClick: false` and `allowToChangeInstallationDirectory: true` so users can choose their own installation drive/folder.
 - `deleteAppDataOnUninstall: false` preserves local SQLite data and settings across reinstalls/upgrades.
+- Upgrades automatically run a pre-update WAL checkpoint and safety SQLite snapshot backup before applying schema migrations.
 
 ---
 

@@ -56,6 +56,10 @@ import type {
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'app:get-info',
   APP_NAV_COMMAND: 'app:nav-command',
+  APP_CHECK_UPDATES: 'app:check-updates',
+  APP_APPLY_UPDATE: 'app:apply-update',
+  APP_UNINSTALL: 'app:uninstall',
+  SETTINGS_UPDATED: 'settings:updated',
   DB_GET_HEALTH: 'db:get-health',
   WINDOW_MINIMIZE: 'window:minimize',
   WINDOW_TOGGLE_MAXIMIZE: 'window:toggle-maximize',
@@ -302,6 +306,17 @@ export interface TwhDeskApi {
   importWorkspaceJson: () => Promise<{ ok: boolean; message: string } | null>;
   clearAllWorkspaceData: () => Promise<{ ok: boolean; message: string }>;
   onDataChanged: (callback: () => void) => () => void;
+  onSettingsUpdated: (callback: (settings: AppSettings) => void) => () => void;
+  checkForUpdates: () => Promise<{
+    currentVersion: string;
+    latestVersion: string | null;
+    hasUpdate: boolean;
+    releaseUrl: string | null;
+    notes: string | null;
+    error?: string;
+  }>;
+  installUpdateFromFile: () => Promise<{ ok: boolean; message: string }>;
+  uninstallApp: () => Promise<{ ok: boolean; message: string }>;
   setAppPin: (pin: string) => Promise<boolean>;
   verifyAppPin: (pin: string) => Promise<boolean>;
   clearAppPin: () => Promise<boolean>;

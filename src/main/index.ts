@@ -13,6 +13,7 @@ import {
   shell,
   Tray,
 } from 'electron';
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -279,6 +280,7 @@ function ensureTray(): void {
 
 const SETTINGS_KEY = 'app.settings.v1';
 const PIN_KEY = 'app.security.pin.v1';
+const APP_VERSION_KEY = 'app.version.v1';
 
 function mergeSettings(raw: string | null): AppSettings {
   const defaultNotesLoc = activeStorageConfig
@@ -364,6 +366,7 @@ function applyOsSettings(s: AppSettings): void {
     if (process.platform === 'win32' || process.platform === 'darwin') {
       app.setLoginItemSettings({
         openAtLogin: s.general.startWithWindows,
+        path: app.isPackaged ? process.execPath : undefined,
         args: s.general.launchMinimized ? ['--minimized'] : [],
       });
     }
@@ -1617,6 +1620,9 @@ function registerIpcHandlers(): void {
         const meta = new MetadataRepository(dbAdapter);
         void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
       }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC_CHANNELS.SETTINGS_UPDATED, cachedSettings);
+      }
     }
   });
 
@@ -1653,6 +1659,9 @@ function registerIpcHandlers(): void {
           const meta = new MetadataRepository(dbAdapter);
           void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
         }
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.SETTINGS_UPDATED, cachedSettings);
+        }
       }
       return result;
     }
@@ -1683,9 +1692,134 @@ function registerIpcHandlers(): void {
           const meta = new MetadataRepository(dbAdapter);
           void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
         }
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.SETTINGS_UPDATED, cachedSettings);
+        }
       }
     }
   );
+
+  ipcMain.handle(IPC_CHANNELS.APP_CHECK_UPDATES, async () => {
+    const currentVersion = app.getVersion();
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await net.fetch(
+        'https://api.github.com/repos/technicalwhitehat-yt/twh-desk/releases/latest',
+        {
+          headers: { 'User-Agent': `TWH-Desk/${currentVersion}` },
+          signal: controller.signal,
+        }
+      );
+      clearTimeout(timer);
+      if (!res.ok) {
+        return {
+          currentVersion,
+          latestVersion: null,
+          hasUpdate: false,
+          releaseUrl: 'https://github.com/technicalwhitehat-yt/twh-desk/releases',
+          notes: null,
+          error: res.status === 404 ? 'No public release published yet.' : `GitHub returned ${res.status}.`,
+        };
+      }
+      const data = (await res.json()) as {
+        tag_name?: string;
+        html_url?: string;
+        body?: string;
+      };
+      const latestRaw = (data.tag_name ?? '').replace(/^v/i, '').trim();
+      const cmp = (a: string, b: string) => {
+        const pa = a.split('.').map((x) => parseInt(x, 10) || 0);
+        const pb = b.split('.').map((x) => parseInt(x, 10) || 0);
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+          if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+        }
+        return 0;
+      };
+      const hasUpdate = Boolean(latestRaw && cmp(latestRaw, currentVersion) > 0);
+      return {
+        currentVersion,
+        latestVersion: latestRaw || null,
+        hasUpdate,
+        releaseUrl:
+          data.html_url ??
+          'https://github.com/technicalwhitehat-yt/twh-desk/releases',
+        notes: data.body ?? null,
+      };
+    } catch {
+      return {
+        currentVersion,
+        latestVersion: null,
+        hasUpdate: false,
+        releaseUrl: 'https://github.com/technicalwhitehat-yt/twh-desk/releases',
+        notes: null,
+        error: 'Offline or unable to reach GitHub Releases.',
+      };
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_APPLY_UPDATE, async () => {
+    const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
+      title: 'Select New TWH Desk Installer (.exe)',
+      properties: ['openFile'],
+      filters: [{ name: 'TWH Desk Installer', extensions: ['exe'] }],
+    });
+    if (res.canceled || res.filePaths.length === 0) {
+      return { ok: false, message: 'Update cancelled.' };
+    }
+    const installerPath = res.filePaths[0];
+    if (activeStorageConfig && dbAdapter) {
+      await dbAdapter.exec('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+      const backupsDir = path.join(activeStorageConfig.dataRoot, 'Backups');
+      await fs.mkdir(backupsDir, { recursive: true });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      await fs.copyFile(
+        activeStorageConfig.databaseFile,
+        path.join(backupsDir, `twh-desk-preupdate-${stamp}.db`)
+      );
+    }
+    spawn(installerPath, [], { detached: true, stdio: 'ignore' }).unref();
+    isQuitting = true;
+    setTimeout(() => app.quit(), 250);
+    return {
+      ok: true,
+      message: 'Safety backup created and updater launched. Closing TWH Desk safely...',
+    };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_UNINSTALL, async () => {
+    if (!app.isPackaged) {
+      return {
+        ok: false,
+        message: 'Uninstall is available once installed via TWH Desk Setup .exe.',
+      };
+    }
+    const installDir = path.dirname(process.execPath);
+    const entries = await fs.readdir(installDir).catch(() => []);
+    const uninstaller =
+      entries.find((n) => n.toLowerCase() === 'uninstall twh desk.exe') ??
+      entries.find((n) => /^uninstall.*\.exe$/i.test(n));
+    if (!uninstaller) {
+      await shell.openExternal('ms-settings:appsfeatures');
+      return {
+        ok: true,
+        message: 'Opened Windows Installed Apps so you can uninstall TWH Desk.',
+      };
+    }
+    if (activeStorageConfig && dbAdapter) {
+      await dbAdapter.exec('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+    }
+    spawn(path.join(installDir, uninstaller), [], {
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
+    isQuitting = true;
+    setTimeout(() => app.quit(), 250);
+    return {
+      ok: true,
+      message: 'Launching TWH Desk Uninstaller...',
+    };
+  });
 
   ipcMain.handle(
     IPC_CHANNELS.WIDGETS_GET_TELEMETRY,
@@ -1717,6 +1851,29 @@ async function initializeDatabaseFoundation(): Promise<void> {
   });
   await adapter.initialize();
 
+  // Safe upgrade guard: create WAL-checkpointed backup before running migrations when version changes
+  const currentVersion = app.getVersion();
+  const prevVersionRec = await adapter
+    .queryOne<{ value: string }>('SELECT value FROM app_metadata WHERE key = ?;', [
+      APP_VERSION_KEY,
+    ])
+    .catch(() => null);
+  if (prevVersionRec?.value && prevVersionRec.value !== currentVersion) {
+    try {
+      await adapter.exec('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+      const backupsDir = path.join(storage.dataRoot, 'Backups');
+      await fs.mkdir(backupsDir, { recursive: true });
+      const safeOld = prevVersionRec.value.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const safeNew = currentVersion.replace(/[^a-zA-Z0-9.-]/g, '_');
+      await fs.copyFile(
+        storage.databaseFile,
+        path.join(backupsDir, `twh-desk-preupdate-v${safeOld}-to-v${safeNew}-${Date.now()}.db`)
+      );
+    } catch {
+      // Non-fatal pre-update backup guard
+    }
+  }
+
   const runner = new MigrationRunner(adapter);
   await runner.run();
   await ensureProjectsSchema(adapter);
@@ -1732,6 +1889,7 @@ async function initializeDatabaseFoundation(): Promise<void> {
   calendarRepo = new CalendarRepository(adapter);
 
   const meta = new MetadataRepository(adapter);
+  await meta.set(APP_VERSION_KEY, currentVersion);
   const [savedRec, pinRec] = await Promise.all([
     meta.get(SETTINGS_KEY).catch(() => null),
     meta.get(PIN_KEY).catch(() => null),
@@ -1831,6 +1989,7 @@ if (!gotSingleInstanceLock) {
     if (process.platform === 'win32' || process.platform === 'darwin') {
       app.setLoginItemSettings({
         openAtLogin: cachedSettings.general.startWithWindows,
+        path: app.isPackaged ? process.execPath : undefined,
         args: cachedSettings.general.launchMinimized ? ['--minimized'] : [],
       });
     }
@@ -1859,6 +2018,9 @@ if (!gotSingleInstanceLock) {
         if (dbAdapter) {
           const meta = new MetadataRepository(dbAdapter);
           void meta.set('app.settings.v1', JSON.stringify(cachedSettings));
+        }
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.SETTINGS_UPDATED, cachedSettings);
         }
       },
     });

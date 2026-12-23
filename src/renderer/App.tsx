@@ -55,40 +55,6 @@ const DesktopWidgetsPage = lazy(() =>
   }))
 );
 
-function triggerThemeChoreography(x: number, y: number, nextLight: boolean): void {
-  const wave = document.createElement('div');
-  wave.className = 'theme-ripple-wave';
-  const maxR = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y)
-  );
-  const size = maxR * 2;
-  wave.style.left = `${x}px`;
-  wave.style.top = `${y}px`;
-  wave.style.width = `${size}px`;
-  wave.style.height = `${size}px`;
-  wave.style.background = nextLight
-    ? 'radial-gradient(circle, rgba(255,255,255,0) 58%, rgba(167,139,250,0.28) 78%, rgba(54,197,240,0.18) 92%, rgba(255,255,255,0) 100%)'
-    : 'radial-gradient(circle, rgba(8,13,27,0) 58%, rgba(117,69,245,0.32) 78%, rgba(54,197,240,0.20) 92%, rgba(8,13,27,0) 100%)';
-  document.body.appendChild(wave);
-  requestAnimationFrame(() => {
-    wave.style.transform = 'translate(-50%, -50%) scale(1)';
-    wave.style.opacity = '0';
-  });
-  setTimeout(() => {
-    wave.remove();
-  }, 750);
-
-  const cards = document.querySelectorAll('main section, main article');
-  cards.forEach((card, idx) => {
-    const el = card as HTMLElement;
-    el.classList.remove('animate-theme-settle');
-    void el.offsetWidth;
-    el.style.animationDelay = `${idx * 25}ms`;
-    el.classList.add('animate-theme-settle');
-  });
-}
-
 export function App() {
   const [navHistory, setNavHistory] = useState<NavHistoryState>({
     stack: [{ route: 'dashboard', taskId: null, projectId: null, noteId: null }],
@@ -363,21 +329,31 @@ export function App() {
         Math.max(y, window.innerHeight - y)
       );
 
-      const docWithTransition = document as Document & {
-        startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+      document.body.classList.add('theme-switching');
+
+      const applyTheme = () => {
+        document.body.classList.toggle('theme-light', nextLight);
+        updateSettings((prev) => ({
+          ...prev,
+          appearance: {
+            ...prev.appearance,
+            theme: nextLight ? 'light' : 'dark',
+          },
+        }));
       };
 
-      if (typeof docWithTransition.startViewTransition === 'function') {
-        const transition = docWithTransition.startViewTransition(() => {
-          document.body.classList.toggle('theme-light', nextLight);
-          updateSettings((prev) => ({
-            ...prev,
-            appearance: {
-              ...prev.appearance,
-              theme: nextLight ? 'light' : 'dark',
-            },
-          }));
-        });
+      const docWithTransition = document as Document & {
+        startViewTransition?: (cb: () => void) => {
+          ready: Promise<void>;
+          finished: Promise<void>;
+        };
+      };
+
+      if (
+        typeof docWithTransition.startViewTransition === 'function' &&
+        !settings.general.reduceAnimations
+      ) {
+        const transition = docWithTransition.startViewTransition(applyTheme);
         transition.ready
           .then(() => {
             document.documentElement.animate(
@@ -388,28 +364,26 @@ export function App() {
                 ],
               },
               {
-                duration: 650,
+                duration: 210,
                 easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
                 pseudoElement: '::view-transition-new(root)',
               }
             );
-            triggerThemeChoreography(x, y, nextLight);
           })
-          .catch(() => {
-            triggerThemeChoreography(x, y, nextLight);
-          });
+          .catch(() => undefined);
+        transition.finished
+          .finally(() => {
+            document.body.classList.remove('theme-switching');
+          })
+          .catch(() => undefined);
       } else {
-        updateSettings((prev) => ({
-          ...prev,
-          appearance: {
-            ...prev.appearance,
-            theme: nextLight ? 'light' : 'dark',
-          },
-        }));
-        triggerThemeChoreography(x, y, nextLight);
+        applyTheme();
+        window.requestAnimationFrame(() => {
+          document.body.classList.remove('theme-switching');
+        });
       }
     },
-    [isLight, updateSettings]
+    [isLight, settings.general.reduceAnimations, updateSettings]
   );
 
   const handleMinimizeWindow = useCallback(() => {
